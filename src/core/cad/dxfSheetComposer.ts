@@ -1,0 +1,767 @@
+import makerjs from 'makerjs';
+import { CalcInput, CalcResult, ProjectMetadata, Language, Profile } from '../../types';
+import { ProjectConnection, TotalProjectMTO, computeConnectionMTO } from '../store/projectConnectionsStore';
+import { calculateCompositeSectionGeometry } from './compositeSectionGeometry';
+import { columnProfiles, beamProfiles, angleProfiles, plateProfiles } from '../../data';
+import { injectStandardDxfTables } from './dxfStandardEngine';
+
+export type SheetSize = 'A1' | 'A2' | 'A0' | 'A3';
+export type DrawingScale = '1:10' | '1:20' | '1:15' | '1:25' | '1:5';
+
+export interface SheetComposerOptions {
+  sheetSize: SheetSize;
+  scale: DrawingScale;
+  selectedConnections: ProjectConnection[];
+  projectMetadata: ProjectMetadata;
+  projectName: string;
+  totalMTO?: TotalProjectMTO;
+  fallbackInput: CalcInput;
+  lang?: Language;
+}
+
+export const SHEET_SIZES: Record<SheetSize, { width: number; height: number; name: string; desc: string }> = {
+  'A1': { width: 841, height: 594, name: 'A1 (841 × 594 mm)', desc: 'استاندارد مرسوم نقشه‌های سازه فولادی' },
+  'A2': { width: 594, height: 420, name: 'A2 (594 × 420 mm)', desc: 'شیت کارگاهی فشرده' },
+  'A0': { width: 1189, height: 841, name: 'A0 (1189 × 841 mm)', desc: 'شیت بسیار بزرگ پروژه‌های مجتمع' },
+  'A3': { width: 420, height: 297, name: 'A3 (420 × 297 mm)', desc: 'شیت آلبوم و پرینت رومیزی' },
+};
+
+export const SCALE_FACTORS: Record<DrawingScale, number> = {
+  '1:5': 5,
+  '1:10': 10,
+  '1:15': 15,
+  '1:20': 20,
+  '1:25': 25,
+};
+
+interface DxfTextEntry {
+  text: string;
+  x: number;
+  y: number;
+  height: number;
+  layer?: string;
+  rotation?: number;
+  align?: 'LEFT' | 'CENTER' | 'RIGHT';
+}
+
+// Helper to format DXF TEXT entity
+function formatDxfText(entry: DxfTextEntry): string {
+  const layer = entry.layer || '05_TEXT';
+  const rot = entry.rotation || 0;
+  const h = entry.height || 30;
+  
+  // Format standard DXF TEXT entity
+  let dxf = `0\nTEXT\n8\n${layer}\n10\n${entry.x.toFixed(2)}\n20\n${entry.y.toFixed(2)}\n30\n0.0\n40\n${h.toFixed(2)}\n1\n${entry.text}\n7\nSTANDARD\n`;
+  if (rot !== 0) {
+    dxf += `50\n${rot.toFixed(1)}\n`;
+  }
+  if (entry.align === 'CENTER') {
+    dxf += `72\n1\n11\n${entry.x.toFixed(2)}\n21\n${entry.y.toFixed(2)}\n31\n0.0\n`;
+  } else if (entry.align === 'RIGHT') {
+    dxf += `72\n2\n11\n${entry.x.toFixed(2)}\n21\n${entry.y.toFixed(2)}\n31\n0.0\n`;
+  }
+  return dxf;
+}
+
+// Generate DXF MakerJS model for a single connection detail
+export function generateConnectionDetailModel(
+  conn: ProjectConnection,
+  fallbackInput: CalcInput
+): { model: makerjs.IModel; texts: DxfTextEntry[]; extents: { minX: number; maxX: number; minY: number; maxY: number } } {
+  const inp = conn.inputs || {};
+  const isBP = conn.type === 'BASE_PLATE' || inp.connectionCategory === 'base_plate';
+  const isGusset = conn.type === 'BRACING_GUSSET' || inp.connectionCategory === 'bracing_gusset';
+  const isMoment = conn.category === 'moment' || inp.connectionCategory === 'moment';
+
+  const texts: DxfTextEntry[] = [];
+  const models: makerjs.IModelMap = {};
+
+  // Resolve profiles
+  const colProf: Profile = inp.columnProfile || (inp.columnProfileId ? columnProfiles.find(p => p.id === inp.columnProfileId) : null) || fallbackInput.columnProfile;
+  const beamProf: Profile = inp.beamProfile || (inp.beamProfileId ? beamProfiles.find(p => p.id === inp.beamProfileId) : null) || fallbackInput.beamProfile;
+
+  const colH = colProf.h || 300;
+  const colB = colProf.b || 300;
+  const colTw = colProf.tw || 10;
+  const colTf = colProf.tf || colTw;
+
+  if (isBP) {
+    // -------------------------------------------------------------
+    // BASE PLATE & ANCHORS CAD MODEL
+    // -------------------------------------------------------------
+    const bpB = Number(inp.basePlateB) || 500; // mm
+    const bpN = Number(inp.basePlateN) || 500; // mm
+    const bpTp = Number(inp.basePlateTp) || 30; // mm
+    const pedB = Number(inp.basePlatePedestalB) || bpB + 200;
+    const pedN = Number(inp.basePlatePedestalN) || bpN + 200;
+    const anchorCount = Number(inp.anchorBoltCount) || 4;
+    const anchorDia = Number(inp.anchorBoltDiameter) || 24;
+    const anchorEdge = Number(inp.anchorEdgeDistance) || 60;
+
+    // 1. Pedestal outline
+    models.pedestal = {
+      layer: '01_PROFILES',
+      models: {
+        outline: new makerjs.models.Rectangle(pedB, pedN)
+      },
+      origin: [-pedB / 2, -pedN / 2]
+    };
+
+    // 2. Base plate outline
+    models.basePlate = {
+      layer: '01_COVER_PLATES',
+      models: {
+        outline: new makerjs.models.Rectangle(bpB, bpN)
+      },
+      origin: [-bpB / 2, -bpN / 2]
+    };
+
+    // 3. Anchor bolts
+    const anchorModels: makerjs.IModelMap = {};
+    const ax = bpB / 2 - anchorEdge;
+    const ay = bpN / 2 - anchorEdge;
+    const anchorCoords: [number, number][] = [
+      [-ax, -ay], [ax, -ay], [ax, ay], [-ax, ay]
+    ];
+    if (anchorCount >= 6) {
+      anchorCoords.push([-ax, 0], [ax, 0]);
+    }
+    if (anchorCount >= 8) {
+      anchorCoords.push([0, -ay], [0, ay]);
+    }
+
+    anchorCoords.forEach((pt, idx) => {
+      anchorModels[`anchor_${idx}`] = {
+        layer: '02_BOLTS',
+        paths: {
+          circle: new makerjs.paths.Circle(pt, anchorDia / 2),
+          crossH: new makerjs.paths.Line([pt[0] - anchorDia, pt[1]], [pt[0] + anchorDia, pt[1]]),
+          crossV: new makerjs.paths.Line([pt[0], pt[1] - anchorDia], [pt[0], pt[1] + anchorDia])
+        }
+      };
+    });
+    models.anchors = { models: anchorModels };
+
+    // 4. Column cross-section footprint in center
+    const colGeom = calculateCompositeSectionGeometry({
+      profile: colProf,
+      config: inp.colCompositeConfig || colProf.compositeConfig,
+      cx: 0,
+      cy: 0,
+      scale: 1.0,
+      includeDimensions: false,
+      includeCenterlines: true
+    });
+    models.columnSection = {
+      models: {
+        profiles: colGeom.dxfModels.profiles,
+        coverPlates: colGeom.dxfModels.coverPlates,
+        centerlines: colGeom.dxfModels.centerlines
+      }
+    };
+
+    // Annotations
+    texts.push({
+      text: `PL ${bpB}x${bpN}x${bpTp} mm`,
+      x: 0,
+      y: bpN / 2 + 35,
+      height: 22,
+      align: 'CENTER'
+    });
+    texts.push({
+      text: `${anchorCount}x M${anchorDia} (Edge=${anchorEdge}mm)`,
+      x: 0,
+      y: -bpN / 2 - 45,
+      height: 20,
+      align: 'CENTER'
+    });
+    texts.push({
+      text: `PEDESTAL: ${pedB}x${pedN} mm`,
+      x: 0,
+      y: -pedN / 2 - 40,
+      height: 18,
+      align: 'CENTER'
+    });
+
+  } else if (isGusset) {
+    // -------------------------------------------------------------
+    // BRACING GUSSET CAD MODEL
+    // -------------------------------------------------------------
+    const Lgb = Number(inp.gussetBeamLength) || 450;
+    const Lgc = Number(inp.gussetColumnLength) || 500;
+    const tg = Number(inp.gussetThickness) || 15;
+    const theta = Number(inp.braceAngle) || 45;
+    const thetaRad = (theta * Math.PI) / 180;
+
+    // Column and beam reference boundaries
+    models.boundaries = {
+      layer: '01_PROFILES',
+      paths: {
+        colFace: new makerjs.paths.Line([0, -100], [0, Lgc + 150]),
+        beamFace: new makerjs.paths.Line([-100, 0], [Lgb + 150, 0])
+      }
+    };
+
+    // Gusset plate polygon
+    models.gusset = {
+      layer: '01_COVER_PLATES',
+      paths: {
+        bTop: new makerjs.paths.Line([0, 0], [Lgb, 0]),
+        bSlope: new makerjs.paths.Line([Lgb, 0], [Lgb * 0.4, Lgc]),
+        bLeft: new makerjs.paths.Line([Lgb * 0.4, Lgc], [0, Lgc]),
+        bBack: new makerjs.paths.Line([0, Lgc], [0, 0])
+      }
+    };
+
+    // Brace axis centerline
+    const braceLen = 400;
+    models.braceAxis = {
+      layer: '04_DIMENSIONS',
+      paths: {
+        centerline: new makerjs.paths.Line([0, 0], [braceLen * Math.cos(thetaRad), braceLen * Math.sin(thetaRad)])
+      }
+    };
+
+    // Fillet Welds
+    models.welds = {
+      layer: '03_WELDS',
+      paths: {
+        weldBeam: new makerjs.paths.Line([10, -5], [Lgb - 10, -5]),
+        weldCol: new makerjs.paths.Line([-5, 10], [-5, Lgc - 10])
+      }
+    };
+
+    texts.push({
+      text: `GUSSET PL: ${Lgb}x${Lgc}x${tg} mm`,
+      x: Lgb * 0.35,
+      y: Lgc * 0.4,
+      height: 22,
+      align: 'CENTER'
+    });
+    texts.push({
+      text: `BRACE ANGLE = ${theta}°`,
+      x: Lgb * 0.5,
+      y: 40,
+      height: 18
+    });
+
+  } else {
+    // -------------------------------------------------------------
+    // BEAM-TO-COLUMN / BEAM-TO-BEAM (SHEAR / MOMENT)
+    // -------------------------------------------------------------
+    const elevationX = 0;
+    const elevationY = 0;
+    const beamH = beamProf.h || 300;
+    const beamTf = beamProf.tf || 10;
+    const beamStartX = elevationX + colH / 2;
+    const beamEndX = beamStartX + 550;
+    const beamTopY = elevationY + beamH / 2;
+    const beamBotY = elevationY - beamH / 2;
+
+    const hasTopCope = inp.beamCopeType === 'top' || inp.beamCopeType === 'both';
+    const hasBottomCope = inp.beamCopeType === 'bottom' || inp.beamCopeType === 'both';
+    const copeLen = (hasTopCope || hasBottomCope) && inp.copeDetails ? Number(inp.copeDetails.length) || 0 : 0;
+    const copeDepth = hasTopCope && inp.copeDetails ? Number(inp.copeDetails.depth) || 0 : 0;
+
+    // Beam outline paths
+    const beamPaths: makerjs.IPathMap = {};
+    if (hasTopCope && copeLen > 0 && copeDepth > 0) {
+      beamPaths.topFlange = new makerjs.paths.Line([beamStartX + copeLen, beamTopY], [beamEndX, beamTopY]);
+      beamPaths.copeVert = new makerjs.paths.Line([beamStartX + copeLen, beamTopY], [beamStartX + copeLen, beamTopY - copeDepth]);
+      beamPaths.copeHoriz = new makerjs.paths.Line([beamStartX, beamTopY - copeDepth], [beamStartX + copeLen, beamTopY - copeDepth]);
+      beamPaths.webTop = new makerjs.paths.Line([beamStartX + copeLen, beamTopY - beamTf], [beamEndX, beamTopY - beamTf]);
+    } else {
+      beamPaths.topFlange = new makerjs.paths.Line([beamStartX, beamTopY], [beamEndX, beamTopY]);
+      beamPaths.webTop = new makerjs.paths.Line([beamStartX + 10, beamTopY - beamTf], [beamEndX, beamTopY - beamTf]);
+    }
+
+    beamPaths.bottomFlange = new makerjs.paths.Line([beamStartX, beamBotY], [beamEndX, beamBotY]);
+    beamPaths.webBottom = new makerjs.paths.Line([beamStartX + 10, beamBotY + beamTf], [beamEndX, beamBotY + beamTf]);
+    beamPaths.beamEndFace = new makerjs.paths.Line([beamStartX, beamBotY], [beamStartX, beamTopY - copeDepth]);
+    beamPaths.beamFarEnd = new makerjs.paths.Line([beamEndX, beamBotY], [beamEndX, beamTopY]);
+
+    // Column elevation paths
+    const colElevationPaths: makerjs.IPathMap = {
+      leftFlange: new makerjs.paths.Line([elevationX - colH / 2, elevationY - 380], [elevationX - colH / 2, elevationY + 380]),
+      rightFlange: new makerjs.paths.Line([elevationX + colH / 2, elevationY - 380], [elevationX + colH / 2, elevationY + 380]),
+      webLeft: new makerjs.paths.Line([elevationX - colTw / 2, elevationY - 380], [elevationX - colTw / 2, elevationY + 380]),
+      webRight: new makerjs.paths.Line([elevationX + colTw / 2, elevationY - 380], [elevationX + colTw / 2, elevationY + 380]),
+    };
+
+    models.elevation = {
+      models: {
+        column: { layer: '01_PROFILES', paths: colElevationPaths },
+        beam: { layer: '01_PROFILES', paths: beamPaths }
+      }
+    };
+
+    // Connection Plate / Angle
+    const rows = Math.max(1, Number(inp.boltRows) || 3);
+    const cols = Math.max(1, Number(inp.boltCols) || 1);
+    const s = Number(inp.boltSpacing) || 70;
+    const Le = Number(inp.edgeDistance) || 40;
+    const plateH = (rows - 1) * s + 2 * Le;
+    const plateW = 100;
+    const plateY = elevationY - plateH / 2;
+
+    if (isMoment) {
+      // Continuity plates
+      models.continuityPlates = {
+        layer: '01_COVER_PLATES',
+        models: {
+          topPlate: new makerjs.models.Rectangle(colH, 20),
+          bottomPlate: new makerjs.models.Rectangle(colH, 20)
+        },
+        origin: [elevationX - colH / 2, beamTopY - 10]
+      };
+      if (models.continuityPlates.models) {
+        models.continuityPlates.models.bottomPlate.origin = [0, -beamH + 20];
+      }
+      texts.push({
+        text: 'CONTINUITY PLATES',
+        x: elevationX,
+        y: beamTopY + 30,
+        height: 18,
+        align: 'CENTER'
+      });
+    } else {
+      // Shear plate / Angle outline
+      models.shearPlate = {
+        layer: '01_COVER_PLATES',
+        models: {
+          outline: new makerjs.models.Rectangle(plateW, plateH)
+        },
+        origin: [beamStartX, plateY]
+      };
+    }
+
+    // Bolts
+    const boltDia = Number(inp.boltDiameter) || 20;
+    const boltModels: makerjs.IModelMap = {};
+    let bCount = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const bx = beamStartX + 50 + c * 60;
+        const by = plateY + plateH - Le - r * s;
+        boltModels[`bolt_${bCount}`] = {
+          layer: '02_BOLTS',
+          paths: {
+            circle: new makerjs.paths.Circle([bx, by], boltDia / 2),
+            crossH: new makerjs.paths.Line([bx - 10, by], [bx + 10, by]),
+            crossV: new makerjs.paths.Line([bx, by - 10], [bx, by + 10])
+          }
+        };
+        bCount++;
+      }
+    }
+    models.bolts = { models: boltModels };
+
+    // Column Cross-Section Detail Callout (Section A-A)
+    const colGeom = calculateCompositeSectionGeometry({
+      profile: colProf,
+      config: inp.colCompositeConfig || colProf.compositeConfig,
+      cx: 0,
+      cy: 0,
+      scale: 1.0,
+      includeDimensions: false,
+      includeCenterlines: true
+    });
+    models.columnCrossSection = {
+      models: {
+        profiles: colGeom.dxfModels.profiles,
+        coverPlates: colGeom.dxfModels.coverPlates,
+        centerlines: colGeom.dxfModels.centerlines,
+        welds: colGeom.dxfModels.welds
+      },
+      origin: [elevationX - colH - 180, elevationY]
+    };
+
+    texts.push({
+      text: `SECTION A-A: ${colProf.name}`,
+      x: elevationX - colH - 180,
+      y: elevationY - colH / 2 - 40,
+      height: 18,
+      align: 'CENTER'
+    });
+
+    texts.push({
+      text: `BEAM: ${beamProf.name}`,
+      x: beamStartX + 200,
+      y: beamTopY + 25,
+      height: 20
+    });
+
+    texts.push({
+      text: `${rows * cols}x M${boltDia} (s=${s}, Le=${Le})`,
+      x: beamStartX + 50,
+      y: plateY - 35,
+      height: 18
+    });
+  }
+
+  const documentModel: makerjs.IModel = { models };
+  const extents = makerjs.measure.modelExtents(documentModel) || {
+    low: [-400, -400],
+    high: [700, 400]
+  };
+
+  return {
+    model: documentModel,
+    texts,
+    extents: {
+      minX: extents.low[0],
+      maxX: extents.high[0],
+      minY: extents.low[1],
+      maxY: extents.high[1]
+    }
+  };
+}
+
+// Master function to compose full multi-joint CAD sheet
+export function composeDXFSheet(options: SheetComposerOptions): string {
+  const {
+    sheetSize,
+    scale,
+    selectedConnections,
+    projectMetadata,
+    projectName,
+    totalMTO,
+    fallbackInput
+  } = options;
+
+  const paper = SHEET_SIZES[sheetSize] || SHEET_SIZES['A1'];
+  const scaleMult = SCALE_FACTORS[scale] || 10;
+
+  // Real model space dimensions (in mm)
+  const sheetW = paper.width * scaleMult;
+  const sheetH = paper.height * scaleMult;
+
+  const leftMargin = 25 * scaleMult; // Left binding margin
+  const rightMargin = 10 * scaleMult;
+  const topMargin = 10 * scaleMult;
+  const botMargin = 10 * scaleMult;
+
+  const innerX = leftMargin;
+  const innerY = botMargin;
+  const innerW = sheetW - leftMargin - rightMargin;
+  const innerH = sheetH - topMargin - botMargin;
+
+  const sheetModels: makerjs.IModelMap = {};
+  const allTexts: DxfTextEntry[] = [];
+
+  // =========================================================================
+  // 1. SHEET BORDER & DRAWING FRAME
+  // =========================================================================
+  sheetModels.border = {
+    layer: '00_BORDER',
+    models: {
+      outer: new makerjs.models.Rectangle(sheetW, sheetH),
+      inner: new makerjs.models.Rectangle(innerW, innerH)
+    }
+  };
+  if (sheetModels.border.models) {
+    sheetModels.border.models.inner.origin = [innerX, innerY];
+  }
+
+  // =========================================================================
+  // 2. LARGE OFFICIAL TITLE BLOCK (Bottom-Right Corner)
+  // =========================================================================
+  const tbW = 280 * scaleMult;
+  const tbH = 140 * scaleMult;
+  const tbX = sheetW - rightMargin - tbW;
+  const tbY = botMargin;
+
+  const tbPaths: makerjs.IPathMap = {
+    div1: new makerjs.paths.Line([0, tbH * 0.75], [tbW, tbH * 0.75]),
+    div2: new makerjs.paths.Line([0, tbH * 0.50], [tbW, tbH * 0.50]),
+    div3: new makerjs.paths.Line([0, tbH * 0.25], [tbW, tbH * 0.25]),
+    vertMid: new makerjs.paths.Line([tbW * 0.5, 0], [tbW * 0.5, tbH * 0.75]),
+    vertCol3: new makerjs.paths.Line([tbW * 0.75, 0], [tbW * 0.75, tbH * 0.50])
+  };
+
+  sheetModels.titleBlock = {
+    layer: '05_TITLEBLOCK',
+    models: {
+      outline: new makerjs.models.Rectangle(tbW, tbH)
+    },
+    paths: tbPaths,
+    origin: [tbX, tbY]
+  };
+
+  // Title block native CAD texts
+  const textScale = scaleMult * 3.5;
+  allTexts.push({
+    text: 'XVIRA PRO V4.2 - STRUCTURAL STEEL CONNECTION DETAILS',
+    x: tbX + tbW / 2,
+    y: tbY + tbH * 0.83,
+    height: textScale * 1.3,
+    layer: '05_TITLEBLOCK',
+    align: 'CENTER'
+  });
+  allTexts.push({
+    text: `PROJECT: ${projectName || projectMetadata.projectName || 'STEEL BUILDING'}`,
+    x: tbX + 15 * scaleMult,
+    y: tbY + tbH * 0.60,
+    height: textScale * 1.1,
+    layer: '05_TITLEBLOCK'
+  });
+  allTexts.push({
+    text: `CLIENT: ${projectMetadata.clientName || '—'}`,
+    x: tbX + 15 * scaleMult,
+    y: tbY + tbH * 0.35,
+    height: textScale * 0.9,
+    layer: '05_TITLEBLOCK'
+  });
+  allTexts.push({
+    text: `ENGINEER: ${projectMetadata.engineerName || '—'}`,
+    x: tbX + tbW * 0.52,
+    y: tbY + tbH * 0.60,
+    height: textScale * 0.9,
+    layer: '05_TITLEBLOCK'
+  });
+  allTexts.push({
+    text: `CHECKER: ${projectMetadata.checkerName || '—'}`,
+    x: tbX + tbW * 0.52,
+    y: tbY + tbH * 0.35,
+    height: textScale * 0.9,
+    layer: '05_TITLEBLOCK'
+  });
+  allTexts.push({
+    text: `DATE: ${projectMetadata.date || new Date().toISOString().split('T')[0]}`,
+    x: tbX + 15 * scaleMult,
+    y: tbY + tbH * 0.10,
+    height: textScale * 0.85,
+    layer: '05_TITLEBLOCK'
+  });
+  allTexts.push({
+    text: `SCALE: ${scale}`,
+    x: tbX + tbW * 0.52,
+    y: tbY + tbH * 0.10,
+    height: textScale * 0.9,
+    layer: '05_TITLEBLOCK'
+  });
+  allTexts.push({
+    text: `SHEET: ${sheetSize} (1 OF 1)`,
+    x: tbX + tbW * 0.77,
+    y: tbY + tbH * 0.10,
+    height: textScale * 0.9,
+    layer: '05_TITLEBLOCK'
+  });
+
+  // =========================================================================
+  // 3. PROJECT MTO SUMMARY TABLE (Placed above Title Block)
+  // =========================================================================
+  if (totalMTO) {
+    const mtoW = tbW;
+    const mtoH = 75 * scaleMult;
+    const mtoX = tbX;
+    const mtoY = tbY + tbH + 10 * scaleMult;
+
+    sheetModels.mtoTable = {
+      layer: '05_TITLEBLOCK',
+      models: {
+        outline: new makerjs.models.Rectangle(mtoW, mtoH)
+      },
+      paths: {
+        row1: new makerjs.paths.Line([0, mtoH * 0.66], [mtoW, mtoH * 0.66]),
+        row2: new makerjs.paths.Line([0, mtoH * 0.33], [mtoW, mtoH * 0.33]),
+        col1: new makerjs.paths.Line([mtoW * 0.5, 0], [mtoW * 0.5, mtoH])
+      },
+      origin: [mtoX, mtoY]
+    };
+
+    allTexts.push({
+      text: '--- MATERIAL TAKEOFF (MTO) SUMMARY ---',
+      x: mtoX + mtoW / 2,
+      y: mtoY + mtoH * 0.75,
+      height: textScale * 0.95,
+      layer: '05_TITLEBLOCK',
+      align: 'CENTER'
+    });
+    allTexts.push({
+      text: `TOTAL JOINTS: ${totalMTO.totalConnectionsCount}`,
+      x: mtoX + 10 * scaleMult,
+      y: mtoY + mtoH * 0.43,
+      height: textScale * 0.85,
+      layer: '05_TITLEBLOCK'
+    });
+    allTexts.push({
+      text: `PASS RATE: ${totalMTO.passRatePercent}%`,
+      x: mtoX + mtoW * 0.52,
+      y: mtoY + mtoH * 0.43,
+      height: textScale * 0.85,
+      layer: '05_TITLEBLOCK'
+    });
+    allTexts.push({
+      text: `STEEL WEIGHT: ${totalMTO.totalSteelWeightTonnes} TONNES`,
+      x: mtoX + 10 * scaleMult,
+      y: mtoY + mtoH * 0.12,
+      height: textScale * 0.85,
+      layer: '05_TITLEBLOCK'
+    });
+    allTexts.push({
+      text: `WELD LENGTH: ${totalMTO.totalWeldLengthMeters.toFixed(1)} M`,
+      x: mtoX + mtoW * 0.52,
+      y: mtoY + mtoH * 0.12,
+      height: textScale * 0.85,
+      layer: '05_TITLEBLOCK'
+    });
+  }
+
+  // =========================================================================
+  // 4. AUTO-NESTING GRID LAYOUT OF SELECTED CONNECTIONS
+  // =========================================================================
+  const connectionsCount = selectedConnections.length;
+  let cols = 2;
+  let rows = 2;
+
+  if (connectionsCount === 1) {
+    cols = 1;
+    rows = 1;
+  } else if (connectionsCount === 2) {
+    cols = 2;
+    rows = 1;
+  } else if (connectionsCount <= 4) {
+    cols = 2;
+    rows = 2;
+  } else if (connectionsCount <= 6) {
+    cols = 3;
+    rows = 2;
+  } else if (connectionsCount <= 8) {
+    cols = 4;
+    rows = 2;
+  } else {
+    cols = 4;
+    rows = 3;
+  }
+
+  const gridLeft = innerX + 15 * scaleMult;
+  const gridRight = sheetW - rightMargin - 15 * scaleMult;
+  const gridTop = sheetH - topMargin - 15 * scaleMult;
+  const gridBot = innerY + 15 * scaleMult;
+
+  const totalGridW = gridRight - gridLeft;
+  const totalGridH = gridTop - gridBot;
+
+  const gapX = 20 * scaleMult;
+  const gapY = 20 * scaleMult;
+
+  const cellW = (totalGridW - (cols - 1) * gapX) / cols;
+  const cellH = (totalGridH - (rows - 1) * gapY) / rows;
+
+  selectedConnections.forEach((conn, idx) => {
+    const colIdx = idx % cols;
+    const rowIdx = Math.floor(idx / cols);
+
+    const cellMinX = gridLeft + colIdx * (cellW + gapX);
+    const cellMaxY = gridTop - rowIdx * (cellH + gapY);
+    const cellMinY = cellMaxY - cellH;
+
+    // Check if this cell would clash with Title Block in bottom-right
+    const overlapsTB = (cellMinX + cellW > tbX) && (cellMinY < tbY + tbH + 90 * scaleMult);
+    const boxH = overlapsTB ? cellH * 0.6 : cellH;
+    const effectiveMinY = overlapsTB ? cellMaxY - boxH : cellMinY;
+
+    // 1. Detail Box Boundary
+    sheetModels[`detailBox_${idx}`] = {
+      layer: '05_DETAIL_BOX',
+      models: {
+        outline: new makerjs.models.Rectangle(cellW, boxH)
+      },
+      origin: [cellMinX, effectiveMinY]
+    };
+
+    // 2. Generate Connection Geometry
+    const connDetail = generateConnectionDetailModel(conn, fallbackInput);
+    const dw = connDetail.extents.maxX - connDetail.extents.minX;
+    const dh = connDetail.extents.maxY - connDetail.extents.minY;
+
+    // Center geometry inside the cell
+    const cellCenterX = cellMinX + cellW / 2;
+    const cellCenterY = effectiveMinY + boxH / 2 + 15 * scaleMult;
+    const geomOriginX = cellCenterX - (connDetail.extents.minX + dw / 2);
+    const geomOriginY = cellCenterY - (connDetail.extents.minY + dh / 2);
+
+    sheetModels[`connection_${idx}`] = {
+      models: connDetail.model.models,
+      origin: [geomOriginX, geomOriginY]
+    };
+
+    // Offset connection text annotations
+    connDetail.texts.forEach(tEntry => {
+      allTexts.push({
+        ...tEntry,
+        x: tEntry.x + geomOriginX,
+        y: tEntry.y + geomOriginY,
+        height: tEntry.height * (scaleMult / 10),
+        layer: '05_TEXT'
+      });
+    });
+
+    // 3. Detail Title Callout
+    const titleBubbleR = 14 * scaleMult;
+    const titleY = effectiveMinY + 30 * scaleMult;
+    const titleX = cellMinX + 30 * scaleMult;
+
+    sheetModels[`detailTitle_${idx}`] = {
+      layer: '05_DETAIL_BOX',
+      paths: {
+        circle: new makerjs.paths.Circle([titleX, titleY], titleBubbleR),
+        line: new makerjs.paths.Line([titleX + titleBubbleR, titleY], [cellMinX + cellW - 25 * scaleMult, titleY]),
+        lineSub: new makerjs.paths.Line([titleX + titleBubbleR, titleY - 10 * scaleMult], [cellMinX + cellW - 25 * scaleMult, titleY - 10 * scaleMult])
+      }
+    };
+
+    // Detail Number inside circle
+    allTexts.push({
+      text: `${idx + 1}`,
+      x: titleX,
+      y: titleY - 4 * scaleMult,
+      height: 12 * scaleMult,
+      layer: '05_DETAIL_BOX',
+      align: 'CENTER'
+    });
+
+    // Main Detail Title
+    const typeLabel = conn.type === 'BASE_PLATE' ? 'COLUMN BASE PLATE' : conn.category === 'moment' ? 'BEAM-TO-COLUMN MOMENT' : 'BEAM-TO-COLUMN SHEAR';
+    allTexts.push({
+      text: `DETAIL ${idx + 1}: ${typeLabel} (${conn.mark}) - SCALE ${scale}`,
+      x: titleX + titleBubbleR + 8 * scaleMult,
+      y: titleY + 4 * scaleMult,
+      height: textScale * 1.1,
+      layer: '05_DETAIL_BOX'
+    });
+
+    // Subtitle specifications
+    allTexts.push({
+      text: `${conn.name} | ${conn.columnProfileName} ${conn.beamProfileName ? '• ' + conn.beamProfileName : ''} | DCR = ${(conn.dcrMax || 0.5).toFixed(2)} [${conn.status}]`,
+      x: titleX + titleBubbleR + 8 * scaleMult,
+      y: titleY - 20 * scaleMult,
+      height: textScale * 0.85,
+      layer: '05_DETAIL_BOX'
+    });
+  });
+
+  // =========================================================================
+  // 5. EXPORT TO DXF AND INJECT NATIVE AUTOCAD TEXT ENTITIES
+  // =========================================================================
+  const masterDoc: makerjs.IModel = {
+    models: sheetModels,
+    units: makerjs.unitType.Millimeter
+  };
+
+  let rawDxf = makerjs.exporter.toDXF(masterDoc);
+
+  // Inject AutoCAD text entities right before the closing ENDSEC
+  let textDxfSection = '';
+  allTexts.forEach(tEntry => {
+    textDxfSection += formatDxfText(tEntry);
+  });
+
+  const endSecIndex = rawDxf.lastIndexOf('0\nENDSEC');
+  if (endSecIndex !== -1) {
+    rawDxf = rawDxf.slice(0, endSecIndex) + textDxfSection + rawDxf.slice(endSecIndex);
+  }
+
+  return injectStandardDxfTables(rawDxf);
+}

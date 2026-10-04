@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Xvira PRO v4.2 - Steel Connection Design</title>
+    <meta name="description" content="Professional engineering software for Structural Steel Connection Design (AISC 360, INBC 10, EC3)." />
+    <meta property="og:title" content="Xvira PRO v4.2 - Steel Connection Design" />
+    <meta property="og:description" content="Professional engineering software for Structural Steel Connection Design (AISC 360, INBC 10, EC3)." />
+    
+    <!-- Google Identity Services (GIS) Client Library -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    
+    <!-- Premium Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Early Theme Detection Script (anti-flicker) -->
+    <script>
+      (function() {
+        try {
+          var stored = localStorage.getItem('xvira-theme');
+          if (!stored) {
+            var prefs = JSON.parse(localStorage.getItem('xvira-preferences') || '{}');
+            if (prefs.theme) stored = prefs.theme;
+          }
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (stored === 'dark' || (!stored && prefersDark)) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

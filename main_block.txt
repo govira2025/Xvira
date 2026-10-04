@@ -1,0 +1,241 @@
+          </button>
+          <button className={`${getPrimaryButtonClasses(themeColor)} px-3 py-1 text-xs rounded font-bold uppercase flex items-center gap-2`}>
+            <Download className="w-4 h-4" />
+            Report
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex flex-1 overflow-hidden min-h-0">
+        
+        {/* Left Panel: Inputs */}
+        <Sidebar />
+
+        {/* Center Panel: Visualization & Summary */}
+        <section className="flex-1 flex flex-col bg-slate-200 relative overflow-hidden">
+          <div className="absolute top-4 start-4 z-20 flex bg-white rounded-lg shadow-sm border border-slate-300 overflow-hidden">
+            <button 
+              onClick={() => setViewTab('3d')}
+              className={`px-4 py-2 text-sm font-medium transition-colors ${viewTab === '3d' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              {t('view3d', lang)}
+            </button>
+            <button 
+              onClick={() => setViewTab('2d')}
+              className={`px-4 py-2 text-sm font-medium transition-colors ${viewTab === '2d' ? 'bg-slate-800 text-white border-l border-r border-slate-700' : 'text-slate-600 hover:bg-slate-50 border-l border-r border-slate-200'}`}
+            >
+              {t('view2d', lang)}
+            </button>
+            <button 
+              onClick={() => setViewTab('report')}
+              className={`px-4 py-2 text-sm font-medium transition-colors ${viewTab === 'report' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              {t('report', lang)}
+            </button>
+            <button 
+              onClick={handleDownloadDXF}
+              className="px-4 py-2 text-sm font-medium transition-colors bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-2 border-l border-slate-300"
+            >
+              <Download className="w-4 h-4" /> DXF
+            </button>
+          </div>
+
+          <div className="flex-1 p-4 pt-16 overflow-hidden flex flex-col">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-300 w-full flex-1 relative overflow-hidden">
+              {viewTab === '3d' ? (
+                <>
+                  <div className="absolute top-4 end-4 bg-white/80 backdrop-blur shadow-sm rounded-lg p-2 flex gap-4 text-[10px] uppercase font-bold border border-slate-300 z-10">
+                    <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{backgroundColor: colors.column}}></span> {t('columnSection', lang)}</div>
+                    <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{backgroundColor: colors.beam}}></span> {t('beamSection', lang)}</div>
+                    <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{backgroundColor: colors.angle}}></span> {connectionFamily === 'double_angle' ? t('angleSection', lang) : t('plate', lang)}</div>
+                  </div>
+                  
+                  <Suspense fallback={<div className="flex items-center justify-center h-full text-sm font-mono text-slate-400">{t('loading3d', lang)}</div>}>
+                    <Connection3D input={calcInput} colors={colors} />
+                  </Suspense>
+                </>
+              ) : viewTab === '2d' ? (
+                <Connection2D input={calcInput} colors={colors} lang={lang} />
+              ) : (
+                <CalculationReport result={results} input={calcInput} lang={lang} />
+              )}
+            </div>
+          </div>
+          
+          <div className="h-48 bg-white border-t border-slate-300 p-4 grid grid-cols-1 md:grid-cols-2 gap-4 shrink-0 overflow-y-auto">
+            <div className="border border-slate-200 rounded p-3 bg-slate-50">
+               <h3 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 tracking-wider">{t('appliedLoads', lang)}</h3>
+               <table className="w-full text-xs">
+                 <tbody>
+                   <tr className="border-b border-slate-200">
+                     <td className="py-1.5 text-slate-500">{t('shearForce', lang)}</td>
+                     <td className="py-1.5 font-mono text-end font-medium">{shearForce} kN</td>
+                   </tr>
+                   {connectionCategory === 'moment' && (
+                   <tr className="border-b border-slate-200">
+                     <td className="py-1.5 text-slate-500">{t('momentForce', lang)}</td>
+                     <td className="py-1.5 font-mono text-end font-medium">{momentForce} kN.m</td>
+                   </tr>
+                   )}
+                   <tr className="border-b border-slate-200">
+                     <td className="py-1.5 text-slate-500">{t('materialFu', lang)}</td>
+                     <td className="py-1.5 font-mono text-end font-medium">{materials.find(m => m.id === materialId)?.fu} MPa</td>
+                   </tr>
+                   {fasteningMethod === 'bolted' ? (
+                     <tr>
+                       <td className="py-1.5 text-slate-500">{t('boltSpec', lang)}</td>
+                       <td className="py-1.5 font-mono text-end font-medium">{boltStandard} Gr {boltGrade}</td>
+                     </tr>
+                   ) : (
+                     <tr>
+                       <td className="py-1.5 text-slate-500">{t('electrodeSpec', lang)}</td>
+                       <td className="py-1.5 font-mono text-end font-medium">{electrodes.find(e => e.id === electrodeId)?.name}</td>
+                     </tr>
+                   )}
+                 </tbody>
+               </table>
+            </div>
+
+            <div className={`border rounded-2xl p-6 shadow-sm relative overflow-hidden transition-all duration-300 ${results.isPass ? 'bg-white border-emerald-200 shadow-emerald-100/50' : 'bg-white border-rose-200 shadow-rose-100/50'}`}>
+              {/* Background Glow */}
+              <div className={`absolute -top-12 -end-12 w-32 h-32 rounded-full blur-3xl opacity-20 ${results.isPass ? 'bg-emerald-500' : 'bg-rose-500'}`}></div>
+              
+              <h3 className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-4 tracking-widest relative z-10">{t('designSummary', lang)}</h3>
+              <div className="flex items-center justify-between relative z-10">
+                <div>
+                  <div className={`text-5xl font-bold font-mono tracking-tight ${results.isPass ? 'text-emerald-600' : 'text-rose-600'}`}>
+                    {results.utilization.toFixed(2)}
+                  </div>
+                  <div className="text-[11px] uppercase font-bold text-slate-400 tracking-widest mt-2">
+                    {t('utilizationRatio', lang)}
+                  </div>
+                </div>
+                
+                {/* Custom Ring Progress */}
+                <div className="w-20 h-20 relative flex items-center justify-center">
+                  <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
+                    <circle cx="18" cy="18" r="15" fill="none" className="stroke-slate-100" strokeWidth="3"></circle>
+                    <circle 
+                      cx="18" cy="18" r="15" fill="none" 
+                      className={`${results.isPass ? 'stroke-emerald-500' : 'stroke-rose-500'} transition-all duration-1000 ease-out`}
+                      strokeWidth="3" 
+                      strokeDasharray={`${Math.min(results.utilization * 100, 100)}, 100`} 
+                      strokeLinecap="round"
+                    ></circle>
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    {results.isPass ? <Check className="w-6 h-6 text-emerald-500" /> : <X className="w-6 h-6 text-rose-500" />}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Panel: AISC Design Checks */}
+        <aside className="w-80 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col shrink-0 transition-colors">
+          <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+            <h2 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t('results', lang)}</h2>
+            {results.isPass ? (
+              <span className="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-bold uppercase border border-green-200">{t('passed', lang)}</span>
+            ) : (
+              <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold uppercase border border-red-200">{t('failed', lang)}</span>
+            )}
+          </div>
+          
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {results.messages.map((msg, idx) => {
+              // Extract parts for UI
+              const capacityStr = msg.text.match(/phi\*Rn = ([\d.]+) kN/)?.[1] || "0";
+              const capacity = parseFloat(capacityStr);
+              const vuStr = msg.text.match(/Vu = ([\d.]+) kN/)?.[1] || shearForce.toString();
+              const vu = parseFloat(vuStr);
+              const ratio = capacity > 0 ? (vu / capacity) : 0;
+              const ratioPercent = Math.min(ratio * 100, 100);
+              
+              const titleMap: Record<string, string> = {
+                max_shear: 'Maximum Beam Web Shear',
+                protrusion: 'Angle Protrusion Check',
+                angle_shear_yield: 'Angle Shear Yielding',
+                geom: 'Geometric Checks',
+                bolt_shear: 'Bolt Shear Capacity',
+                angle_bearing: 'Angle Bearing Capacity',
+                beam_bearing: 'Beam Web Bearing Capacity',
+                col_bearing: 'Column Flange Bearing',
+                block_shear: 'Angle Block Shear',
+                bw_block_shear: 'Beam Web Block Shear',
+                weld_size_limits: 'Weld Size Limits',
+                weld_base_metal: 'Weld Base Metal Check',
+                weld_beam_stress: 'Weld Stress (Beam Web)',
+                weld_col_stress: 'Weld Stress (Column)',
+                weld_return: 'Weld End Returns'
+              };
+              const title_en = titleMap[msg.id] || msg.id;
+
+              const titleMapFa: Record<string, string> = {
+                max_shear: 'حداکثر برش جان تیر',
+                protrusion: 'کنترل بیرون زدگی',
+                angle_shear_yield: 'ظرفیت برشی نبشی',
+                geom: 'کنترل های هندسی',
+                bolt_shear: 'ظرفیت برشی پیچ ها',
+                angle_bearing: 'ظرفیت اتکایی نبشی',
+                beam_bearing: 'ظرفیت اتکایی جان تیر',
+                col_bearing: 'ظرفیت اتکایی بال ستون',
+                block_shear: 'ظرفیت بلوک برشی نبشی',
+                bw_block_shear: 'ظرفیت بلوک برشی جان تیر',
+                weld_size_limits: 'محدودیت بعد جوش',
+                weld_base_metal: 'کنترل فلز پایه',
+                weld_beam_stress: 'تنش جوش به جان تیر',
+                weld_col_stress: 'تنش جوش به ستون',
+                weld_return: 'طول برگشت جوش'
+              };
+              const title_fa = titleMapFa[msg.id] || title_en;
+              const title = lang === 'fa' ? title_fa : title_en;
+
+              return (
+                <div key={idx} className="space-y-1.5 pb-3 border-b border-slate-100 last:border-0">
+                  <div className="flex justify-between text-xs items-center">
+                    <span className="text-slate-600 font-medium">{title}</span>
+                    <span className="font-mono font-bold text-slate-800">{capacity.toFixed(1)} kN</span>
+                  </div>
+                  <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                    <div className={`h-full ${ratio > 1 ? 'bg-red-500 dark:bg-red-600' : (ratio > 0.8 ? 'bg-amber-500 dark:bg-amber-600' : (themeColor === 'emerald' ? 'bg-emerald-500' : themeColor === 'orange' ? 'bg-orange-500' : themeColor === 'slate' ? 'bg-slate-500' : 'bg-blue-500'))}`} style={{ width: `${ratioPercent}%` }}></div>
+                  </div>
+                  <div className="flex justify-between items-center text-[9px]">
+                    <span className={`uppercase font-bold ${msg.isPass ? 'text-green-600' : 'text-red-600'}`}>
+                      {msg.isPass ? 'OK' : 'NG'}
+                    </span>
+                    <span className="text-slate-400 italic font-mono" dir="ltr">
+                      Ratio: {ratio.toFixed(2)} (Req: {vu} kN)
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          
+          <div className="p-4 bg-slate-50 border-t border-slate-200 mt-auto">
+             <button 
+               onClick={() => setViewTab('report')}
+               className="w-full py-2 bg-slate-800 text-white rounded text-sm font-bold shadow-sm hover:bg-slate-700 transition-colors uppercase tracking-wider">
+               {t('calculationLog', lang)}
+             </button>
+            <button 
+              onClick={handleDownloadDXF}
+              className="px-4 py-2 text-sm font-medium transition-colors bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-2 border-l border-slate-300"
+            >
+              <Download className="w-4 h-4" /> DXF
+            </button>
+          </div>
+        </aside>
+
+      </main>
+
+      <footer className="h-6 bg-slate-100 border-t border-slate-300 flex items-center px-4 justify-between text-[9px] text-slate-500 font-medium uppercase tracking-widest shrink-0">
+        <div>Project: Xvira-C14-V2</div>
+        <div>{t('statusStr', lang)} {results.isPass ? t('readyForMfg', lang) : t('revisionReq', lang)}</div>
+        <div>{t('unitSystem', lang)}</div>
+      </footer>
+
+      {/* Settings Modal */}

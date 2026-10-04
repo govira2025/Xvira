@@ -1,0 +1,99 @@
+{
+  "header": {
+    "title": "Xvira PRO",
+    "subtitle": "Çelik Birleşim Tasarımı ve Analizi",
+    "standardsBadge": {
+      "aisc": "AISC 360",
+      "inbc": "INBC 10",
+      "ec3": "EC3"
+    },
+    "workflow": {
+      "inputs": "1. Girişler",
+      "results": "2. Kesitler ve Malzemeler"
+    },
+    "theme": {
+      "lightMode": "Açık Temaya Geç",
+      "darkMode": "Koyu Temaya Geç"
+    },
+    "auth": {
+      "signIn": "Giriş Yap",
+      "signOut": "Çıkış Yap"
+    }
+  },
+  "projectTools": {
+    "dropdownTrigger": "Proje ve Araçlar",
+    "dropdownTooltip": "Proje Yönetimi, Excel ve Araçlar",
+    "headerLabel": "Uzman Mühendislik Araçları",
+    "badge": "Xvira PRO",
+    "etabsImport": "ETABS Yüklerini İçe Aktar",
+    "etabsImportSub": "Tasarım zarfı yüklerini içe aktar (V, M, P)",
+    "projectInfo": "Proje Bilgileri ve Başlığı",
+    "projectInfoSub": "İşveren, tasarım mühendisi, tarih ve onay kaşesi",
+    "fieldInspection": "Saha Denetimi ve QR Kodu",
+    "fieldInspectionSub": "Mobil denetim modu ve bulut senkronizasyon bağlantısı",
+    "saveConnection": "Mevcut Bağlantıyı Kaydet",
+    "saveConnectionSub": "Yapılandırmayı buluta veya yerel hafızaya kaydet",
+    "openSavedProjects": "Kayıtlı Projeleri Aç",
+    "openSavedProjectsSub": "Kayıtlı hesaplamalar ve geçmiş projeler listesi",
+    "appSettings": "Genel Uygulama Ayarları",
+    "appSettingsSub": "3B eleman renkleri ve yazı tipleri"
+  },
+  "status": {
+    "needsReview": "İnceleme Gerekli",
+    "approved": "Onaylandı ve Güvenli",
+    "unitMetric": "Birim Sistemi: Metrik (SI)",
+    "unitImperial": "Birim Sistemi: İngiliz (US)"
+  },
+  "actions": {
+    "newConnection": "+ Yeni Birleşim",
+    "duplicate": "Çoğalt",
+    "mtoSchedule": "Birleşim Listesi ve Metraj (MTO)",
+    "exportExcel": "Excel Dışa Aktar (.csv)",
+    "printSheet": "Çizimi Yazdır",
+    "shearJoint": "Kayma Birleşimi",
+    "momentJoint": "Moment Birleşimi",
+    "basePlate": "Taban Plakası Birleşimi",
+    "gussetBrace": "Gusset Düğüm Levhası",
+    "spliceJoint": "Eleman Ek Birleşimi"
+  },
+  "connection": {
+    "beamWebShear": "Kiriş Gövdesi Kayma Birleşimi",
+    "momentRigid": "Rijit Moment Birleşimi",
+    "columnBasePlate": "Kolon Taban Plakası ve Ankrajlar",
+    "bracingGusset": "Çapraz Düğüm Levhası Birleşimi",
+    "memberSplice": "Yapısal Eleman Ek Birleşimi",
+    "shearBehavior": "Mafsallı (Kayma)",
+    "momentBehavior": "Rijit (Moment)",
+    "semiRigidBehavior": "Yarı-Rijit"
+  },
+  "optimizer": {
+    "title": "Birleşim Maliyet ve Ağırlık Optimize Edici",
+    "economic": "En Ekonomik Tasarım (En Düşük İmalat Maliyeti)",
+    "minWeight": "En Hafif Tasarım (Minimum Çelik Tüketimi)",
+    "minBolts": "Minimum Cıvata Sayısı (Hızlı Montaj ve Delme)",
+    "minWeld": "Minimum Kaynak (Düşük Isı Girdisi ve Muayene)",
+    "lockedFastening": "Kilitli Birleşim Yöntemi Kısıtı",
+    "goldilocksDcr": "Optimum Mühendislik Aralığı: 0.75 <= DCR <= 0.90",
+    "applyOptimized": "Optimize Tasarımı Projeye Uygula"
+  },
+  "currency": {
+    "title": "Para Birimi ve Birim Fiyat Ayarları",
+    "activeCurrency": "Proje Temel Para Birimi",
+    "steelRate": "Çelik Levha Birim Fiyatı / kg",
+    "weldRate": "Köşe Kaynağı Birim Metre Fiyatı",
+    "boltRate": "Yapısal Cıvata ve Somun Birim Fiyatı",
+    "saveRates": "Özel Fiyatları Kaydet",
+    "resetRates": "Varsayılan Fiyatlara Sıfırla"
+  },
+  "engineering": {
+    "basePlate": "Kolon Taban Plakası Temel Birleşimi",
+    "bracingGusset": "Çapraz Düğüm ve Gusset Levhası",
+    "memberSplice": "Kiriş ve Kolon Ek Birleşimi",
+    "whitmoreSection": "Whitmore Etkin Kesiti",
+    "whitmoreWidth": "Whitmore Genişliği (Lw)",
+    "whitmoreStress": "Whitmore Etkin Gerilmesi",
+    "rotationalStiffness": "Birleşim Dönme Rijitliği (Sj)",
+    "stiffnessClassification": "Dönme Rijitliği Sınıflandırması",
+    "secantStiffness": "Başlangıç Sekant Rijitliği (Sj,ini)"
+  }
+}

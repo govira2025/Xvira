@@ -1,0 +1,99 @@
+{
+  "header": {
+    "title": "Xvira PRO",
+    "subtitle": "Steel Connection Design & Analysis",
+    "standardsBadge": {
+      "aisc": "AISC 360",
+      "inbc": "INBC 10",
+      "ec3": "EC3"
+    },
+    "workflow": {
+      "inputs": "1. Inputs",
+      "results": "2. Sections & Materials"
+    },
+    "theme": {
+      "lightMode": "Switch to Light Mode",
+      "darkMode": "Switch to Dark Mode"
+    },
+    "auth": {
+      "signIn": "Sign In",
+      "signOut": "Sign Out"
+    }
+  },
+  "projectTools": {
+    "dropdownTrigger": "Project & Tools",
+    "dropdownTooltip": "Project Management, Excel & Tools",
+    "headerLabel": "Engineering Tools",
+    "badge": "Xvira PRO",
+    "etabsImport": "ETABS Forces Import",
+    "etabsImportSub": "Batch import design envelope (V, M, P)",
+    "projectInfo": "Project Information",
+    "projectInfoSub": "Client, engineer & engineering stamp",
+    "fieldInspection": "Field Inspection & QR",
+    "fieldInspectionSub": "Mobile inspection mode & sync link",
+    "saveConnection": "Save Connection",
+    "saveConnectionSub": "Quick save to cloud or local storage",
+    "openSavedProjects": "Open Saved Projects",
+    "openSavedProjectsSub": "Browse saved connections list",
+    "appSettings": "Application Settings",
+    "appSettingsSub": "3D element colors & typography"
+  },
+  "status": {
+    "needsReview": "Needs Review",
+    "approved": "Approved & Safe",
+    "unitMetric": "Unit System: Metric (SI)",
+    "unitImperial": "Unit System: US Customary"
+  },
+  "actions": {
+    "newConnection": "+ New Joint",
+    "duplicate": "Duplicate",
+    "mtoSchedule": "Connection Schedule & MTO",
+    "exportExcel": "Export Excel",
+    "printSheet": "Print Sheet",
+    "shearJoint": "Shear Joint",
+    "momentJoint": "Moment Joint",
+    "basePlate": "Base Plate",
+    "gussetBrace": "Bracing Gusset",
+    "spliceJoint": "Member Splice"
+  },
+  "connection": {
+    "beamWebShear": "Beam Web Shear Connection",
+    "momentRigid": "Moment Connection (Rigid)",
+    "columnBasePlate": "Column Base Plate",
+    "bracingGusset": "Bracing Gusset Plate Connection",
+    "memberSplice": "Member Splice Connection",
+    "shearBehavior": "Shear (Pinned)",
+    "momentBehavior": "Moment (Rigid)",
+    "semiRigidBehavior": "Semi-Rigid"
+  },
+  "optimizer": {
+    "title": "Connection Cost & Weight Optimizer",
+    "economic": "Most Economic (Lowest Cost)",
+    "minWeight": "Lightest Weight (Minimum Steel)",
+    "minBolts": "Minimum Bolt Count",
+    "minWeld": "Minimum Weld Volume",
+    "lockedFastening": "Locked Fastening Method",
+    "goldilocksDcr": "Optimal Engineering Range: 0.75 <= DCR <= 0.90",
+    "applyOptimized": "Apply Optimized Design"
+  },
+  "currency": {
+    "title": "Currency & Material Cost Rates",
+    "activeCurrency": "Active Project Currency",
+    "steelRate": "Steel Plate Rate / kg",
+    "weldRate": "Fillet Weld Rate / meter",
+    "boltRate": "Bolt & Nut Unit Rate",
+    "saveRates": "Save Custom Rates",
+    "resetRates": "Reset to Defaults"
+  },
+  "engineering": {
+    "basePlate": "Column Base Plate Connection",
+    "bracingGusset": "Bracing Gusset Plate",
+    "memberSplice": "Member Splice Connection",
+    "whitmoreSection": "Whitmore Effective Section",
+    "whitmoreWidth": "Whitmore Width (Lw)",
+    "whitmoreStress": "Whitmore Effective Stress",
+    "rotationalStiffness": "Rotational Stiffness (Sj)",
+    "stiffnessClassification": "Rigidity Classification",
+    "secantStiffness": "Secant Stiffness (Sj,ini)"
+  }
+}

@@ -1,0 +1,276 @@
+import { SavedProject } from '../types';
+
+export interface DatabaseStatus {
+  status: string;
+  dbConnected: boolean;
+  provider: string;
+  multiTenancy?: boolean;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  title?: string;
+}
+
+export interface TenantInfo {
+  id: number;
+  name: string;
+  slug: string;
+  plan: string;
+  role: string;
+}
+
+const LOCAL_STORAGE_KEY = 'steeljoint_projects';
+const AUTH_TOKEN_KEY = 'xvira_auth_token';
+const USER_PROFILE_KEY = 'xvira_user_profile';
+const ACTIVE_TENANT_KEY = 'xvira_active_tenant';
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+export function setAuthToken(token: string) {
+  localStorage.setItem(AUTH_TOKEN_KEY, token);
+}
+
+export function clearAuthToken() {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(USER_PROFILE_KEY);
+  localStorage.removeItem(ACTIVE_TENANT_KEY);
+}
+
+export function logoutNeon() {
+  clearAuthToken();
+}
+
+export function getStoredUser(): UserProfile | null {
+  const data = localStorage.getItem(USER_PROFILE_KEY);
+  return data ? JSON.parse(data) : null;
+}
+
+export function getStoredTenant(): TenantInfo | null {
+  const data = localStorage.getItem(ACTIVE_TENANT_KEY);
+  return data ? JSON.parse(data) : null;
+}
+
+function getAuthHeaders(): HeadersInit {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json'
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+/**
+ * Register with Neon Native Auth & Workspace provision.
+ */
+export async function registerWithNeon(name: string, email: string, password: string, companyName?: string) {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password, companyName })
+  });
+  if (!res.ok) {
+    const errorData = await res.json();
+    throw new Error(errorData.error || 'Registration failed');
+  }
+  const data = await res.json();
+  if (data.token) {
+    setAuthToken(data.token);
+    localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(data.user));
+    if (data.tenant) {
+      localStorage.setItem(ACTIVE_TENANT_KEY, JSON.stringify(data.tenant));
+    }
+  }
+  return data;
+}
+
+/**
+ * Login with Neon Native Auth.
+ */
+export async function loginWithNeon(email: string, password: string) {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+  if (!res.ok) {
+    const errorData = await res.json();
+    throw new Error(errorData.error || 'Invalid email or password');
+  }
+  const data = await res.json();
+  if (data.token) {
+    setAuthToken(data.token);
+    localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(data.user));
+    if (data.tenant) {
+      localStorage.setItem(ACTIVE_TENANT_KEY, JSON.stringify(data.tenant));
+    }
+  }
+  return data;
+}
+
+/**
+ * Validate active session with backend.
+ */
+export async function fetchCurrentAuth() {
+  const token = getAuthToken();
+  if (!token) return null;
+  try {
+    const res = await fetch('/api/auth/me', { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(data.user));
+      if (data.tenant) {
+        localStorage.setItem(ACTIVE_TENANT_KEY, JSON.stringify(data.tenant));
+      }
+      return data;
+    }
+  } catch (err) {
+    console.warn('Failed to verify session token:', err);
+  }
+  return null;
+}
+
+/**
+ * Checks server health and Neon database connection state.
+ */
+export async function checkDatabaseHealth(): Promise<DatabaseStatus> {
+  try {
+    const res = await fetch('/api/health');
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('Failed to reach backend health endpoint:', err);
+  }
+  return { status: 'offline', dbConnected: false, provider: 'local' };
+}
+
+/**
+ * Fetches user projects from Neon PostgreSQL, falling back to local storage if offline or not configured.
+ */
+export async function fetchUserProjects(): Promise<SavedProject[]> {
+  try {
+    const res = await fetch('/api/projects', {
+      headers: getAuthHeaders()
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        return data.map((item: any) => ({
+          id: String(item.id),
+          name: item.name,
+          date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
+          input: typeof item.inputData === 'string' ? JSON.parse(item.inputData) : item.inputData
+        }));
+      }
+    }
+  } catch (err) {
+    console.warn('Backend unavailable, falling back to local projects cache:', err);
+  }
+
+  // Fallback to local storage
+  try {
+    const local = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (local) {
+      return JSON.parse(local);
+    }
+  } catch (e) {
+    console.error('Failed to parse local projects:', e);
+  }
+  return [];
+}
+
+/**
+ * Saves a project to Neon PostgreSQL, syncing to local storage as fallback.
+ */
+export async function saveUserProject(
+  name: string,
+  connectionType: string,
+  inputData: any
+): Promise<SavedProject> {
+  let savedCloudProject: SavedProject | null = null;
+
+  try {
+    const res = await fetch('/api/projects', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        name,
+        connectionType,
+        inputData
+      })
+    });
+
+    if (res.ok) {
+      const item = await res.json();
+      savedCloudProject = {
+        id: String(item.id),
+        name: item.name,
+        date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
+        input: inputData
+      };
+    }
+  } catch (err) {
+    console.warn('Could not persist to Neon database, using local storage:', err);
+  }
+
+  // Create project representation
+  const finalProject: SavedProject = savedCloudProject || {
+    id: Date.now().toString(),
+    name,
+    date: new Date().toLocaleDateString(),
+    input: inputData
+  };
+
+  // Sync to local storage for offline resilience
+  try {
+    const existing = await fetchUserProjects();
+    const filtered = existing.filter(p => p.id !== finalProject.id);
+    const updated = [finalProject, ...filtered];
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
+  } catch (e) {
+    console.error('Failed to sync to local storage:', e);
+  }
+
+  return finalProject;
+}
+
+/**
+ * Deletes a project from Neon PostgreSQL and removes from local cache.
+ */
+export async function deleteUserProject(id: string): Promise<boolean> {
+  let cloudSuccess = false;
+
+  try {
+    const res = await fetch(`/api/projects/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (res.ok) {
+      cloudSuccess = true;
+    }
+  } catch (err) {
+    console.warn('Could not delete from Neon cloud:', err);
+  }
+
+  // Always update local cache
+  try {
+    const local = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (local) {
+      const projects: SavedProject[] = JSON.parse(local);
+      const updated = projects.filter(p => p.id !== id);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
+    }
+  } catch (e) {
+    console.error('Failed to update local projects cache:', e);
+  }
+
+  return cloudSuccess;
+}

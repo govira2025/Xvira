@@ -1,0 +1,99 @@
+{
+  "header": {
+    "title": "Xvira PRO",
+    "subtitle": "تصميم وتحليل الوصلات الفولاذية",
+    "standardsBadge": {
+      "aisc": "AISC 360",
+      "inbc": "INBC 10",
+      "ec3": "EC3"
+    },
+    "workflow": {
+      "inputs": "1. المدخلات",
+      "results": "2. المقاطع والمواد"
+    },
+    "theme": {
+      "lightMode": "التبديل إلى الوضع النهاري (فاتح)",
+      "darkMode": "التبديل إلى الوضع الليلي (داكن)"
+    },
+    "auth": {
+      "signIn": "تسجيل الدخول",
+      "signOut": "تسجيل الخروج"
+    }
+  },
+  "projectTools": {
+    "dropdownTrigger": "إدارة المشروع والأدوات",
+    "dropdownTooltip": "إدارة المشروع، الإكسل والأدوات",
+    "headerLabel": "الأدوات الهندسية المتخصصة",
+    "badge": "Xvira PRO",
+    "etabsImport": "استيراد أحمال ETABS",
+    "etabsImportSub": "استيراد غلاف القوى التصميمية (V, M, P)",
+    "projectInfo": "بيانات ومعلومات المشروع",
+    "projectInfoSub": "العميل، المهندس المصمم، التاريخ والختم الهندسي",
+    "fieldInspection": "المعاينة الميدانية ورمز QR",
+    "fieldInspectionSub": "وضع معاينة الجوال للمفتش ورابط المزامنة",
+    "saveConnection": "حفظ الوصلة الحالية",
+    "saveConnectionSub": "حفظ سريع في السحابة أو التخزين المحلي",
+    "openSavedProjects": "فتح المشاريع المحفوظة",
+    "openSavedProjectsSub": "استعراض قائمة الحسابات والمشاريع السابقة",
+    "appSettings": "إعدادات التطبيق العامة",
+    "appSettingsSub": "ألوان العناصر ثلاثية الأبعاد والخطوط"
+  },
+  "status": {
+    "needsReview": "بحاجة للمراجعة",
+    "approved": "معتمد وآمن",
+    "unitMetric": "نظام الوحدات: متري (SI)",
+    "unitImperial": "نظام الوحدات: أمريكي (US)"
+  },
+  "actions": {
+    "newConnection": "+ وصلة جديدة",
+    "duplicate": "تكرار",
+    "mtoSchedule": "جدول تصنيف الوصلات وحصر الكميات (MTO)",
+    "exportExcel": "تصدير إكسل (.csv)",
+    "printSheet": "طباعة المخطط",
+    "shearJoint": "وصلة قص",
+    "momentJoint": "وصلة عزم",
+    "basePlate": "وصلة لوح القاعدة",
+    "gussetBrace": "وصلة صفيحة تدعيم (لچکی)",
+    "spliceJoint": "وصلة تطويل واستمرارية"
+  },
+  "connection": {
+    "beamWebShear": "وصلة قص لجذع الجائز",
+    "momentRigid": "وصلة عزم (جاسئة)",
+    "columnBasePlate": "لوح قاعدة العمود ومسامير التثبيت",
+    "bracingGusset": "وصلة صفيحة تدعيم الأعضاء (Gusset)",
+    "memberSplice": "وصلة استمرارية الأعضاء الإنشائية",
+    "shearBehavior": "مفصلي (قص)",
+    "momentBehavior": "جاسئ (عزم)",
+    "semiRigidBehavior": "شبه جاسئ"
+  },
+  "optimizer": {
+    "title": "مُحسّن التكلفة والوزن للوصلة",
+    "economic": "التصميم الأكثر اقتصادية (أقل تكلفة تصنيع)",
+    "minWeight": "التصميم الأخف وزناً (أقل استهلاك للفولاذ)",
+    "minBolts": "أقل عدد مسامير (تسريع التركيب والثقب)",
+    "minWeld": "أقل كمية لحام (تقليل الإجهاد الحراري والفحص)",
+    "lockedFastening": "قيد تثبيت نوع الوصلة المختار",
+    "goldilocksDcr": "المجال الهندسي المثالي: 0.75 <= DCR <= 0.90",
+    "applyOptimized": "تطبيق التصميم الأمثل على المشروع"
+  },
+  "currency": {
+    "title": "إعدادات العملة وأسعار المواد الأساسية",
+    "activeCurrency": "العملة الأساسية للمشروع",
+    "steelRate": "سعر كيلوغرام ألواح الفولاذ",
+    "weldRate": "سعر متر طولي من اللحام الزاوي",
+    "boltRate": "أسعار المسامير والصواميل الإنشائية",
+    "saveRates": "حفظ الأسعار المخصصة",
+    "resetRates": "استعادة الأسعار الافتراضية"
+  },
+  "engineering": {
+    "basePlate": "وصلة قاعدة العمود إلى الأساس",
+    "bracingGusset": "لوح ربط وتدعيم الشكالات",
+    "memberSplice": "وصلة وصل الجوائز والأعمدة الفولاذية",
+    "whitmoreSection": "المقطع الفعال ويتمور (Whitmore)",
+    "whitmoreWidth": "عرض مقطع ويتمور (Lw)",
+    "whitmoreStress": "الإجهاد الفعال في مقطع ويتمور",
+    "rotationalStiffness": "الصلابة الدورانية للوصلة (Sj)",
+    "stiffnessClassification": "تصنيف الجساءة الدورانية",
+    "secantStiffness": "الصلابة القاطعة الابتدائية (Sj,ini)"
+  }
+}

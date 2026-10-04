@@ -1,0 +1,99 @@
+{
+  "header": {
+    "title": "Xvira PRO",
+    "subtitle": "طراحی و تحلیل اتصالات سازه‌های فولادی",
+    "standardsBadge": {
+      "aisc": "AISC 360",
+      "inbc": "INBC 10",
+      "ec3": "EC3"
+    },
+    "workflow": {
+      "inputs": "۱. ورودی‌ها",
+      "results": "۲. مقاطع و مصالح"
+    },
+    "theme": {
+      "lightMode": "تغییر به حالت روز (تم روشن)",
+      "darkMode": "تغییر به حالت شب (تم تاریک)"
+    },
+    "auth": {
+      "signIn": "ورود به حساب",
+      "signOut": "خروج از حساب"
+    }
+  },
+  "projectTools": {
+    "dropdownTrigger": "مدیریت پروژه و ابزارها",
+    "dropdownTooltip": "مدیریت پروژه، اکسل و ابزارها",
+    "headerLabel": "ابزارهای تخصصی سازه",
+    "badge": "Xvira PRO",
+    "etabsImport": "ورود بارهای ETABS",
+    "etabsImportSub": "فراخوانی پوش نیروها (V, M, P)",
+    "projectInfo": "سربرگ و شناسنامه پروژه",
+    "projectInfoSub": "کارفرما، مهندس طراح، تاریخ و کادر مهر",
+    "fieldInspection": "نظارت کارگاهی (QR Code)",
+    "fieldInspectionSub": "نمای موبایل بازرسین و لینک هوشمند ابری",
+    "saveConnection": "ذخیره اتصال جاری",
+    "saveConnectionSub": "ذخیره‌سازی سریع در حساب ابری یا حافظه",
+    "openSavedProjects": "بازخوانی پروژه‌ها (Load)",
+    "openSavedProjectsSub": "فهرست محاسبات و پروژه‌های پیشین",
+    "appSettings": "تنظیمات عمومی نرم‌افزار",
+    "appSettingsSub": "رنگ‌بندی سه‌بعدی و فونت‌ها"
+  },
+  "status": {
+    "needsReview": "نیاز به بازنگری",
+    "approved": "طراحی مجاز و ایمن",
+    "unitMetric": "سیستم واحد: متریک (SI)",
+    "unitImperial": "سیستم واحد: آمریکایی (US)"
+  },
+  "actions": {
+    "newConnection": "+ اتصال جدید",
+    "duplicate": "تکثیر",
+    "mtoSchedule": "جدول تیپ‌بندی و متره (MTO)",
+    "exportExcel": "خروجی اکسل (.csv)",
+    "printSheet": "چاپ شیت",
+    "shearJoint": "اتصال برشی",
+    "momentJoint": "اتصال گیردار",
+    "basePlate": "اتصال کف‌ستون",
+    "gussetBrace": "لچکی مهاربند",
+    "spliceJoint": "وصله اعضا"
+  },
+  "connection": {
+    "beamWebShear": "اتصال برشی جان تیر",
+    "momentRigid": "اتصال صلب / گیردار",
+    "columnBasePlate": "اتصال کف‌ستون و میل‌مهارها",
+    "bracingGusset": "اتصال لچکی گاست مهاربندی",
+    "memberSplice": "اتصال وصله اعضای سازه‌ای",
+    "shearBehavior": "مفصلی",
+    "momentBehavior": "گیردار",
+    "semiRigidBehavior": "نیمه‌صلب"
+  },
+  "optimizer": {
+    "title": "بهینه‌ساز هزینه و وزن اتصال",
+    "economic": "اقتصادی‌ترین طرح (کمترین بهای تمام‌شده)",
+    "minWeight": "سبک‌ترین طرح (حداقل وزن مصرفی فولاد)",
+    "minBolts": "حداقل تعداد پیچ (کاهش سوراخ‌کاری و مونتاژ)",
+    "minWeld": "حداقل جوشکاری (کاهش اعوجاج و بازرسی)",
+    "lockedFastening": "قید سخت نوع اتصال انتخابی",
+    "goldilocksDcr": "محدوده بهینه مهندسی: ۰.۷۵ ≤ DCR ≤ ۰.۹۰",
+    "applyOptimized": "اعمال طرح بهینه بر پروژه"
+  },
+  "currency": {
+    "title": "تنظیمات ارز و نرخ‌های پایه مصالح",
+    "activeCurrency": "واحد پولی مبنای پروژه",
+    "steelRate": "نرخ هر کیلوگرم ورق فولادی",
+    "weldRate": "نرخ هر متر طول جوش گوشه",
+    "boltRate": "نرخ انواع پیچ و مهره سازه‌ای",
+    "saveRates": "ذخیره نرخ‌های سفارشی",
+    "resetRates": "بازنشانی نرخ‌های پیش‌فرض"
+  },
+  "engineering": {
+    "basePlate": "اتصال کف‌ستون به فونداسیون",
+    "bracingGusset": "ورق اتصال گاست مهاربندی",
+    "memberSplice": "وصله تیر و ستون فولادی",
+    "whitmoreSection": "مقطع مؤثر ویتمور (Whitmore)",
+    "whitmoreWidth": "عرض مقطع ویتمور (Lw)",
+    "whitmoreStress": "تنش مؤثر در مقطع ویتمور",
+    "rotationalStiffness": "سختی دورانی اتصال (Sj)",
+    "stiffnessClassification": "رده‌بندی صلبیت دورانی",
+    "secantStiffness": "سختی متقاطع اولیه (Sj,ini)"
+  }
+}

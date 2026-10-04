@@ -1,0 +1,2 @@
+sed -i 's/<SteelBox args={\[at, length, ab\]} color={color} position={\[startX + at \/ 2, 0, 0\]} \/>/<SteelBox args={[at, length, ah]} color={color} position={[startX + at \/ 2, 0, 0]} \/>/' src/components/Connection3D.tsx
+sed -i 's/<SteelBox args={\[ab, length, at\]} color={color} position={\[startX + ab \/ 2, 0, beamTw \/ 2 + at \/ 2\]} \/>/<SteelBox args={[ah, length, at]} color={color} position={[startX + ah \/ 2, 0, beamTw \/ 2 + at \/ 2]} \/>/' src/components/Connection3D.tsx

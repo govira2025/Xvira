@@ -1,0 +1,481 @@
+<aside className="w-80 bg-white border-r border-slate-200 flex flex-col overflow-y-auto shrink-0">
+          <div className={sectionContainerClass}>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className={sectionHeaderClass} style={{marginBottom: 0}}>1. {t('inputs', lang)}</h2>
+              <div className="flex bg-slate-100 p-0.5 rounded border border-slate-200">
+                <button 
+                  onClick={() => setAppMode('check')}
+                  className={`px-2 py-1 text-[10px] font-bold rounded uppercase ${appMode === 'check' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}
+                >
+                  {t('check', lang)}
+                </button>
+                <button 
+                  onClick={() => setAppMode('design')}
+                  className={`px-2 py-1 text-[10px] font-bold rounded uppercase ${appMode === 'design' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500'}`}
+                >
+                  {t('design', lang)}
+                </button>
+              </div>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className={labelClass}>{t('designMethod', lang)}</label>
+                <div className="grid grid-cols-2 gap-1">
+                  <button 
+                    onClick={() => setDesignMethod('LRFD')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, designMethod === 'LRFD')}`}
+                  >
+                    LRFD
+                  </button>
+                  <button 
+                    onClick={() => setDesignMethod('ASD')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, designMethod === 'ASD')}`}
+                  >
+                    ASD
+                  </button>
+                </div>
+              </div>
+
+
+              <div>
+                <label className={labelClass}>{t('designCategory', lang)}</label>
+                <div className="grid grid-cols-2 gap-1 mb-2">
+                  <button 
+                    onClick={() => setConnectionCategory('shear')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, connectionCategory === 'shear')}`}
+                  >
+                    Shear
+                  </button>
+                  <button 
+                    onClick={() => setConnectionCategory('moment')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, connectionCategory === 'moment')}`}
+                  >
+                    Moment
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>{t('connectionSupport', lang)}</label>
+                <select 
+                  value={connectionType} 
+                  onChange={(e) => setConnectionType(e.target.value as ConnectionType)}
+                  className={inputClass}
+                >
+                  <option value="beam-column">{t('beamToColumn', lang)}</option>
+                  <option value="beam-beam">{t('beamToBeam', lang)}</option>
+                </select>
+              </div>
+
+              {connectionCategory === 'shear' ? (
+                <div>
+                  <label className={labelClass}>{t('connectionType', lang)}</label>
+                  <select 
+                    value={connectionFamily} 
+                    onChange={(e) => setConnectionFamily(e.target.value as ConnectionFamily)}
+                    className={inputClass}
+                  >
+                    <option value="double_angle">{t('doubleAngleWeb', lang)}</option>
+                    <option value="single_plate">{t('singlePlateFin', lang)}</option>
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className={labelClass}>{t('momentConnectionType', lang)}</label>
+                  <select 
+                    value={momentConnectionType} 
+                    onChange={(e) => setMomentConnectionType(e.target.value as 'BFP' | 'WUF-W' | 'EndPlate')}
+                    className={inputClass}
+                  >
+                    <option value="WUF-W">WUF-W (Welded Unreinforced Flange)</option>
+                    <option value="EndPlate">Extended End-Plate (4-Bolt)</option>
+                    <option value="BFP">BFP (Bolted Flange Plate)</option>
+                    <option value="EndPlate">{t('endPlateMoment', lang)}</option>
+                  </select>
+                </div>
+              )}
+              
+              {connectionCategory === 'shear' && (
+              <div>
+                <label className={labelClass}>{t('fasteningMethod', lang)}</label>
+                <div className="grid grid-cols-2 gap-1">
+                  <button 
+                    onClick={() => setFasteningMethod('bolted')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, fasteningMethod === 'bolted')}`}
+                  >
+                    {t('bolted', lang)}
+                  </button>
+                  <button 
+                    onClick={() => setFasteningMethod('welded')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, fasteningMethod === 'welded')}`}
+                  >
+                    {t('welded', lang)}
+                  </button>
+                </div>
+              </div>
+              )}
+
+              <div>
+                <label className={labelClass}>{t('shearForce', lang)}</label>
+                <div className="grid grid-cols-2 gap-1 mb-2">
+                  <button 
+                    onClick={() => setShearForceMode('manual')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, shearForceMode === 'manual')}`}
+                  >
+                    Manual Input
+                  </button>
+                  <button 
+                    onClick={() => setShearForceMode('max_capacity')}
+                    className={`py-1.5 text-xs font-medium rounded border ${getThemeClasses(themeColor, shearForceMode === 'max_capacity')}`}
+                  >
+                    Max Capacity
+                  </button>
+                </div>
+                {shearForceMode === 'manual' && (
+                  <div className="flex gap-2">
+                    <input 
+                      type="number" 
+                      value={shearForce} 
+                      onChange={(e) => setShearForce(Number(e.target.value))}
+                      className={inputClass}
+                      min="0"
+                    />
+
+                  </div>
+                )}
+              </div>
+              
+              <div>
+              <div>
+                <label className={labelClass}>{t('axialForceWithUnit', lang)}</label>
+                <input type="number" value={axialForce} onChange={(e) => setAxialForce(Number(e.target.value))} className={inputClass} min="0" />
+              </div>
+              <div>
+                <label className={labelClass}>{t('seismicSystemSpec', lang)}</label>
+                <select value={seismicSystem} onChange={(e) => setSeismicSystem(e.target.value as any)} className={inputClass}>
+                  <option value="none">{t('gravityOnly', lang)}</option>
+                  <option value="OMF">OMF</option>
+                  <option value="IMF">IMF</option>
+                  <option value="SMF">SMF</option>
+                </select>
+              </div>
+                <label className={labelClass}>{t('material', lang)}</label>
+                <select 
+                  value={materialId} 
+                  onChange={(e) => setMaterialId(e.target.value)}
+                  className={inputClass}
+                >
+                  {materials.map(m => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 flex-1">
+            <h2 className={sectionHeaderClass}>2. Profiles & Details</h2>
+            <div className="space-y-4">
+              {connectionType === 'beam-column' && (
+                <div>
+                  <label className={labelClass}>{t('columnSection', lang)}</label>
+                  <div className="grid grid-cols-2 gap-1 mb-2">
+                    <button 
+                      onClick={() => setColCategory('standard')}
+                      className={`py-1 text-[10px] font-medium rounded border ${getThemeClasses(themeColor, colCategory === 'standard')}`}
+                    >
+                      Standard Profile
+                    </button>
+                    <button 
+                      onClick={() => setColCategory('built-up')}
+                      className={`py-1 text-[10px] font-medium rounded border ${getThemeClasses(themeColor, colCategory === 'built-up')}`}
+                    >
+                      Built-up (Plate)
+                    </button>
+                  </div>
+                  
+                  {colCategory === 'standard' ? (
+                    <div className="space-y-2 p-2 bg-slate-50 border border-slate-200 rounded">
+                      <select value={colFamily} onChange={e => setColFamily(e.target.value)} className={inputClass}>
+                        <option value="IPE">IPE</option>
+                        <option value="2IPE">2IPE</option>
+                        <option value="3IPE">3IPE</option>
+                        <option value="IPB">IPB (HEB)</option>
+                        <option value="Box">قوطی (Box)</option>
+                        <option value="Pipe">لوله (Pipe)</option>
+                      </select>
+                      <select 
+                        value={columnProfileId} 
+                        onChange={(e) => setColumnProfileId(e.target.value)}
+                        className={inputClass}
+                        dir="ltr"
+                      >
+                        {columnProfiles.filter(p => p.type === colFamily).map(p => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 p-2 bg-slate-50 border border-slate-200 rounded">
+                      <select value={colType} onChange={e => setColType(e.target.value)} className={inputClass}>
+                        <option value="Box">{t('boxColumn', lang)}</option>
+                        <option value="Cruciform">{t('cruciformColumn', lang)}</option>
+                        <option value="H">{t('hSection', lang)}</option>
+                      </select>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('height', lang)}</label>
+                          <input type="number" value={colBuiltUp.h} onChange={e => setColBuiltUp({...colBuiltUp, h: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('width', lang)}</label>
+                          <input type="number" value={colBuiltUp.b} onChange={e => setColBuiltUp({...colBuiltUp, b: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('webThickness', lang)}</label>
+                          <input type="number" value={colBuiltUp.tw} onChange={e => setColBuiltUp({...colBuiltUp, tw: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('flangeThickness', lang)}</label>
+                          <input type="number" value={colBuiltUp.tf} onChange={e => setColBuiltUp({...colBuiltUp, tf: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className={labelClass}>{t('beamSection', lang)}</label>
+                <div className="grid grid-cols-2 gap-1 mb-2">
+                    <button 
+                      onClick={() => setBeamCategory('standard')}
+                      className={`py-1 text-[10px] font-medium rounded border ${getThemeClasses(themeColor, beamCategory === 'standard')}`}
+                    >
+                      Standard Profile
+                    </button>
+                    <button 
+                      onClick={() => setBeamCategory('built-up')}
+                      className={`py-1 text-[10px] font-medium rounded border ${getThemeClasses(themeColor, beamCategory === 'built-up')}`}
+                    >
+                      Plate Girder
+                    </button>
+                  </div>
+
+                {beamCategory === 'standard' ? (
+                  <div className="space-y-2 p-2 bg-slate-50 border border-slate-200 rounded">
+                    <select value={beamFamily} onChange={e => setBeamFamily(e.target.value)} className={inputClass}>
+                      <option value="IPE">IPE</option>
+                      <option value="2IPE">2IPE</option>
+                    </select>
+                    <select 
+                      value={beamProfileId} 
+                      onChange={(e) => setBeamProfileId(e.target.value)}
+                      className={inputClass}
+                      dir="ltr"
+                    >
+                      {beamProfiles.filter(p => p.type === beamFamily).map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="space-y-2 p-2 bg-slate-50 border border-slate-200 rounded">
+                      <select value={beamType} onChange={e => setBeamType(e.target.value)} className={inputClass}>
+                        <option value="PlateGirder">{t('plateGirder', lang)}</option>
+                      </select>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('height', lang)}</label>
+                          <input type="number" value={beamBuiltUp.h} onChange={e => setBeamBuiltUp({...beamBuiltUp, h: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('webThickness', lang)}</label>
+                          <input type="number" value={beamBuiltUp.tw} onChange={e => setBeamBuiltUp({...beamBuiltUp, tw: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-2 border-t border-slate-200 text-[10px] font-bold text-slate-600">{t('topFlange', lang)}</div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('width', lang)}</label>
+                          <input type="number" value={beamBuiltUp.b} onChange={e => setBeamBuiltUp({...beamBuiltUp, b: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('thickness', lang)}</label>
+                          <input type="number" value={beamBuiltUp.tf} onChange={e => setBeamBuiltUp({...beamBuiltUp, tf: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                      </div>
+                      <div className="mt-2 pt-2 border-t border-slate-200 text-[10px] font-bold text-slate-600">{t('bottomFlange', lang)}</div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('width', lang)}</label>
+                          <input type="number" value={beamBuiltUp.b_bottom} onChange={e => setBeamBuiltUp({...beamBuiltUp, b_bottom: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                        <div>
+                          <label className="text-[9px] text-slate-500">{t('thickness', lang)}</label>
+                          <input type="number" value={beamBuiltUp.tf_bottom} onChange={e => setBeamBuiltUp({...beamBuiltUp, tf_bottom: Number(e.target.value)})} className={inputClass} />
+                        </div>
+                      </div>
+                  </div>
+                )}
+                <div className="mt-2 p-2 bg-slate-50 border border-slate-200 rounded">
+                  <label className={labelClass}>{t('beamCope', lang)}</label>
+                  <select value={beamCopeType} onChange={e => setBeamCopeType(e.target.value as any)} className={inputClass}>
+                    <option value="none">{t('none', lang)}</option>
+                    <option value="top">{t('topFlangeOnly', lang)}</option>
+                    <option value="bottom">{t('bottomFlangeOnly', lang)}</option>
+                    <option value="both">{t('bothFlanges', lang)}</option>
+                  </select>
+                  {beamCopeType !== 'none' && (
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <label className="text-[9px] text-slate-500">{t('copeLength', lang)}</label>
+                      </div>
+                      <div>
+                        <label className="text-[9px] text-slate-500">{t('copeDepth', lang)}</label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+              {connectionCategory === 'shear' && (<>
+              <div>
+                <label className={labelClass}>
+                  {connectionFamily === 'double_angle' ? t('angleSection', lang) : t('plateSection', lang)}
+                </label>
+                <div className="space-y-2 p-2 bg-slate-50 border border-slate-200 rounded">
+                  {connectionFamily === 'double_angle' ? (
+                    <>
+                      <select value={angleFamily} onChange={e => setAngleFamily(e.target.value as 'Equal' | 'Unequal')} className={inputClass}>
+                        <option value="Equal">{t('equalAngle', lang)}</option>
+                        <option value="Unequal">{t('unequalAngle', lang)}</option>
+                      </select>
+                      <select 
+                        value={angleProfileId} 
+                        onChange={(e) => setAngleProfileId(e.target.value)}
+                        dir="ltr"
+                         className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design"}>
+                        {angleProfiles.filter(p => angleFamily === 'Equal' ? p.h === p.b : p.h !== p.b).map(p => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <ProfileDropdown value={plateProfileId} onChange={setPlateProfileId} options={plateProfiles} disabled={appMode === "design"} />
+                  )}
+                </div>
+              </div>
+
+              {fasteningMethod === 'bolted' ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className={labelClass}>{t('standard', lang)}</label>
+                      <select value={boltStandard} onChange={e => setBoltStandard(e.target.value)}  className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design"}>
+                        <option value="EN24014">EN 24014</option>
+                        <option value="EN24017">EN 24017</option>
+                        <option value="EN14399-4">EN 14399-4</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>{t('grade', lang)}</label>
+                      <select value={boltGrade} onChange={e => setBoltGrade(e.target.value)}  className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design" || boltStandard === "EN14399-4"}>
+                        <option value="8.8">8.8</option>
+                        <option value="10.9">10.9</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>{t('threadsInShearPlane', lang)}</label>
+                      <select value={threadsCondition} onChange={e => setThreadsCondition(e.target.value as any)} className={inputClass}>
+                        <option value="included">{t('included', lang)}</option>
+                        <option value="excluded">{t('excluded', lang)}</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className={labelClass}>{t('size', lang)}</label>
+                      <select value={boltDiameter} onChange={e => setBoltDiameter(Number(e.target.value))} className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design"}>
+                        {[12, 16, 20, 22, 24, 27, 30, 36].map(d => (
+                          <option key={d} value={d}>M{d}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>{t('rows', lang)}</label>
+                      <input type="number" min="1" max="10" value={boltRows} onChange={(e) => setBoltRows(Number(e.target.value))} className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design"} />
+                    </div>
+                    <div>
+                      <label className={labelClass}>{t('cols', lang)}</label>
+                      <input type="number" min="1" max="4" value={boltCols} onChange={(e) => setBoltCols(Number(e.target.value))} className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design"} />
+                    </div>
+                  </div>
+                  
+                  {/* Spacing Configuration */}
+                  <div className="pt-2 border-t border-slate-200">
+                    <div className="flex items-center justify-between mb-2">
+                      <label className={labelClass} style={{ marginBottom: 0 }}>{t('geometryChecks', lang)}</label>
+                      <div className="flex bg-slate-100 p-0.5 rounded border border-slate-200">
+                        <button 
+                          onClick={() => setSpacingMode('auto')} 
+                          className={`px-2 py-0.5 text-[10px] uppercase font-bold rounded ${spacingMode === 'auto' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                          Auto
+                        </button>
+                        <button 
+                          onClick={() => setSpacingMode('manual')} disabled={appMode === "design"} 
+                          className={`px-2 py-0.5 text-[10px] uppercase font-bold rounded ${spacingMode === 'manual' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                          Manual
+                        </button>
+                      </div>
+                    </div>
+                    {spacingMode === 'manual' && (
+                      <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2 rounded border border-slate-200">
+                        <div>
+                          <label className="block text-[10px] text-slate-500 mb-1">{t('pitch', lang)}</label>
+                          <div className="relative">
+                            <input type="number" min="30" max="200" value={boltSpacing} onChange={(e) => setBoltSpacing(Number(e.target.value))} className={inputClass} />
+                            <span className="absolute end-3 top-1.5 text-xs text-slate-400">mm</span>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-500 mb-1">{t('edge', lang)}</label>
+                          <div className="relative">
+                            <input type="number" min="20" max="100" value={edgeDistance} onChange={(e) => setEdgeDistance(Number(e.target.value))} className={inputClass} />
+                            <span className="absolute end-3 top-1.5 text-xs text-slate-400">mm</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className={labelClass}>{t('weldSize', lang)}</label>
+                    <input 
+                      type="number" 
+                      min="3" max="25" 
+                      value={weldSize} 
+                      onChange={(e) => setWeldSize(Number(e.target.value))}
+                      className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design"}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>{t('weldLength', lang)}</label>
+                    <input 
+                      type="number" 
+                      min="50" max="1000" 
+                      value={weldLength} 
+                      onChange={(e) => setWeldLength(Number(e.target.value))}
+                      className={`${inputClass} ${appMode === "design" ? "opacity-50 cursor-not-allowed" : ""}`} disabled={appMode === "design"}
+                    />
+                  </div>
+                </>
+              )}
+              </>
+              )}
+            </div>
+          </div>
+        </aside>

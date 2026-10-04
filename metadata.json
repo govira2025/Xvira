@@ -1,0 +1,8 @@
+{
+  "name": "Xvira",
+  "description": "Professional web application for Steel Connection Design with Industrial Neumorphism UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
