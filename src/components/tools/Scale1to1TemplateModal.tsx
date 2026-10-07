@@ -1163,7 +1163,7 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
                       <line x1="58" y1="0" x2="58" y2="18" stroke="#000000" strokeWidth="0.4" />
 
                       <text x="3" y="4" fontSize="2.8" fontWeight="bold" fontFamily="sans-serif" fill="#000000">
-                        {activeProj?.name || projectMetadata.projectName || 'AZUvira Steel Structure'}
+                        {activeProj?.name || projectMetadata.projectName || 'Xvira Steel Structure'}
                       </text>
                       <text x="61" y="4" fontSize="2.6" fontFamily="sans-serif" fill="#334155">
                         SCALE: 1:1 (TRUE)

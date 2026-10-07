@@ -1,5 +1,5 @@
 /**
- * AZUvira PRO - Parametric Drawing Engine for Composite and Built-up Structural Steel Sections
+ * Xvira PRO - Parametric Drawing Engine for Composite and Built-up Structural Steel Sections
  * 
  * Provides rigorous geometric calculations for:
  * 1. SINGLE_I: Standard I-beam (IPE, IPB, HEB, W) with accurate root fillet radii (r).

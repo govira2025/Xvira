@@ -100,7 +100,7 @@ export interface FEAResult {
 }
 
 /**
- * Extracts plate geometry, bolt pattern, and design loads from AZUvira/Xvira CalcInput
+ * Extracts plate geometry, bolt pattern, and design loads from Xvira CalcInput
  */
 export function extractFEAPlateInput(input: CalcInput): FEAPlateInput {
   const anyInput = input as any;

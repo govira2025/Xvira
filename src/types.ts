@@ -535,6 +535,7 @@ export interface SavedProject {
   name: string;
   date: string;
   input: any;
+  thumbnailSvg?: string;
 }
 
 export interface FieldInspectionSignOff {

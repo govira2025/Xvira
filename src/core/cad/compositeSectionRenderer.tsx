@@ -1,5 +1,5 @@
 /**
- * AZUvira PRO - Parametric Drawing Component for Composite and Built-up Steel Sections
+ * Xvira PRO - Parametric Drawing Component for Composite and Built-up Steel Sections
  * 
  * Renders high-fidelity engineering vector graphics for:
  * - 2D CAD canvas

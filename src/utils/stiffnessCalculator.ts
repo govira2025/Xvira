@@ -1,5 +1,5 @@
 /**
- * AZUvira Structural Steel Engine
+ * Xvira Structural Steel Engine
  * Rotational Stiffness & M-θ Behavior Calculator
  * 
  * Standards Reference:

@@ -30,7 +30,8 @@ import {
   ConnectionFamily,
   CalcInput,
   ThemeColor,
-  Profile
+  Profile,
+  SavedProject
 } from './types';
 import { 
   columnProfiles, 
@@ -69,6 +70,8 @@ import { OptimizationDiffModal } from './components/OptimizationDiffModal';
 import { useUndoRedoStore, setupUndoRedoSubscriber } from './core/history/useUndoRedoStore';
 import { XviraDropZone } from './components/project/XviraDropZone';
 import { DrivePickerModal } from './components/DrivePickerModal';
+import { ProjectLoadModal } from './components/project/ProjectLoadModal';
+import { generateConnectionThumbnailSvg } from './utils/projectThumbnailGenerator';
 import { 
   signInWithGoogle, 
   signOutGoogle, 
@@ -76,13 +79,6 @@ import {
   isAuthCancellation
 } from './services/googleDriveService';
 import { buildCurrentProjectPayload } from './core/project/projectFileManager';
-
-interface SavedProject {
-  id: string;
-  name: string;
-  date: string;
-  input: any;
-}
 
 export const getThemeClasses = (_themeColor?: string, isActive: boolean = false) => {
   if (!isActive) return 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 opacity-70 hover:opacity-100 hover:border-slate-300 dark:hover:border-slate-600';
@@ -308,7 +304,8 @@ export default function App() {
     if (authTriggerReason === 'save_project') {
       const name = `Project ${savedProjects.length + 1} - ${columnProfiles.find(p => p.id === columnProfileId)?.name} / ${beamProfiles.find(p => p.id === beamProfileId)?.name}`;
       try {
-        const saved = await saveUserProject(name, connectionType, calcInput);
+        const thumbnailSvg = generateConnectionThumbnailSvg(calcInput);
+        const saved = await saveUserProject(name, connectionType, calcInput, thumbnailSvg);
         setSavedProjects(prev => [saved, ...prev.filter(p => p.id !== saved.id)]);
         const msg = lang === 'fa' ? 'پروژه با موفقیت در دیتابیس نئون ذخیره شد.' : 'Project successfully saved to Neon database.';
         useAppStore.getState().showToast?.(msg, 'success');
@@ -364,7 +361,8 @@ export default function App() {
 
     const name = `Project ${savedProjects.length + 1} - ${columnProfiles.find(p => p.id === columnProfileId)?.name} / ${beamProfiles.find(p => p.id === beamProfileId)?.name}`;
     try {
-      const saved = await saveUserProject(name, connectionType, calcInput);
+      const thumbnailSvg = generateConnectionThumbnailSvg(calcInput);
+      const saved = await saveUserProject(name, connectionType, calcInput, thumbnailSvg);
       setSavedProjects(prev => [saved, ...prev.filter(p => p.id !== saved.id)]);
       const msg = lang === 'fa' ? 'پروژه با موفقیت در دیتابیس نئون ذخیره شد.' : 'Project successfully saved to Neon database.';
       useAppStore.getState().showToast?.(msg, 'success');
@@ -393,7 +391,9 @@ export default function App() {
         const imported = JSON.parse(event.target?.result as string);
         if (Array.isArray(imported)) {
           for (const item of imported) {
-            await saveUserProject(item.name || 'Imported Project', item.input?.connectionType || 'beam-column', item.input || item);
+            const inputData = item.input || item;
+            const thumbnailSvg = item.thumbnailSvg || generateConnectionThumbnailSvg(inputData);
+            await saveUserProject(item.name || 'Imported Project', inputData?.connectionType || 'beam-column', inputData, thumbnailSvg);
           }
           const all = await fetchUserProjects();
           setSavedProjects(all);
@@ -985,54 +985,20 @@ export default function App() {
         onUpdateStampAndSignature={(val) => setProjectMetadata({ showStampAndSignature: val })}
       />
 
-      {/* Load Project Modal */}
-      {showLoadModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 w-[500px] overflow-hidden flex flex-col max-h-[80vh]">
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
-              <h2 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2 text-slate-800 dark:text-white">
-                <FolderOpen className="w-4 h-4 text-blue-600" />
-                {t('savedProjects', lang)}
-              </h2>
-              <div className="flex items-center gap-2">
-                <label className="cursor-pointer text-xs font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-1 rounded-lg hover:bg-emerald-200">
-                  {t('import', lang)}
-                  <input type="file" accept=".json" className="hidden" onChange={handleImport} />
-                </label>
-                <button onClick={exportProjects} className="text-xs font-bold uppercase px-2.5 py-1 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 hover:bg-blue-200">
-                  {t('export', lang)}
-                </button>
-                <button onClick={() => setShowLoadModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 ms-2">
-                  <X className="w-5 h-5"/>
-                </button>
-              </div>
-            </div>
+      {/* Load Project Modal with SVG Vector Thumbnails & Visual Navigation */}
+      <ProjectLoadModal
+        isOpen={showLoadModal}
+        onClose={() => setShowLoadModal(false)}
+        projects={savedProjects}
+        onLoadProject={loadProject}
+        onDeleteProject={deleteProject}
+        onImport={handleImport}
+        onExport={exportProjects}
+        lang={lang}
+        userEmail={neonUser?.email}
+        tenantName={neonTenant?.name}
+      />
 
-            <div className="p-4 overflow-y-auto flex-1">
-              {savedProjects.length === 0 ? (
-                <div className="p-8 text-center text-slate-500 text-sm">{t('noProjects', lang)}</div>
-              ) : (
-                <div className="space-y-2">
-                  {savedProjects.map((p) => (
-                    <div key={p.id} className="p-3 border border-slate-200 dark:border-slate-800 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 flex justify-between items-center cursor-pointer transition-colors" onClick={() => loadProject(p)}>
-                      <div>
-                        <div className="font-bold text-sm text-slate-800 dark:text-white">{p.name}</div>
-                        <div className="text-[10px] text-slate-400 uppercase tracking-widest mt-1">{t('savedAt', lang)} {p.date} • {p.input?.connectionType}</div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button onClick={(e) => deleteProject(e, p.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                        <button className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">{t('load', lang)}</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ETABS Full Building Batch Importer & Auto-Typing Modal */}
       <ETABSBatchModal 

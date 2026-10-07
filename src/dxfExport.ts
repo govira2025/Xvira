@@ -1,7 +1,7 @@
 /**
  * dxfExport.ts
  * 
- * Standardized AutoCAD DXF Export Module for AZUvira PRO
+ * Standardized AutoCAD DXF Export Module for Xvira PRO
  * Built strictly according to AutoCAD Release 2000 (AC1015) specification.
  * Fully compatible with AutoCAD, ZWCAD, and BricsCAD with:
  * - 8 Standardized Structural Layers with ACI Colors and Lineweights

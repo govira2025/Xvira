@@ -134,7 +134,7 @@ async function startServer() {
       const authData = await resolveAuthUser(req);
       const userId = authData ? authData.userId : (req.headers['x-user-id'] || 'default-user');
       const tenantId = authData?.tenantId || null;
-      const { name, connectionType, inputData } = req.body;
+      const { name, connectionType, inputData, thumbnailSvg } = req.body;
       
       const newProject = await db.insert(schema.projects).values({
         tenantId,
@@ -142,6 +142,7 @@ async function startServer() {
         name: name || 'پروژه اتصال سازه',
         connectionType: connectionType || 'beam-column',
         inputData,
+        thumbnailSvg: thumbnailSvg || inputData?.thumbnailSvg || null,
       }).returning();
       
       res.json(newProject[0]);

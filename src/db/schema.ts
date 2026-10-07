@@ -76,6 +76,7 @@ export const projects = pgTable('projects', {
   name: varchar('name', { length: 255 }).notNull(),
   connectionType: varchar('connection_type', { length: 255 }).notNull(),
   inputData: jsonb('input_data').notNull(),
+  thumbnailSvg: text('thumbnail_svg'),
   status: varchar('status', { length: 50 }).default('active').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),

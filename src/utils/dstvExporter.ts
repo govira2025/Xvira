@@ -504,7 +504,7 @@ export function generateNC1File(
   // -------------------------------------------------------------
   lines.push('ST');
   lines.push('**  '); // Line 2: Order / Project identification
-  lines.push(metadata?.projectName ? metadata.projectName.slice(0, 16) : 'AZUVIRA-PROJECT'); // Line 3: Drawing / Sheet No
+  lines.push(metadata?.projectName ? metadata.projectName.slice(0, 16) : 'XVIRA-PROJECT'); // Line 3: Drawing / Sheet No
   lines.push(metadata?.dossierNumber ? metadata.dossierNumber.slice(0, 16) : 'DWG-001'); // Line 4: Phase / Part identity
   lines.push('PHASE-1'); // Line 5: Phase
   lines.push(part.partMark); // Line 6: Piece identification (Part mark)
@@ -523,7 +523,7 @@ export function generateNC1File(
   lines.push(fmtFloat(0.00, 11, 2)); // Line 19: Web bevel end
   lines.push(fmtFloat(0.00, 11, 2)); // Line 20: Flange bevel start
   lines.push(fmtFloat(0.00, 11, 2)); // Line 21: Flange bevel end
-  lines.push('AZUVIRA STEEL CNC FABRICATION FILE'); // Line 22: Comment
+  lines.push('XVIRA STEEL CNC FABRICATION FILE'); // Line 22: Comment
 
   // -------------------------------------------------------------
   // BLOCK 2: AK (Außenkontur / Outer Cutting Contour)

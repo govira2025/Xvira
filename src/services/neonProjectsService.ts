@@ -1,4 +1,5 @@
 import { SavedProject } from '../types';
+import { generateConnectionThumbnailSvg } from '../utils/projectThumbnailGenerator';
 
 export interface DatabaseStatus {
   status: string;
@@ -163,12 +164,17 @@ export async function fetchUserProjects(): Promise<SavedProject[]> {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
-        return data.map((item: any) => ({
-          id: String(item.id),
-          name: item.name,
-          date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
-          input: typeof item.inputData === 'string' ? JSON.parse(item.inputData) : item.inputData
-        }));
+        return data.map((item: any) => {
+          const parsedInput = typeof item.inputData === 'string' ? JSON.parse(item.inputData) : item.inputData;
+          const thumbnail = item.thumbnailSvg || parsedInput?.thumbnailSvg || generateConnectionThumbnailSvg(parsedInput);
+          return {
+            id: String(item.id),
+            name: item.name,
+            date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
+            input: parsedInput,
+            thumbnailSvg: thumbnail
+          };
+        });
       }
     }
   } catch (err) {
@@ -179,7 +185,13 @@ export async function fetchUserProjects(): Promise<SavedProject[]> {
   try {
     const local = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (local) {
-      return JSON.parse(local);
+      const parsed = JSON.parse(local);
+      if (Array.isArray(parsed)) {
+        return parsed.map((p: any) => ({
+          ...p,
+          thumbnailSvg: p.thumbnailSvg || p.input?.thumbnailSvg || generateConnectionThumbnailSvg(p.input)
+        }));
+      }
     }
   } catch (e) {
     console.error('Failed to parse local projects:', e);
@@ -193,8 +205,10 @@ export async function fetchUserProjects(): Promise<SavedProject[]> {
 export async function saveUserProject(
   name: string,
   connectionType: string,
-  inputData: any
+  inputData: any,
+  thumbnailSvg?: string
 ): Promise<SavedProject> {
+  const generatedThumbnail = thumbnailSvg || inputData?.thumbnailSvg || generateConnectionThumbnailSvg(inputData);
   let savedCloudProject: SavedProject | null = null;
 
   try {
@@ -204,7 +218,11 @@ export async function saveUserProject(
       body: JSON.stringify({
         name,
         connectionType,
-        inputData
+        inputData: {
+          ...inputData,
+          thumbnailSvg: generatedThumbnail
+        },
+        thumbnailSvg: generatedThumbnail
       })
     });
 
@@ -214,7 +232,8 @@ export async function saveUserProject(
         id: String(item.id),
         name: item.name,
         date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : new Date().toLocaleDateString(),
-        input: inputData
+        input: inputData,
+        thumbnailSvg: item.thumbnailSvg || generatedThumbnail
       };
     }
   } catch (err) {
@@ -226,7 +245,8 @@ export async function saveUserProject(
     id: Date.now().toString(),
     name,
     date: new Date().toLocaleDateString(),
-    input: inputData
+    input: inputData,
+    thumbnailSvg: generatedThumbnail
   };
 
   // Sync to local storage for offline resilience
