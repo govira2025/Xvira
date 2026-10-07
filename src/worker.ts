@@ -37,7 +37,7 @@ async function resolveAuthUser(request: Request, dbUrl?: string) {
   const authHeader = request.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.substring(7);
-    const sessionData = await validateSession(token);
+    const sessionData = await validateSession(token, dbUrl);
     if (sessionData) {
       return {
         userId: sessionData.user.id,
@@ -67,7 +67,9 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       const dbUrl = env.DATABASE_URL || (typeof process !== 'undefined' ? process.env?.DATABASE_URL : undefined);
       if (dbUrl && typeof process !== 'undefined') {
-        process.env.DATABASE_URL = dbUrl;
+        try {
+          process.env.DATABASE_URL = dbUrl;
+        } catch {}
       }
 
       try {
@@ -82,6 +84,11 @@ export default {
           });
         }
 
+        // Check dbUrl for operational endpoints
+        if (!dbUrl) {
+          return errorResponse('DATABASE_URL is not configured in Cloudflare environment variables.', 503);
+        }
+
         // 2. Authentication: Register
         if (url.pathname === '/api/auth/register' && request.method === 'POST') {
           const body = await request.json().catch(() => ({}));
@@ -89,7 +96,7 @@ export default {
           if (!name || !email || !password) {
             return errorResponse('Name, email and password are required', 400);
           }
-          const result = await registerUser(name, email, password, companyName);
+          const result = await registerUser(name, email, password, companyName, dbUrl);
           return jsonResponse(result, 201);
         }
 
@@ -100,7 +107,7 @@ export default {
           if (!email || !password) {
             return errorResponse('Email and password are required', 400);
           }
-          const result = await loginUser(email, password);
+          const result = await loginUser(email, password, dbUrl);
           return jsonResponse(result, 200);
         }
 
@@ -188,6 +195,9 @@ export default {
     }
 
     // Default: serve static SPA assets from dist directory via ASSETS binding
-    return env.ASSETS.fetch(request);
+    if (env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+      return env.ASSETS.fetch(request);
+    }
+    return new Response('Asset not found', { status: 404 });
   },
 };

@@ -77,11 +77,26 @@ export async function registerWithNeon(name: string, email: string, password: st
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, email, password, companyName })
   });
+
   if (!res.ok) {
-    const errorData = await res.json();
-    throw new Error(errorData.error || 'Registration failed');
+    let errorMessage = 'ثبت‌نام ناموفق بود (Registration failed)';
+    try {
+      const errorData = await res.json();
+      errorMessage = errorData.error || errorMessage;
+    } catch {
+      const rawText = await res.text().catch(() => '');
+      errorMessage = rawText || `خطای سرویس‌دهنده (${res.status} ${res.statusText})`;
+    }
+    throw new Error(errorMessage);
   }
-  const data = await res.json();
+
+  let data: any;
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error('پاسخ سرور نامعتبر است (Invalid JSON response)');
+  }
+
   if (data.token) {
     setAuthToken(data.token);
     localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(data.user));
@@ -101,11 +116,26 @@ export async function loginWithNeon(email: string, password: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password })
   });
+
   if (!res.ok) {
-    const errorData = await res.json();
-    throw new Error(errorData.error || 'Invalid email or password');
+    let errorMessage = 'ایمیل یا کلمه عبور نادرست است';
+    try {
+      const errorData = await res.json();
+      errorMessage = errorData.error || errorMessage;
+    } catch {
+      const rawText = await res.text().catch(() => '');
+      errorMessage = rawText || `خطای احراز هویت (${res.status} ${res.statusText})`;
+    }
+    throw new Error(errorMessage);
   }
-  const data = await res.json();
+
+  let data: any;
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error('پاسخ سرور نامعتبر است (Invalid JSON response)');
+  }
+
   if (data.token) {
     setAuthToken(data.token);
     localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(data.user));
