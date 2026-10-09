@@ -29,6 +29,7 @@ import {
 import { useAppStore } from '../store';
 import { t } from '../locales';
 import { DESIGN_CODES, getDesignCodeDefinition } from '../core/database/ConnectionDesignCodes';
+import { DesignCodeInfoButton } from './common/DesignCodeInfoButton';
 
 export type TopologyType = 'beam_to_column' | 'beam_to_beam' | 'column_base' | 'bracing_gusset' | 'member_splice';
 export type StructuralBehaviorOption = 'SHEAR' | 'MOMENT' | 'SEMI_RIGID' | 'PINNED' | 'MOMENT_BASE' | 'AXIAL';
@@ -268,7 +269,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             <span>{t('designStandardRef', lang)}:</span>
           </div>
 
-          <div className="flex-1 min-w-[220px]">
+          <div className="flex-1 min-w-[220px] flex items-center gap-1.5">
             <select
               value={designCode}
               onChange={(e) => {
@@ -287,6 +288,17 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 </option>
               ))}
             </select>
+            <DesignCodeInfoButton
+              designCode={designCode}
+              connectionCategory={connectionCategory}
+              connectionFamily={connectionFamily}
+              momentConnectionType={momentConnectionType}
+              basePlateLoadingType={basePlateLoadingType}
+              bracingArrangement={bracingArrangement}
+              spliceType={spliceType}
+              lang={lang}
+              size="md"
+            />
           </div>
 
           {/* Regional Engine & Reference badge */}

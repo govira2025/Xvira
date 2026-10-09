@@ -11,6 +11,7 @@ import { validateCalculationInputs } from '../schemas';
 import { LoadCombination } from '../loadCombinations';
 import { Layers, Plus, Trash2, AlertCircle, Sparkles, Zap } from 'lucide-react';
 import { DESIGN_CODES } from '../core/database/ConnectionDesignCodes';
+import { DesignCodeInfoButton } from './common/DesignCodeInfoButton';
 import { getRecommendedAngle, getRecommendedPlate } from '../core/calculations/autoSectionSelector';
 
 const Accordion = ({ title, defaultOpen, children }: any) => {
@@ -125,7 +126,17 @@ export const Sidebar = () => {
       <Accordion title={t('generalSettingsAccordion', lang)} defaultOpen={true}>
         
         <div>
-          <label className={labelClass}>{t('codeAndMethod', lang)}</label>
+          <div className="flex items-center justify-between mb-1">
+            <label className={labelClass}>{t('codeAndMethod', lang)}</label>
+            <DesignCodeInfoButton
+              designCode={designCode}
+              connectionCategory={connectionCategory}
+              connectionFamily={connectionFamily}
+              momentConnectionType={momentConnectionType}
+              lang={lang}
+              size="sm"
+            />
+          </div>
           <select 
             value={designCode} 
             onChange={(e) => setDesignCode(e.target.value as any)} 

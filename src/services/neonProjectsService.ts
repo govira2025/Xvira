@@ -72,29 +72,48 @@ function getAuthHeaders(): HeadersInit {
  * Register with Neon Native Auth & Workspace provision.
  */
 export async function registerWithNeon(name: string, email: string, password: string, companyName?: string) {
-  const res = await fetch('/api/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, email, password, companyName })
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password, companyName })
+    });
+  } catch (netErr: any) {
+    throw new Error('عدم برقراری ارتباط با سرور. لطفاً اتصال اینترنت را بررسی کنید.');
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
 
   if (!res.ok) {
     let errorMessage = 'ثبت‌نام ناموفق بود (Registration failed)';
-    try {
-      const errorData = await res.json();
-      errorMessage = errorData.error || errorMessage;
-    } catch {
+    if (res.status === 405) {
+      errorMessage = 'مسیر وب‌سرویس در کلودفلر در دسترس نیست (خطای 405 - نیاز به run_worker_first)';
+    } else if (isJson) {
+      try {
+        const errorData = await res.json();
+        errorMessage = errorData.error || errorMessage;
+      } catch {}
+    } else {
       const rawText = await res.text().catch(() => '');
-      errorMessage = rawText || `خطای سرویس‌دهنده (${res.status} ${res.statusText})`;
+      if (rawText && !rawText.includes('<!doctype') && !rawText.includes('<html')) {
+        errorMessage = rawText;
+      } else {
+        errorMessage = `خطای سرویس‌دهنده (${res.status} ${res.statusText})`;
+      }
     }
     throw new Error(errorMessage);
   }
 
   let data: any;
   try {
+    if (!isJson) {
+      throw new Error('پاسخ سرور با فرمت JSON دریافت نشد.');
+    }
     data = await res.json();
-  } catch {
-    throw new Error('پاسخ سرور نامعتبر است (Invalid JSON response)');
+  } catch (err: any) {
+    throw new Error(err.message || 'پاسخ سرور نامعتبر است (Invalid JSON response)');
   }
 
   if (data.token) {
@@ -111,29 +130,48 @@ export async function registerWithNeon(name: string, email: string, password: st
  * Login with Neon Native Auth.
  */
 export async function loginWithNeon(email: string, password: string) {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+  } catch (netErr: any) {
+    throw new Error('عدم برقراری ارتباط با سرور.');
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
 
   if (!res.ok) {
     let errorMessage = 'ایمیل یا کلمه عبور نادرست است';
-    try {
-      const errorData = await res.json();
-      errorMessage = errorData.error || errorMessage;
-    } catch {
+    if (res.status === 405) {
+      errorMessage = 'مسیر ورود در کلودفلر در دسترس نیست (405 Method Not Allowed)';
+    } else if (isJson) {
+      try {
+        const errorData = await res.json();
+        errorMessage = errorData.error || errorMessage;
+      } catch {}
+    } else {
       const rawText = await res.text().catch(() => '');
-      errorMessage = rawText || `خطای احراز هویت (${res.status} ${res.statusText})`;
+      if (rawText && !rawText.includes('<!doctype') && !rawText.includes('<html')) {
+        errorMessage = rawText;
+      } else {
+        errorMessage = `خطای احراز هویت (${res.status} ${res.statusText})`;
+      }
     }
     throw new Error(errorMessage);
   }
 
   let data: any;
   try {
+    if (!isJson) {
+      throw new Error('پاسخ سرور با فرمت JSON دریافت نشد.');
+    }
     data = await res.json();
-  } catch {
-    throw new Error('پاسخ سرور نامعتبر است (Invalid JSON response)');
+  } catch (err: any) {
+    throw new Error(err.message || 'پاسخ سرور نامعتبر است (Invalid JSON response)');
   }
 
   if (data.token) {
@@ -154,7 +192,8 @@ export async function fetchCurrentAuth() {
   if (!token) return null;
   try {
     const res = await fetch('/api/auth/me', { headers: getAuthHeaders() });
-    if (res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       const data = await res.json();
       localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(data.user));
       if (data.tenant) {
@@ -174,7 +213,8 @@ export async function fetchCurrentAuth() {
 export async function checkDatabaseHealth(): Promise<DatabaseStatus> {
   try {
     const res = await fetch('/api/health');
-    if (res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       return await res.json();
     }
   } catch (err) {
@@ -191,7 +231,8 @@ export async function fetchUserProjects(): Promise<SavedProject[]> {
     const res = await fetch('/api/projects', {
       headers: getAuthHeaders()
     });
-    if (res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       const data = await res.json();
       if (Array.isArray(data)) {
         return data.map((item: any) => {
