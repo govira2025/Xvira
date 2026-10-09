@@ -14,6 +14,7 @@ import {
 import { 
   registerWithNeon, 
   loginWithNeon, 
+  loginOfflineGuest,
   UserProfile, 
   TenantInfo 
 } from '../../services/neonProjectsService';
@@ -160,9 +161,23 @@ export const NeonAuthModal: React.FC<NeonAuthModalProps> = ({
         {/* Form */}
         <form onSubmit={handleSubmit} className="px-6 pb-6 space-y-3.5">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div className="space-y-2">
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const offlineData = loginOfflineGuest(name, email);
+                  onSuccess(offlineData.user, offlineData.tenant);
+                  onClose();
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-750 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>{isFa ? 'ورود به فضای کاری محلی (آفلاین بدون وقفه)' : 'Continue in Offline Workspace Mode'}</span>
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180 text-amber-500" />
+              </button>
             </div>
           )}
 

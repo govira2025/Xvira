@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild src/worker.ts --bundle --platform=neutral --target=es2022 --format=esm --outfile=dist/_worker.js --alias:crypto=node:crypto --external:node:* && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",

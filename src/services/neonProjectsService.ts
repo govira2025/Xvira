@@ -208,6 +208,30 @@ export async function fetchCurrentAuth() {
 }
 
 /**
+ * Offline/Local workspace fallback session
+ */
+export function loginOfflineGuest(name?: string, email?: string): { user: UserProfile; tenant: TenantInfo } {
+  const user: UserProfile = {
+    id: 'local-offline-user',
+    name: name?.trim() || 'مهندس محاسب',
+    email: email?.trim() || 'engineer@local.workspace',
+    role: 'engineer',
+    title: 'مهندس محاسب سازه'
+  };
+  const tenant: TenantInfo = {
+    id: 1,
+    name: 'دفتر محاسبات مهندسی (آفلاین)',
+    slug: 'local-workspace',
+    plan: 'professional',
+    role: 'owner'
+  };
+  setAuthToken('local-offline-session');
+  localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(user));
+  localStorage.setItem(ACTIVE_TENANT_KEY, JSON.stringify(tenant));
+  return { user, tenant };
+}
+
+/**
  * Checks server health and Neon database connection state.
  */
 export async function checkDatabaseHealth(): Promise<DatabaseStatus> {
