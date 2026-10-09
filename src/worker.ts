@@ -207,7 +207,10 @@ export default {
         return errorResponse('API endpoint not found', 404);
       } catch (err: any) {
         console.error('Worker API error:', err);
-        return errorResponse(err.message || 'Internal server error', 500);
+        const detailedMsg = err?.cause?.message 
+          ? `${err.message} (${err.cause.message})`
+          : (err?.message || 'Internal server error');
+        return errorResponse(detailedMsg, 500);
       }
     }
 
