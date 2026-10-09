@@ -358,7 +358,17 @@ export function formatCurrencyAmount(
     : (code === 'IRT' || code === 'PKR' || code === 'TRY' ? 0 : 2);
 
   const rounded = Number(amount.toFixed(decimals));
-  const numLocale = lang === 'fa' || lang === 'ar' ? 'fa-IR' : 'en-US';
+  const numLocaleMap: Record<Language, string> = {
+    fa: 'fa-IR',
+    ar: 'ar-SA',
+    ur: 'ur-PK',
+    hi: 'hi-IN',
+    ru: 'ru-RU',
+    hy: 'hy-AM',
+    tr: 'tr-TR',
+    en: 'en-US'
+  };
+  const numLocale = numLocaleMap[lang] || 'en-US';
   const formattedNum = rounded.toLocaleString(numLocale, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
@@ -379,7 +389,11 @@ export function getCurrencyLocalizedName(code: CurrencyCode, lang: Language): st
   switch (lang) {
     case 'fa': return cfg.nameFa;
     case 'ar': return cfg.nameAr;
+    case 'ur': return cfg.nameFa;
     case 'tr': return cfg.nameTr;
+    case 'ru':
+    case 'hy':
+    case 'hi':
     case 'en':
     default: return cfg.nameEn;
   }

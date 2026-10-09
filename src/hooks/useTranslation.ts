@@ -1,6 +1,6 @@
 import { useMemo, useCallback } from 'react';
 import { Language } from '../types';
-import { t as translate, dictionary } from '../locales';
+import { t as translate, dictionary, isRtlLanguage, getLanguageDir } from '../locales';
 
 export interface UseTranslationOptions {
   fallbackLang?: Language;
@@ -8,8 +8,8 @@ export interface UseTranslationOptions {
 
 /**
  * useTranslation hook for Xvira PRO
- * Provides guaranteed fallback:
- * 1. Target language (e.g. 'ar', 'tr', 'fa', 'en')
+ * Supports 8 languages (fa, en, tr, ar, ur, hi, ru, hy) with guaranteed multi-tier fallback:
+ * 1. Target language (e.g. 'ur', 'hi', 'ru', 'hy', 'ar', 'tr', 'fa', 'en')
  * 2. English ('en') fallback if translation is missing or empty
  * 3. Persian ('fa') fallback if English is missing
  * 4. Custom defaultText (if provided)
@@ -26,12 +26,12 @@ export function useTranslation(lang: Language = 'fa', options?: UseTranslationOp
   );
 
   const isRTL = useMemo(() => {
-    return lang === 'fa' || lang === 'ar';
+    return isRtlLanguage(lang);
   }, [lang]);
 
   const dir = useMemo<'rtl' | 'ltr'>(() => {
-    return isRTL ? 'rtl' : 'ltr';
-  }, [isRTL]);
+    return getLanguageDir(lang);
+  }, [lang]);
 
   return {
     t,

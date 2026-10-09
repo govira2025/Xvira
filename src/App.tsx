@@ -42,7 +42,7 @@ import {
   bolts,
   electrodes
 } from './data';
-import { t } from './locales';
+import { t, isRtlLanguage } from './locales';
 import { calculateConnection } from './calculator';
 import { calculateMomentConnection } from './calculator_moment';
 import { calculateBasePlateConnection } from './core/calculations/basePlateEngine';
@@ -449,7 +449,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    document.documentElement.dir = lang === 'fa' || lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = isRtlLanguage(lang) ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
   }, [lang]);
 
@@ -1072,7 +1072,7 @@ export default function App() {
             exit={{ opacity: 0, y: -24, scale: 0.95 }}
             transition={{ duration: 0.22, ease: 'easeOut' }}
             className="fixed top-20 start-1/2 -translate-x-1/2 z-[100] max-w-lg w-[92vw] sm:w-auto shadow-2xl rounded-2xl bg-slate-900/95 text-white border border-amber-500/50 backdrop-blur-md px-4 py-3 flex items-center gap-3 select-none"
-            dir={lang === 'fa' || lang === 'ar' ? 'rtl' : 'ltr'}
+            dir={isRtlLanguage(lang) ? 'rtl' : 'ltr'}
           >
             <div className={`p-2 rounded-xl shrink-0 ${
               toastNotification.type === 'warning'

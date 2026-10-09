@@ -18,6 +18,7 @@ import {
   CurrencyCode 
 } from '../core/currency/currencyManager';
 import { CostRateSettings } from './CostRateSettings';
+import { isRtlLanguage } from '../locales';
 
 interface Props {
   isOpen: boolean;
@@ -83,7 +84,7 @@ export function OptimizationResultsModal({
   if (!isOpen) return null;
 
   const current = optimizationResult.current;
-  const isRTL = lang === 'fa' || lang === 'ar';
+  const isRTL = isRtlLanguage(lang);
 
   const formatCurrency = (val: number) => {
     return formatCurrencyAmount(val, activeCurrency, lang);

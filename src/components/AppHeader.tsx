@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { UserProfile, TenantInfo } from '../services/neonProjectsService';
 import { Language } from '../types';
-import { t } from '../locales';
+import { t, LANGUAGES, isRtlLanguage } from '../locales';
 import { XviraLogo } from './Logo';
 import { ProjectToolsDropdown } from './ProjectToolsDropdown';
 import { ThemeToggle } from './ThemeToggle';
@@ -45,13 +45,6 @@ export interface AppHeaderProps {
   isSavingToDrive?: boolean;
 }
 
-const LANGUAGES: { code: Language; label: string; nativeName: string; flag: string }[] = [
-  { code: 'fa', label: 'Persian', nativeName: 'فارسی', flag: '🇮🇷' },
-  { code: 'en', label: 'English', nativeName: 'English', flag: '🇺🇸' },
-  { code: 'tr', label: 'Turkish', nativeName: 'Türkçe', flag: '🇹🇷' },
-  { code: 'ar', label: 'Arabic', nativeName: 'العربية', flag: '🇸🇦' }
-];
-
 export function AppHeader({
   workflowStage,
   setWorkflowStage,
@@ -77,7 +70,7 @@ export function AppHeader({
   onOpenDrivePickerModal,
   isSavingToDrive
 }: AppHeaderProps) {
-  const isRTL = lang === 'fa' || lang === 'ar';
+  const isRTL = isRtlLanguage(lang);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
@@ -323,7 +316,7 @@ export function AppHeader({
 
             {langMenuOpen && (
               <div 
-                className={`absolute top-full mt-2 w-36 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
+                className={`absolute top-full mt-2 w-44 max-h-80 overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
                   isRTL ? 'left-0 sm:left-1 right-auto' : 'right-0 sm:right-1 left-auto'
                 }`}
                 style={isRTL ? { left: 0, right: 'auto' } : { right: 0, left: 'auto' }}
