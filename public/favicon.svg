@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="50%" stop-color="#090d16" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+
+    <!-- Outer Border Glow -->
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.8" />
+      <stop offset="50%" stop-color="#64748b" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.6" />
+    </linearGradient>
+
+    <!-- Steel I-Beam Gradient -->
+    <linearGradient id="steelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="25%" stop-color="#cbd5e1" />
+      <stop offset="60%" stop-color="#94a3b8" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+
+    <!-- Steel Flange Highlight -->
+    <linearGradient id="steelFlange" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e2e8f0" />
+      <stop offset="50%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#475569" />
+    </linearGradient>
+
+    <!-- Gold Connection Plate Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="25%" stop-color="#fcd34d" />
+      <stop offset="60%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+
+    <!-- Bolt Gradient -->
+    <radialGradient id="boltGrad" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="40%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#020617" />
+    </radialGradient>
+
+    <!-- 3D Shadow -->
+    <filter id="shadow3D" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="3" dy="8" stdDeviation="8" flood-color="#000000" flood-opacity="0.6" />
+    </filter>
+    <filter id="plateShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="2" dy="5" stdDeviation="6" flood-color="#000000" flood-opacity="0.5" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Base / App Icon Frame -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="6" />
+
+  <!-- Inner subtle grid for structural engineering precision feel -->
+  <g opacity="0.08" stroke="#ffffff" stroke-width="1.5">
+    <line x1="80" y1="256" x2="432" y2="256" stroke-dasharray="6 6" />
+    <line x1="256" y1="80" x2="256" y2="432" stroke-dasharray="6 6" />
+    <circle cx="256" cy="256" r="160" fill="none" stroke-dasharray="4 6" />
+  </g>
+
+  <!-- Central Xvira Steel Mark (Centered at 256, 256, scaled by 1.35) -->
+  <g transform="translate(256, 256) scale(1.32)" filter="url(#shadow3D)">
+    <!-- First Diagonal I-Beam (+45 deg) -->
+    <g transform="rotate(45)">
+      <!-- Main Web -->
+      <rect x="-130" y="-24" width="260" height="48" fill="url(#steelGrad)" stroke="#334155" stroke-width="2.5" />
+      <!-- Flange Top/Left -->
+      <rect x="-142" y="-45" width="22" height="90" rx="3" fill="url(#steelFlange)" stroke="#334155" stroke-width="2.5" />
+      <!-- Flange Bottom/Right -->
+      <rect x="120" y="-45" width="22" height="90" rx="3" fill="url(#steelFlange)" stroke="#334155" stroke-width="2.5" />
+    </g>
+
+    <!-- Second Diagonal I-Beam (-45 deg) -->
+    <g transform="rotate(-45)">
+      <!-- Main Web -->
+      <rect x="-130" y="-24" width="260" height="48" fill="url(#steelGrad)" stroke="#334155" stroke-width="2.5" />
+      <!-- Flange Top/Right -->
+      <rect x="-142" y="-45" width="22" height="90" rx="3" fill="url(#steelFlange)" stroke="#334155" stroke-width="2.5" />
+      <!-- Flange Bottom/Left -->
+      <rect x="120" y="-45" width="22" height="90" rx="3" fill="url(#steelFlange)" stroke="#334155" stroke-width="2.5" />
+    </g>
+
+    <!-- Central Bolted Gold Connection Plate -->
+    <g filter="url(#plateShadow)">
+      <rect x="-56" y="-56" width="112" height="112" rx="10" fill="url(#goldGrad)" stroke="#78350f" stroke-width="3.5" />
+      <!-- Inner chamfer / bevel border -->
+      <rect x="-51" y="-51" width="102" height="102" rx="7" fill="none" stroke="#fef08a" stroke-width="1.5" opacity="0.6" />
+
+      <!-- 3x3 Bolt Group (9 High-Strength Structural Bolts) -->
+      <!-- Row 1 -->
+      <g transform="translate(-32, -32)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+      <g transform="translate(0, -32)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+      <g transform="translate(32, -32)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+
+      <!-- Row 2 -->
+      <g transform="translate(-32, 0)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+      <g transform="translate(0, 0)">
+        <circle cx="0" cy="0" r="8" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.5" fill="#fef08a" opacity="0.9" />
+      </g>
+      <g transform="translate(32, 0)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+
+      <!-- Row 3 -->
+      <g transform="translate(-32, 32)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+      <g transform="translate(0, 32)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+      <g transform="translate(32, 32)">
+        <circle cx="0" cy="0" r="7.5" fill="url(#boltGrad)" stroke="#0f172a" stroke-width="1.5" />
+        <circle cx="-1.5" cy="-1.5" r="2.2" fill="#94a3b8" opacity="0.8" />
+      </g>
+    </g>
+  </g>
+</svg>

@@ -47,6 +47,7 @@
     "@cloudflare/workers-types": "^5.20261007.1",
     "@eslint/js": "^10.0.1",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/express": "^4.17.21",
     "@types/html2pdf.js": "^0.10.0",
     "@types/katex": "^0.16.8",

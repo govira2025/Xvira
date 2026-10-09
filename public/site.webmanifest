@@ -1,0 +1,26 @@
+{
+  "name": "Xvira PRO - Steel Connection Design",
+  "short_name": "Xvira PRO",
+  "description": "Professional engineering software for Structural Steel Connection Design (AISC 360, INBC 10, EC3).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
