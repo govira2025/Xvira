@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "xvira" generated at 2026-10-09T13:25:31.118Z.

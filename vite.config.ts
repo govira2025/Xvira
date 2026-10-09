@@ -4,4 +4,18 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    chunkSizeWarningLimit: 2500,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor_react: ['react', 'react-dom'],
+          vendor_three: ['three', '@react-three/fiber', '@react-three/drei'],
+          vendor_pdf: ['jspdf', 'html2canvas', 'xlsx'],
+          vendor_katex: ['katex', 'react-katex'],
+          vendor_icons: ['lucide-react'],
+        },
+      },
+    },
+  },
 });
