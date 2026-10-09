@@ -7,6 +7,9 @@
     "nodejs_compat"
   ],
   "keep_vars": true,
+  "vars": {
+    "DATABASE_URL": "postgresql://neondb_owner:npg_kJcYlwp14ICK@ep-lively-lab-b2ybvljk-pooler.c-6.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
