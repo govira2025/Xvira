@@ -4,6 +4,9 @@ import { eq, desc } from 'drizzle-orm';
 
 export interface Env {
   DATABASE_URL?: string;
+  NEON_DATABASE_URL?: string;
+  POSTGRES_URL?: string;
+  DATABASE_URI?: string;
   ASSETS: {
     fetch: (request: Request) => Promise<Response>;
   };
@@ -65,12 +68,21 @@ export default {
 
     // Only intercept /api/* routes
     if (url.pathname.startsWith('/api/')) {
-      const dbUrl = env.DATABASE_URL || (typeof process !== 'undefined' ? process.env?.DATABASE_URL : undefined);
+      const dbUrl = 
+        env.DATABASE_URL || 
+        env.NEON_DATABASE_URL || 
+        env.POSTGRES_URL || 
+        env.DATABASE_URI ||
+        (env as any)?.database_url ||
+        (typeof process !== 'undefined' ? (process.env?.DATABASE_URL || process.env?.NEON_DATABASE_URL || process.env?.POSTGRES_URL) : undefined);
+
       if (dbUrl && typeof process !== 'undefined') {
         try {
           process.env.DATABASE_URL = dbUrl;
         } catch {}
       }
+
+      const detectedKeys = Object.keys(env || {}).filter(k => k !== 'ASSETS');
 
       try {
         // 1. Health check
@@ -78,6 +90,8 @@ export default {
           return jsonResponse({
             status: 'ok',
             dbConnected: isDbConnected(dbUrl),
+            hasDbUrl: Boolean(dbUrl),
+            detectedBindings: detectedKeys,
             provider: 'neon-postgresql',
             multiTenancy: true,
             runtime: 'cloudflare-workers',
@@ -86,7 +100,10 @@ export default {
 
         // Check dbUrl for operational endpoints
         if (!dbUrl) {
-          return errorResponse('DATABASE_URL is not configured in Cloudflare environment variables.', 503);
+          return errorResponse(
+            `DATABASE_URL is not configured in Cloudflare environment variables. (Detected variables: [${detectedKeys.join(', ')}])`, 
+            503
+          );
         }
 
         // 2. Authentication: Register
