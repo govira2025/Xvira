@@ -22,17 +22,82 @@
 :root {
   font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
   color-scheme: light;
+  --header-ui-scale: 1;
 }
 
 :root.dark {
   color-scheme: dark;
 }
 
-html[lang="fa"], html[lang="ar"] { 
-  font-family: var(--font-vazir); 
+/* Native font families per locale */
+html[lang="fa"] { 
+  font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 1;
 }
-html[lang="en"], html[lang="tr"] { 
-  font-family: var(--font-sans); 
+html[lang="ar"] { 
+  font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.96;
+}
+html[lang="ur"] { 
+  font-family: 'Noto Nastaliq Urdu', 'Vazirmatn', system-ui, sans-serif;
+  --header-ui-scale: 0.90;
+}
+html[lang="hi"] { 
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --header-ui-scale: 0.88;
+}
+html[lang="ru"] { 
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --header-ui-scale: 0.86;
+}
+html[lang="hy"] { 
+  font-family: 'Noto Sans Armenian', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --header-ui-scale: 0.88;
+}
+html[lang="tr"] { 
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.90;
+}
+html[lang="en"] { 
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.90;
+}
+
+/* Adaptive header & studio text auto-scaling for non-fa languages to keep UI pristine */
+html:not([lang="fa"]) .steel-header-adaptive {
+  letter-spacing: -0.015em;
+}
+
+html:not([lang="fa"]) .steel-header-adaptive button {
+  font-size: calc(0.75rem * var(--header-ui-scale, 0.90)) !important;
+  letter-spacing: -0.015em;
+  padding-left: 0.45rem !important;
+  padding-right: 0.45rem !important;
+}
+
+html:not([lang="fa"]) .studio-header-title {
+  font-size: 1.05rem !important;
+  letter-spacing: -0.02em;
+}
+
+html:not([lang="fa"]) .wizard-stepper-btn {
+  font-size: calc(0.75rem * var(--header-ui-scale, 0.90)) !important;
+  padding-left: 0.45rem !important;
+  padding-right: 0.45rem !important;
+  letter-spacing: -0.015em;
+}
+
+html:not([lang="fa"]) .wizard-stepper-container {
+  gap: 0.25rem !important;
+  padding: 0.25rem !important;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 body {

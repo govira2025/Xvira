@@ -6,7 +6,7 @@ import {
   Cloud, CloudUpload, CloudDownload, Loader2
 } from 'lucide-react';
 import { Language } from '../types';
-import { t } from '../locales';
+import { t, isRtlLanguage } from '../locales';
 import { useProjectConnectionsStore } from '../core/store/projectConnectionsStore';
 import { useAppStore } from '../store';
 import { exportProjectToXviraFile, readAndApplyXviraFile } from '../core/project/projectFileManager';
@@ -45,7 +45,7 @@ export function ProjectToolsDropdown({
 }: ProjectToolsDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const isRTL = lang === 'fa' || lang === 'ar';
+  const isRTL = isRtlLanguage(lang);
   const { projects, activeProjectId, switchProject, connections, activeConnectionId } = useProjectConnectionsStore();
   const { projectMetadata, designCode } = useAppStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -118,11 +118,11 @@ export function ProjectToolsDropdown({
         }`}
         aria-expanded={isOpen}
         aria-haspopup="true"
-        title={lang === 'fa' ? 'مدیریت پروژه و فایل‌ها (ایجاد، ذخیره، بارگذاری و پیوند ETABS)' : 'Project Management (.xvira, ETABS, Models)'}
+        title={t('projectTools', lang)}
       >
         <FolderKanban className="w-3.5 h-3.5 text-amber-400 shrink-0" />
         <span className="tracking-tight whitespace-nowrap">
-          {lang === 'fa' ? 'مدیریت پروژه' : 'Project'}
+          {t('projectManagement', lang)}
         </span>
         {activeProject && (
           <span className="hidden 2xl:inline text-[10px] font-normal text-amber-400/80 font-mono max-w-[70px] truncate">
@@ -146,7 +146,7 @@ export function ProjectToolsDropdown({
         >
           {/* SECTION 1: CORE PROJECT & FILE OPERATIONS */}
           <div className="px-2 py-1 text-[11px] font-bold text-slate-400 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 mb-1">
-            <span>{lang === 'fa' ? 'عملیات پروژه و فایل' : 'Project & Files'}</span>
+            <span>{t('projectAndFiles', lang)}</span>
             <span className="text-[10px] text-amber-500 font-mono font-bold bg-amber-500/10 px-1.5 py-0.5 rounded">
               .xvira
             </span>
@@ -164,10 +164,10 @@ export function ProjectToolsDropdown({
                 </div>
                 <div className="flex flex-col flex-1 min-w-0">
                   <span className="font-bold text-amber-600 dark:text-amber-300 group-hover:text-amber-500 transition-colors truncate">
-                    {lang === 'fa' ? 'ایجاد پروژه جدید' : 'Create New Project'}
+                    {t('createNewProjectTitle', lang)}
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {lang === 'fa' ? 'آغاز پروژه سازه‌ای جدید با تنظیمات استاندارد' : 'Start fresh structural project'}
+                    {t('createNewProjectDesc', lang)}
                   </span>
                 </div>
               </button>
@@ -183,10 +183,10 @@ export function ProjectToolsDropdown({
               </div>
               <div className="flex flex-col flex-1 min-w-0">
                 <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors truncate">
-                  {lang === 'fa' ? 'ذخیره فایل پروژه (.xvira)' : 'Save Project File (.xvira)'}
+                  {t('saveXviraTitle', lang)}
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                  {lang === 'fa' ? 'خروجی پکیج کامل اتصالات سازه به فرمت .xvira' : 'Export all connections & calculations'}
+                  {t('save', lang)} (.xvira)
                 </span>
               </div>
             </button>
@@ -204,10 +204,10 @@ export function ProjectToolsDropdown({
               </div>
               <div className="flex flex-col flex-1 min-w-0">
                 <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-colors truncate">
-                  {lang === 'fa' ? 'باز کردن فایل پروژه (.xvira)' : 'Open Project File (.xvira)'}
+                  {t('openXviraTitle', lang)}
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                  {lang === 'fa' ? 'بارگذاری فایل پروژه از روی حافظه دستگاه' : 'Load project from local .xvira backup'}
+                  {t('load', lang)} (.xvira)
                 </span>
               </div>
             </button>
@@ -223,12 +223,12 @@ export function ProjectToolsDropdown({
               <div className="flex flex-col flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors truncate">
-                    {lang === 'fa' ? 'پیوند با مدل ETABS' : 'Link with ETABS Model'}
+                    {t('linkEtabsTitle', lang)}
                   </span>
                   <span className="text-[9px] font-mono font-bold bg-blue-500/15 text-blue-500 px-1 rounded">API</span>
                 </div>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                  {lang === 'fa' ? 'همگام‌سازی مستقیم نیروها از نرم‌افزار ETABS' : 'Direct API import of section forces & geometry'}
+                  ETABS API MDB / Excel
                 </span>
               </div>
             </button>
@@ -238,7 +238,7 @@ export function ProjectToolsDropdown({
           <div className="px-2 py-1 text-[11px] font-bold text-slate-400 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 mb-1">
             <span className="flex items-center gap-1.5">
               <Cloud className="w-3.5 h-3.5 text-amber-500" />
-              <span>{lang === 'fa' ? 'فضای ابری گوگل‌درایو' : 'Google Drive Cloud'}</span>
+              <span>{t('googleDriveCloudTitle', lang)}</span>
             </span>
             <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
               Drive API
@@ -258,10 +258,10 @@ export function ProjectToolsDropdown({
                 </div>
                 <div className="flex flex-col flex-1 min-w-0">
                   <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors truncate">
-                    {lang === 'fa' ? 'ذخیره در گوگل‌درایو (Save to Drive)' : 'Save to Google Drive'}
+                    {t('saveToGoogleDriveTitle', lang)}
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {lang === 'fa' ? 'نگهداری در پوشه Xvira PRO Projects' : 'Save into Xvira PRO Projects folder'}
+                    {t('saveToGoogleDriveDesc', lang)}
                   </span>
                 </div>
               </button>
@@ -278,10 +278,10 @@ export function ProjectToolsDropdown({
                 </div>
                 <div className="flex flex-col flex-1 min-w-0">
                   <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors truncate">
-                    {lang === 'fa' ? 'باز کردن از گوگل‌درایو (Open from Drive)' : 'Open from Google Drive'}
+                    {t('openFromGoogleDriveTitle', lang)}
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {lang === 'fa' ? 'مشاهده و بازیابی پروژه‌ها از فضای ابری' : 'Browse and restore cloud projects'}
+                    {t('openFromGoogleDriveDesc', lang)}
                   </span>
                 </div>
               </button>
@@ -293,10 +293,10 @@ export function ProjectToolsDropdown({
             <div className="px-2 py-1 text-[11px] font-bold text-amber-500 dark:text-amber-400 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Briefcase className="w-3.5 h-3.5" />
-                <span>{lang === 'fa' ? 'ساختمان‌ها و پروژه‌ها' : 'Projects & Buildings'}</span>
+                <span>{t('projectsAndBuildings', lang)}</span>
               </span>
               <span className="text-[10px] text-slate-400 font-mono">
-                {projects.length} {lang === 'fa' ? 'پروژه' : 'projects'}
+                {projects.length} {t('countProjects', lang)}
               </span>
             </div>
             <div className="max-h-32 overflow-y-auto space-y-1 mt-1 px-1">
@@ -318,7 +318,7 @@ export function ProjectToolsDropdown({
                       <div className="truncate">
                         <span className="block truncate leading-tight">{proj.name}</span>
                         <span className="text-[10px] text-slate-400 font-normal">
-                          {connsCount} {lang === 'fa' ? 'اتصال' : 'connections'}
+                          {connsCount} {t('countConnections', lang)}
                         </span>
                       </div>
                     </div>
@@ -353,7 +353,7 @@ export function ProjectToolsDropdown({
                   {t('actions.mtoSchedule', lang)}
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                  {lang === 'fa' ? 'جدول تیپ‌بندی و متره تجمیعی اتصالات' : 'Multi-joint schedule & MTO'}
+                  {t('scheduleAndMtoDesc', lang)}
                 </span>
               </div>
             </button>
@@ -405,10 +405,10 @@ export function ProjectToolsDropdown({
                 </div>
                 <div className="flex flex-col flex-1 min-w-0">
                   <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-slate-950 dark:group-hover:text-white transition-colors truncate">
-                    {lang === 'fa' ? 'تنظیمات و آیین‌نامه‌ها' : 'Settings & Codes'}
+                    {t('settingsAndCodesTitle', lang)}
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {lang === 'fa' ? 'آیین‌نامه طراحی، واحدها و ضرایب هزینه' : 'Design code, units & rates'}
+                    {t('settingsAndCodesDesc', lang)}
                   </span>
                 </div>
               </button>
@@ -426,10 +426,10 @@ export function ProjectToolsDropdown({
               </div>
               <div className="flex flex-col flex-1 min-w-0">
                 <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors truncate">
-                  {lang === 'fa' ? 'ماکروی سه‌بعدی تکلا (Tekla .cs)' : 'Tekla Open API Macro (.cs)'}
+                  {t('teklaMacroTitle', lang)}
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                  {lang === 'fa' ? 'تولید اسکریپت C# برای مدلسازی در تکلا' : 'Generate Tekla Structures C# Macro'}
+                  {t('teklaMacroDesc', lang)}
                 </span>
               </div>
             </button>

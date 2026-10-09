@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store';
 import { useProjectConnectionsStore } from '../core/store/projectConnectionsStore';
-import { t } from '../locales';
+import { t, isRtlLanguage } from '../locales';
 import { 
   columnProfiles, beamProfiles, angleProfiles, plateProfiles, materials, bolts, electrodes 
 } from '../data';
@@ -41,7 +41,7 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
 }) => {
   const storeLang = useAppStore(state => state.lang) || 'fa';
   const lang = propLang || storeLang;
-  const isRTL = lang === 'fa' || lang === 'ar';
+  const isRTL = isRtlLanguage(lang);
 
   const {
     connectionCategory,

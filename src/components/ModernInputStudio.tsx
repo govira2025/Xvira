@@ -443,23 +443,25 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
   return (
     <div className="w-full industrial-plate rounded-2xl overflow-hidden flex flex-col border border-[#b8bdc7] dark:border-slate-800">
       {/* Studio Header & Stepper Tabs - Industrial Neumorphism */}
-      <div className="bg-gradient-to-r from-[#282d36] via-[#1f232b] to-[#171a20] text-white p-4 md:p-6 border-b-2 border-[#d6b659] shadow-md">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+      <div className="bg-gradient-to-r from-[#282d36] via-[#1f232b] to-[#171a20] text-white p-3.5 sm:p-5 md:p-6 border-b-2 border-[#d6b659] shadow-md">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-xs text-[#d6b659] tracking-wider font-bold">
-              <SlidersHorizontal className="w-4 h-4" />
-              <span>{t('engineeringStudio', lang)}</span>
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span className="truncate">{t('engineeringStudio', lang)}</span>
             </div>
-            <h2 className="text-lg md:text-xl font-extrabold mt-1 text-white tracking-tight flex items-center gap-2">
-              <span>{t('connectionParameters', lang)}</span>
-              <span className="text-[10px] font-mono text-[#F4E2A6] bg-[#d6b659]/20 border border-[#d6b659]/40 px-2 py-0.5 rounded">
+            <h2 className="text-base sm:text-lg md:text-xl font-extrabold mt-1 text-white tracking-tight flex items-center gap-2 studio-header-title">
+              <span className="truncate">{t('connectionParameters', lang)}</span>
+              <span className="text-[10px] font-mono text-[#F4E2A6] bg-[#d6b659]/20 border border-[#d6b659]/40 px-2 py-0.5 rounded shrink-0">
                 AISC & EN
               </span>
             </h2>
           </div>
 
           {/* Quick Step Indicators - Tactile Beveled Stepper */}
-          <WizardStepper activeStep={activeStep} setActiveStep={setActiveStep} lang={lang} />
+          <div className="w-full xl:w-auto shrink-0 max-w-full overflow-x-auto no-scrollbar py-0.5">
+            <WizardStepper activeStep={activeStep} setActiveStep={setActiveStep} lang={lang} />
+          </div>
         </div>
       </div>
 
@@ -658,7 +660,7 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                             const isRec = codeDef.supportedProfiles.includes(type as any);
                             return (
                               <option key={type} value={type}>
-                                {isRec ? '★ ' : ''}{type} {isRec ? `(${lang === 'fa' ? 'پیشنهادی' : 'Rec.'})` : ''}
+                                {isRec ? '★ ' : ''}{type} {isRec ? `(${t('recommendedTag', lang)})` : ''}
                               </option>
                             );
                           });
@@ -1031,7 +1033,7 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                                 const isRec = codeDef.supportedProfiles.includes(type as any);
                                 return (
                                   <option key={type} value={type}>
-                                    {isRec ? '★ ' : ''}{type} {isRec ? `(${lang === 'fa' ? 'پیشنهادی' : 'Rec.'})` : ''}
+                                    {isRec ? '★ ' : ''}{type} {isRec ? `(${t('recommendedTag', lang)})` : ''}
                                   </option>
                                 );
                               });
@@ -1171,7 +1173,7 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                               const isRec = codeDef.supportedProfiles.includes(type as any);
                               return (
                                 <option key={type} value={type}>
-                                  {isRec ? '★ ' : ''}{type} {isRec ? `(${lang === 'fa' ? 'پیشنهادی' : 'Rec.'})` : ''}
+                                  {isRec ? '★ ' : ''}{type} {isRec ? `(${t('recommendedTag', lang)})` : ''}
                                 </option>
                               );
                             });

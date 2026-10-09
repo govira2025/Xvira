@@ -353,15 +353,13 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             </div>
             <div>
               <div className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <span>{isFa ? '۱. موقعیت و توپولوژی اعضا (Connection Topology)' : '1. Connection Topology & Location'}</span>
+                <span>{t('topoSectionTitle', lang)}</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800">
                   TOPOLOGY
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {isFa 
-                  ? 'نوع اعضای متصل‌شونده و آرایش فیزیکی اتصال در سازه را انتخاب کنید.' 
-                  : 'Select framing member orientation and spatial connection configuration.'}
+                {t('topoSectionDesc', lang)}
               </p>
             </div>
           </div>
@@ -389,13 +387,13 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             </div>
             <div className="flex flex-col items-center flex-1 w-full justify-center my-1">
               <h3 
-                title={lang === 'fa' ? 'تیر به ستون' : lang === 'ar' ? 'جائز إلى عمود' : lang === 'tr' ? 'Kiriş - Kolon' : 'Beam-to-Column'}
+                title={t('topoBeamToColumn', lang)}
                 className="text-xs font-bold leading-snug whitespace-nowrap truncate w-full text-slate-800 dark:text-slate-100 text-center mb-1"
               >
-                {lang === 'fa' ? 'تیر به ستون' : lang === 'ar' ? 'جائز إلى عمود' : lang === 'tr' ? 'Kiriş - Kolon' : 'Beam-to-Column'}
+                {t('topoBeamToColumn', lang)}
               </h3>
               <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed text-center w-full line-clamp-2">
-                {lang === 'fa' ? 'اتصال شاه‌تیر به بال یا جان ستون' : lang === 'ar' ? 'اتصال الجائز بجناح أو جذع العمود' : lang === 'tr' ? 'Kirişin kolon başlığına veya gövdesine birleşimi' : 'Girder/beam to column flange or web'}
+                {t('topoBeamToColumnDesc', lang)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1 mt-2 w-full">
@@ -442,13 +440,13 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             </div>
             <div className="flex flex-col items-center flex-1 w-full justify-center my-1">
               <h3 
-                title={lang === 'fa' ? 'تیر به تیر' : lang === 'ar' ? 'جائز إلى جائز' : lang === 'tr' ? 'Kiriş - Kiriş' : 'Beam-to-Beam'}
+                title={t('topoBeamToBeam', lang)}
                 className="text-xs font-bold leading-snug whitespace-nowrap truncate w-full text-slate-800 dark:text-slate-100 text-center mb-1 group-hover:text-[#A00A0A] transition-colors"
               >
-                {lang === 'fa' ? 'تیر به تیر' : lang === 'ar' ? 'جائز إلى جائز' : lang === 'tr' ? 'Kiriş - Kiriş' : 'Beam-to-Beam'}
+                {t('topoBeamToBeam', lang)}
               </h3>
               <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed text-center w-full line-clamp-2">
-                {lang === 'fa' ? 'تیر فرعی به شاه‌تیر باربر اصلی' : lang === 'ar' ? 'جائز ثانوي متصل بالجائز الرئيسي' : lang === 'tr' ? 'Tali kirişin ana kirişe birleşimi' : 'Secondary beam framed into girder'}
+                {t('topoBeamToBeamDesc', lang)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1 mt-2 w-full">
@@ -489,13 +487,13 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             </div>
             <div className="flex flex-col items-center flex-1 w-full justify-center my-1">
               <h3 
-                title={lang === 'fa' ? 'اتصال کف‌ستون' : lang === 'ar' ? 'لوح قاعدة العمود' : lang === 'tr' ? 'Kolon Taban Plakası' : 'Column Base Plate'}
+                title={t('topoColumnBase', lang)}
                 className="text-xs font-bold leading-snug whitespace-nowrap truncate w-full text-slate-800 dark:text-slate-100 text-center mb-1"
               >
-                {lang === 'fa' ? 'اتصال کف‌ستون' : lang === 'ar' ? 'لوح قاعدة العمود' : lang === 'tr' ? 'Kolon Taban Plakası' : 'Column Base Plate'}
+                {t('topoColumnBase', lang)}
               </h3>
               <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed text-center w-full line-clamp-2">
-                {lang === 'fa' ? 'صفحه ستون و انکربولت فونداسیون' : lang === 'ar' ? 'صفيحة قاعدة العمود ومسامير التثبيت الخرسانية' : lang === 'tr' ? 'Taban plakası ve ankraj bulonları' : 'Base plate & anchor bolts to concrete'}
+                {t('topoColumnBaseDesc', lang)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1 mt-2 w-full">
@@ -534,13 +532,13 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             </div>
             <div className="flex flex-col items-center flex-1 w-full justify-center my-1">
               <h3 
-                title={lang === 'fa' ? 'مهاربند به قاب' : lang === 'ar' ? 'صفيحة مجمعة للشدادات' : lang === 'tr' ? 'Çapraz Bağlantı Levhası' : 'Bracing Gusset Plate'}
+                title={t('topoBracingGusset', lang)}
                 className="text-xs font-bold leading-snug whitespace-nowrap truncate w-full text-slate-800 dark:text-slate-100 text-center mb-1"
               >
-                {lang === 'fa' ? 'مهاربند به قاب' : lang === 'ar' ? 'صفيحة مجمعة للشدادات' : lang === 'tr' ? 'Çapraz Bağlantı Levhası' : 'Bracing Gusset Plate'}
+                {t('topoBracingGusset', lang)}
               </h3>
               <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed text-center w-full line-clamp-2">
-                {lang === 'fa' ? 'گاست‌پلیت مهاربندی قطری/شورون' : lang === 'ar' ? 'صفيحة مجمعة للشدادات القطرية/المثلثة' : lang === 'tr' ? 'Çapraz bağlantı için bayrak plakası' : 'Gusset plate for seismic braces'}
+                {t('topoBracingGussetDesc', lang)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1 mt-2 w-full">
@@ -579,13 +577,13 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             </div>
             <div className="flex flex-col items-center flex-1 w-full justify-center my-1">
               <h3 
-                title={lang === 'fa' ? 'وصله تیر / ستون' : lang === 'ar' ? 'وصلة الأعضاء' : lang === 'tr' ? 'Eleman Eki' : 'Member Splice'}
+                title={t('topoMemberSplice', lang)}
                 className="text-xs font-bold leading-snug whitespace-nowrap truncate w-full text-slate-800 dark:text-slate-100 text-center mb-1"
               >
-                {lang === 'fa' ? 'وصله تیر / ستون' : lang === 'ar' ? 'وصلة الأعضاء' : lang === 'tr' ? 'Eleman Eki' : 'Member Splice'}
+                {t('topoMemberSplice', lang)}
               </h3>
               <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed text-center w-full line-clamp-2">
-                {lang === 'fa' ? 'وصله پیچی یا جوشی قطعات طولی' : lang === 'ar' ? 'وصلة طولية مثبتة بمسامير أو لحام' : lang === 'tr' ? 'Cıvatalı veya kaynaklı ek birleşimi' : 'Field bolted or welded member splice'}
+                {t('topoMemberSpliceDesc', lang)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1 mt-2 w-full">
@@ -618,15 +616,13 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             </div>
             <div>
               <div className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <span>{isFa ? '۲. رفتار سازه‌ای و دیتایلینگ اجرایی (Behavior & Detailing)' : '2. Structural Behavior & Detailing'}</span>
+                <span>{t('behaviorSectionTitle', lang)}</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 font-bold border border-amber-200 dark:border-amber-800">
                   BEHAVIOR & FABRICATION
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {isFa 
-                  ? 'نوع انتقال نیرو (مفصلی / گیردار) و قطعات فیزیکی اتصال (نبشی، تک‌ورق، ورق سرتیر، گاست) را انتخاب نمایید.' 
-                  : 'Specify internal force transfer mechanism and physical joint fabrication details.'}
+                {t('behaviorSectionDesc', lang)}
               </p>
             </div>
           </div>
@@ -637,7 +633,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
         {/* ------------------------------------------------------------------------- */}
         <div className="space-y-3">
           <label className={labelClass}>
-            {isFa ? 'الف) نوع رفتار سازه‌ای و مکانیزم مفصل (Structural Behavior):' : 'A) Structural Behavior & Mechanism:'}
+            {t('structuralBehaviorLabel', lang)}
           </label>
 
           {/* Conditional Behavior Switchers */}
@@ -659,10 +655,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   </div>
                   <div>
                     <div className="font-bold text-xs">
-                      {isFa ? 'پای‌ستون مفصلی (Pinned Base)' : 'Pinned Base Plate'}
+                      {t('pinnedBase', lang)}
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isFa ? 'فقط بار محوری و برش؛ بدون لنگر خمشی (Pu + Vu)' : 'Axial compression/tension & shear only (Mu = 0)'}
+                      {t('pinnedBaseDesc', lang)}
                     </div>
                   </div>
                 </div>
@@ -686,10 +682,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   </div>
                   <div>
                     <div className="font-bold text-xs">
-                      {isFa ? 'پای‌ستون گیردار (Fixed / Moment Base)' : 'Moment Base Plate'}
+                      {t('momentBase', lang)}
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isFa ? 'تحمل لنگر خمشی پایه قاب خمشی (Pu + Mu + Vu)' : 'Full moment capacity for moment-resisting frames'}
+                      {t('momentBaseDesc', lang)}
                     </div>
                   </div>
                 </div>
@@ -707,10 +703,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 </div>
                 <div>
                   <div className="font-bold text-xs">
-                    {isFa ? 'انتقال نیروی محوری بادبند (Truss / Axial Transfer)' : 'Truss Axial Load Transfer'}
+                    {t('axialTransfer', lang)}
                   </div>
                   <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
-                    {isFa ? 'انتقال نیروی کششی یا فشاری مهاربند زلزله با روش یکنواخت تورنتون (Thornton UFM)' : 'Seismic tension/compression brace force via Thornton Uniform Force Method'}
+                    {t('axialTransferDesc', lang)}
                   </div>
                 </div>
               </div>
@@ -739,10 +735,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   </div>
                   <div>
                     <div className="font-bold text-xs">
-                      {isFa ? 'وصله برشی / انعطاف‌پذیر (Shear Splice)' : 'Shear Splice'}
+                      {t('shearSplice', lang)}
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isFa ? 'وصله جان برای انتقال برش و نیروی محوری کمکی' : 'Web splice for shear and axial force transfer'}
+                      {t('shearSpliceDesc', lang)}
                     </div>
                   </div>
                 </div>
@@ -766,10 +762,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   </div>
                   <div>
                     <div className="font-bold text-xs">
-                      {isFa ? 'وصله گیردار کامل (Moment Splice)' : 'Moment Splice'}
+                      {t('momentSplice', lang)}
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isFa ? 'انتقال کامل لنگر خمشی، برش و نیروی محوری ستون یا تیر' : 'Full moment, shear and axial capacity (AISC 358)'}
+                      {t('momentSpliceDesc', lang)}
                     </div>
                   </div>
                 </div>
@@ -793,10 +789,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 </div>
                 <div>
                   <div className="font-bold text-xs text-slate-800 dark:text-slate-100">
-                    {isFa ? 'اتصال مفصلی برشی (Simple Shear Connection)' : 'Simple Shear Connection'}
+                    {t('simpleShearConnection', lang)}
                   </div>
                   <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
-                    {isFa ? 'تیر فرعی به جان شاه‌تیر به صورت مفصلی بدون انتقال لنگر خمشی (Mu = 0)' : 'Secondary beam to girder web with zero moment transfer'}
+                    {t('simpleShearConnectionDesc', lang)}
                   </div>
                 </div>
               </div>
@@ -933,7 +929,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
         {/* ------------------------------------------------------------------------- */}
         <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
           <label className={labelClass}>
-            {isFa ? 'ب) کارت‌های جزئیات اجرایی اتصال (Detailing Options):' : 'B) Fabrication & Detailing Options:'}
+            {t('detailingOptionsLabel', lang)}
           </label>
 
           {/* Dynamically Filtered Detailing Options */}
@@ -950,10 +946,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 }`}
               >
                 <div className="font-bold text-xs">
-                  {isFa ? 'صفحه ستون ساده با انکربولت‌های گوشه (بدون لچکی)' : 'Unstiffened Base Plate'}
+                  {t('basePlateUnstiffened', lang)}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  {isFa ? 'مناسب برای ستون‌های مفصلی با ۴ یا ۶ انکربولت پیرامونی' : 'Standard pinned base with perimeter anchor bolts'}
+                  {t('basePlateUnstiffenedDesc', lang)}
                 </div>
               </button>
 
@@ -967,10 +963,10 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 }`}
               >
                 <div className="font-bold text-xs">
-                  {isFa ? 'صفحه ستون صلب گیردار (با لچکی‌های تقویتی Stiffeners)' : 'Stiffened Moment Base Plate'}
+                  {t('basePlateStiffened', lang)}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  {isFa ? 'مقاوم در برابر لنگر خمشی پایه و کشش انکربولت‌ها' : 'Engineered for high moment demand & anchor tension'}
+                  {t('basePlateStiffenedDesc', lang)}
                 </div>
               </button>
             </div>
@@ -979,7 +975,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             <div className="space-y-4">
               <div>
                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-2">
-                  {isFa ? 'موقعیت گره مهاربندی در قاب (Bracing Joint Location):' : 'Bracing Joint Location in Frame:'}
+                  {t('bracingJointLocationLabel', lang)}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {/* 1. Beam-Column Corner */}
@@ -994,11 +990,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   >
                     <div>
                       <div className="font-bold text-xs flex items-center justify-between">
-                        <span>{isFa ? '۱. کنج تیر و ستون (Corner)' : '1. Beam-Column Corner'}</span>
+                        <span>{t('jointCorner', lang)}</span>
                         {currentJointLocation === 'beam_column_corner' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                        {isFa ? 'گاست‌پلیت گوشه متصل به تیر و ستون (روش یکنواخت UFM / Thornton)' : 'Corner node connecting beam and column via Thornton UFM'}
+                        {t('jointCornerDesc', lang)}
                       </div>
                     </div>
                   </button>
@@ -1015,11 +1011,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   >
                     <div>
                       <div className="font-bold text-xs flex items-center justify-between">
-                        <span>{isFa ? '۲. پای ستون و صفحه ستون (Base)' : '2. Base Plate Corner'}</span>
+                        <span>{t('jointBase', lang)}</span>
                         {currentJointLocation === 'base_plate_corner' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                        {isFa ? 'گاست متصل به ستون و بیس‌پلیت با انتقال کشش به انکربولت‌ها' : 'Gusset welded to column & base plate with anchor uplift'}
+                        {t('jointBaseDesc', lang)}
                       </div>
                     </div>
                   </button>
@@ -1036,11 +1032,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   >
                     <div>
                       <div className="font-bold text-xs flex items-center justify-between">
-                        <span>{isFa ? '۳. وسط دهانه تیر (Chevron Apex)' : '3. Beam Mid-Span Chevron'}</span>
+                        <span>{t('jointChevronApex', lang)}</span>
                         {currentJointLocation === 'beam_midspan_chevron' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                        {isFa ? 'گاست ذوزنقه‌ای زیر شاه‌تیر برای جفت مهاربند ۸ یا ۷ (بدون ستون)' : 'Trapezoidal gusset on beam for dual chevron braces (V / Inverted-V)'}
+                        {t('jointChevronApexDesc', lang)}
                       </div>
                     </div>
                   </button>
@@ -1057,11 +1053,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   >
                     <div>
                       <div className="font-bold text-xs flex items-center justify-between">
-                        <span>{isFa ? '۴. تقاطع مرکزی ضربدری (X-Cross)' : '4. X-Bracing Center'}</span>
+                        <span>{t('jointXCross', lang)}</span>
                         {currentJointLocation === 'x_cross_center' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                        {isFa ? 'ورق اتصال مرکزی دو عضو مهاربند متقاطع در دهانه X' : 'Center connection plate for intersecting diagonal cross braces'}
+                        {t('jointXCrossDesc', lang)}
                       </div>
                     </div>
                   </button>
@@ -1078,11 +1074,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   >
                     <div>
                       <div className="font-bold text-xs flex items-center justify-between">
-                        <span>{isFa ? '۵. مهاربند واگرا (EBF Link)' : '5. EBF Link-to-Brace'}</span>
+                        <span>{t('jointEbfLink', lang)}</span>
                         {currentJointLocation === 'ebf_link' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                        {isFa ? 'اتصال بادبند به تیر پیوند با کنترل دوران پلاستیک و سخت‌کننده‌ها (AISC 341)' : 'Brace-to-link node with plastic rotation and web stiffeners'}
+                        {t('jointEbfLinkDesc', lang)}
                       </div>
                     </div>
                   </button>
@@ -1091,7 +1087,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
 
               <div>
                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-2">
-                  {isFa ? 'روش اتصال عضو مهاربند به ورق گاست‌پلیت:' : 'Brace-to-Gusset Fastening:'}
+                  {t('braceFasteningLabel', lang)}
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -1103,7 +1099,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                         : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    {isFa ? 'اتصال جوشی در کارگاه (Welded)' : 'Field Welded'}
+                    {t('fieldWelded', lang)}
                   </button>
                   <button
                     type="button"
@@ -1114,7 +1110,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                         : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    {isFa ? 'اتصال پیچی اصطکاکی/اتکایی (Bolted)' : 'High-Strength Bolted'}
+                    {t('highStrengthBolted', lang)}
                   </button>
                 </div>
               </div>
@@ -1134,11 +1130,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               >
                 <div>
                   <div className="font-bold text-xs flex items-center justify-between mb-1.5">
-                    <span>{isFa ? 'مقطع کاهش‌یافته کله‌گاوی (RBS)' : 'Reduced Beam Section (RBS)'}</span>
+                    <span>{t('rbsMoment', lang)}</span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">SMF</span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {isFa ? 'برش مقطع استخوانی بال برای تشکیل مفصل پلاستیک خارج از اتصال' : 'Radius cut in flanges to shift plastic hinge away from face'}
+                    {t('rbsMomentDesc', lang)}
                   </div>
                 </div>
               </button>
@@ -1155,11 +1151,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               >
                 <div>
                   <div className="font-bold text-xs flex items-center justify-between mb-1.5">
-                    <span>{isFa ? 'ورق انتهایی پیچی فلنجی (End-Plate)' : 'Extended End-Plate'}</span>
+                    <span>{t('endPlateMoment', lang)}</span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">BOLTED</span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {isFa ? 'اتصال کاملاً پیچی ۴ یا ۸ پیچه با ورق سرتیر بدون نیاز به جوش کارگاهی' : '4E, 4ES, or 8ES bolted moment end-plate'}
+                    {t('endPlateMomentDesc', lang)}
                   </div>
                 </div>
               </button>
@@ -1176,11 +1172,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               >
                 <div>
                   <div className="font-bold text-xs flex items-center justify-between mb-1.5">
-                    <span>{isFa ? 'جوشی مستقیم (WUF-W)' : 'Welded Flange (WUF-W)'}</span>
+                    <span>{t('wufwMoment', lang)}</span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">WELDED</span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {isFa ? 'جوش شیاری نفوذی کامل بال‌ها همراه با سوراخ دسترسی جوش' : 'CJP groove weld with weld access holes'}
+                    {t('wufwMomentDesc', lang)}
                   </div>
                 </div>
               </button>
@@ -1197,11 +1193,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               >
                 <div>
                   <div className="font-bold text-xs flex items-center justify-between mb-1.5">
-                    <span>{isFa ? 'ورق اتصال بال پیچی (BFP)' : 'Flange Plated (BFP)'}</span>
+                    <span>{t('bfpMoment', lang)}</span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">AISC 358</span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {isFa ? 'ورق‌های بالایی و پایینی پیچی برای انتقال کامل لنگر خمشی' : 'Bolted flange cover plates top and bottom'}
+                    {t('bfpMomentDesc', lang)}
                   </div>
                 </div>
               </button>
@@ -1211,7 +1207,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
             <div className="space-y-4">
               <div>
                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-2">
-                  {isFa ? 'نوع عضو تحت وصله:' : 'Splice Member Orientation:'}
+                  {t('spliceMemberOrientation', lang)}
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -1228,8 +1224,8 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                         <Building2 className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="font-bold text-xs">{isFa ? 'وصله ستون (Column Splice)' : 'Column Splice'}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{isFa ? 'وصله ارتفاعی طبقات' : 'Floor-to-floor column splice'}</div>
+                        <div className="font-bold text-xs">{t('columnSplice', lang)}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('columnSpliceDesc', lang)}</div>
                       </div>
                     </div>
                     {spliceType === 'column_splice' && (
@@ -1251,8 +1247,8 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                         <GitFork className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="font-bold text-xs">{isFa ? 'وصله تیر (Beam Splice)' : 'Beam Splice'}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{isFa ? 'وصله طولی تیرهای بلند' : 'Long-span girder splice'}</div>
+                        <div className="font-bold text-xs">{t('beamSplice', lang)}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('beamSpliceDesc', lang)}</div>
                       </div>
                     </div>
                     {spliceType === 'beam_splice' && (
@@ -1278,16 +1274,14 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 >
                   <div className="w-full flex items-center justify-between mb-2">
                     <span className="font-bold text-xs">
-                      {isFa ? 'ورق‌های پوششی بال و جان' : 'Flange & Web Cover Plates'}
+                      {t('flangeWebCoverPlates', lang)}
                     </span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold">
                       BOLTED
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {isFa 
-                      ? 'ورق‌های وصله پیچی روی بال‌ها و جان دوبل؛ انتقال بهینه نیروها' 
-                      : 'High-strength bolted flange & dual web cover plates.'}
+                    {t('flangeWebCoverPlatesDesc', lang)}
                   </div>
                 </button>
 
@@ -1306,16 +1300,14 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 >
                   <div className="w-full flex items-center justify-between mb-2">
                     <span className="font-bold text-xs">
-                      {isFa ? 'وصله فلنجی با ورق انتهایی' : 'Bolted End-Plate Splice'}
+                      {t('boltedEndPlateSplice', lang)}
                     </span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold">
                       FLANGE
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {isFa 
-                      ? 'صفحه انتهایی سرتاسری پیچی با پیچ‌های پیش‌تنیده در محیط بال و جان' 
-                      : 'Shop-welded end-plates field bolted together.'}
+                    {t('boltedEndPlateSpliceDesc', lang)}
                   </div>
                 </button>
 
@@ -1334,16 +1326,14 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 >
                   <div className="w-full flex items-center justify-between mb-2">
                     <span className="font-bold text-xs">
-                      {isFa ? 'جوش نفوذی کامل با سوراخ موشی' : 'CJP Welded + Rat Hole'}
+                      {t('cjpWeldedRatHole', lang)}
                     </span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold">
                       WELDED
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {isFa 
-                      ? 'جوش شیاری نفوذی CJP بال‌ها با سوراخ دسترسی جوش استاندارد' 
-                      : 'CJP groove welds with code-compliant weld access holes.'}
+                    {t('cjpWeldedRatHoleDesc', lang)}
                   </div>
                 </button>
               </div>
@@ -1368,7 +1358,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1.5">
                   <span className={connectionFamily === 'double_angle' ? 'text-[#A00A0A]' : ''}>
-                    {isFa ? 'نبشی جان دوبل (Double Web Angle)' : 'Double Web Angles'}
+                    {t('doubleWebAngles', lang)}
                   </span>
                   <span 
                     className="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold border"
@@ -1382,7 +1372,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {isFa ? 'دو نبشی در طرفین جان تیر فرعی متصل به جان شاه‌تیر؛ پایداری برشی ایده‌آل' : 'Two web angles connecting secondary beam web to girder web'}
+                  {t('doubleWebAnglesDesc', lang)}
                 </div>
               </button>
 
@@ -1403,7 +1393,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1.5">
                   <span className={connectionFamily === 'single_plate' ? 'text-[#A00A0A]' : ''}>
-                    {isFa ? 'تک‌ورق جان (Shear Tab / Fin Plate)' : 'Single Plate / Shear Tab'}
+                    {t('singlePlateShearTab', lang)}
                   </span>
                   <span 
                     className="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold border"
@@ -1417,7 +1407,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {isFa ? 'تک‌ورق جوش‌شده به جان شاه‌تیر با ردیف پیچ به تیر فرعی؛ سرعت اجرای بالا' : 'Single web fin plate shop-welded to girder web and field bolted'}
+                  {t('singlePlateShearTabDesc', lang)}
                 </div>
               </button>
 
@@ -1438,7 +1428,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1.5">
                   <span className={connectionFamily === 'end_plate' ? 'text-[#A00A0A]' : ''}>
-                    {isFa ? 'ورق انتهایی برشی (Flush End Plate)' : 'Flush Shear End Plate'}
+                    {t('flushEndPlate', lang)}
                   </span>
                   <span 
                     className="text-[10px] font-mono px-1.5 py-0.5 rounded font-bold border"
@@ -1452,7 +1442,7 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {isFa ? 'ورق پیشانی سرتیر همباد با بال‌ها؛ پیچ شده به جان شاه‌تیر بدون تداخل' : 'End plate welded flush to beam web and bolted to girder'}
+                  {t('flushEndPlateDesc', lang)}
                 </div>
               </button>
             </div>
@@ -1470,11 +1460,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 }`}
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1">
-                  <span>{isFa ? 'نبشی جان دوبل' : 'Double Web Angles'}</span>
+                  <span>{t('doubleWebAngles', lang)}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">2L</span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {isFa ? 'دو نبشی در طرفین جان تیر؛ ظرفیت برشی بالا و تقارن نیرو' : 'Two web angles for balanced shear capacity'}
+                  {t('doubleWebAnglesDesc', lang)}
                 </div>
               </button>
 
@@ -1489,11 +1479,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 }`}
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1">
-                  <span>{isFa ? 'تک‌ورق جان (Shear Tab)' : 'Single Plate / Shear Tab'}</span>
+                  <span>{t('singlePlateShearTab', lang)}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">TAB</span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {isFa ? 'تک‌ورق تودلی اقتصادی‌ترین اتصال در ساخت و نصب کارگاهی' : 'Most economical shear connection for fabrication'}
+                  {t('singlePlateShearTabDesc', lang)}
                 </div>
               </button>
 
@@ -1508,11 +1498,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 }`}
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1">
-                  <span>{isFa ? 'ورق پیشانی (Flush)' : 'Flush End Plate'}</span>
+                  <span>{t('flushEndPlate', lang)}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">FLUSH</span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {isFa ? 'ورق پیشانی سرتیر برای اتصال برشی فشرده' : 'Flush end plate for compact shear framing'}
+                  {t('flushEndPlateDesc', lang)}
                 </div>
               </button>
 
@@ -1527,11 +1517,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 }`}
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1">
-                  <span>{isFa ? 'نشیمن ساده' : 'Seated Angle (Seat Only)'}</span>
+                  <span>{t('seatedAngleSimple', lang)}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">SEAT</span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {isFa ? 'تکیه‌گاه در زیر بال تیر بدون انتقال لنگر' : 'Angle beneath beam flange delivering gravity load'}
+                  {t('seatedAngleSimpleDesc', lang)}
                 </div>
               </button>
 
@@ -1546,11 +1536,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
                 }`}
               >
                 <div className="font-bold text-xs flex items-center justify-between mb-1">
-                  <span>{isFa ? 'نشیمن با نبشی بالا' : 'Top & Seat Angles'}</span>
+                  <span>{t('topSeatAngles', lang)}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold">TOP/SEAT</span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {isFa ? 'نبشی نشیمن باربر با نبشی مهاری بال بالایی' : 'Seat angle with top angle for lateral stability'}
+                  {t('topSeatAnglesDesc', lang)}
                 </div>
               </button>
             </div>

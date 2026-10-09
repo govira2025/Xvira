@@ -26,7 +26,16 @@ export const localesMap: Record<Language, Record<string, string>> = {
 export const dictionary: Record<string, Record<Language, string>> = {};
 
 // Populate dictionary combining all keys across all languages
-const allKeys = Object.keys(en);
+const allKeys = Array.from(new Set([
+  ...Object.keys(en),
+  ...Object.keys(fa),
+  ...Object.keys(tr),
+  ...Object.keys(ar),
+  ...Object.keys(ur),
+  ...Object.keys(hi),
+  ...Object.keys(ru),
+  ...Object.keys(hy),
+]));
 for (const key of allKeys) {
   dictionary[key] = {
     fa: fa[key] || en[key] || key,

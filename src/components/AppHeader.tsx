@@ -156,18 +156,18 @@ export function AppHeader({
   };
 
   return (
-    <header className="h-11 sm:h-12 steel-header-bar text-white flex items-center justify-between px-2.5 sm:px-4 md:px-6 shrink-0 sticky top-0 z-40 select-none shadow-md gap-2 sm:gap-3">
+    <header className="h-11 sm:h-12 steel-header-bar steel-header-adaptive text-white flex items-center justify-between px-2 sm:px-3 md:px-5 shrink-0 sticky top-0 z-40 select-none shadow-md gap-1.5 sm:gap-2.5">
       {/* ------------------------------------------------------------- */}
       {/* 1. START SECTION: Brand Logo & Unified Title */}
       {/* ------------------------------------------------------------- */}
-      <div className="flex items-center gap-2 shrink-0">
-        <div className="flex items-center gap-2" dir="ltr">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2" dir="ltr">
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center filter drop-shadow-md shrink-0">
             <XviraLogo className="w-7 h-7 sm:w-8 sm:h-8" showText={false} />
           </div>
 
-          <div className="flex items-center gap-1.5" dir="ltr">
-            <span className="text-base sm:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-amber-200 to-amber-400 select-none">
+          <div className="flex items-center gap-1 sm:gap-1.5" dir="ltr">
+            <span className="text-sm sm:text-base md:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-amber-200 to-amber-400 select-none">
               Xvira
             </span>
             <span className="text-[9px] font-mono font-black uppercase bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 border border-amber-600/40 px-1.5 py-0.2 rounded shadow-xs tracking-wider whitespace-nowrap">
@@ -180,7 +180,7 @@ export function AppHeader({
       {/* ------------------------------------------------------------- */}
       {/* 2. CENTER SECTION: Compact Workflow Switcher & History */}
       {/* ------------------------------------------------------------- */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <nav 
           aria-label="Workflow Navigation"
           className="flex items-center p-0.5 bg-slate-900/90 dark:bg-slate-900 border border-slate-700/60 rounded-lg shadow-inner gap-0.5"
@@ -188,29 +188,29 @@ export function AppHeader({
           {/* Tab 1: Inputs */}
           <button
             onClick={() => setWorkflowStage('input')}
-            className={`flex items-center gap-1 sm:gap-1.5 py-1 px-2.5 sm:px-3 h-7 sm:h-7.5 rounded-md text-xs whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex items-center gap-1 sm:gap-1.5 py-1 px-2 sm:px-2.5 md:px-3 h-7 sm:h-7.5 rounded-md text-[11px] sm:text-xs whitespace-nowrap transition-all cursor-pointer ${
               workflowStage === 'input'
                 ? 'font-bold bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs'
                 : 'font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
-            title={lang === 'fa' ? 'ورودی‌ها و مشخصات اتصال' : 'Connection Inputs & Properties'}
+            title={t('inputsTooltip', lang)}
           >
             <Sliders className="w-3.5 h-3.5 shrink-0" />
-            <span className="whitespace-nowrap">{t('workflowInputs', lang)}</span>
+            <span className="whitespace-nowrap">{t('inputs', lang)}</span>
           </button>
 
           {/* Tab 2: Results */}
           <button
             onClick={() => setWorkflowStage('results')}
-            className={`flex items-center gap-1 sm:gap-1.5 py-1 px-2.5 sm:px-3 h-7 sm:h-7.5 rounded-md text-xs whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex items-center gap-1 sm:gap-1.5 py-1 px-2 sm:px-2.5 md:px-3 h-7 sm:h-7.5 rounded-md text-[11px] sm:text-xs whitespace-nowrap transition-all cursor-pointer ${
               workflowStage === 'results'
                 ? 'font-bold bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs'
                 : 'font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
-            title={lang === 'fa' ? 'نتایج، نقشه‌ها و گزارش محاسبات' : 'Results & Analysis'}
+            title={t('resultsTooltip', lang)}
           >
             <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-            <span className="whitespace-nowrap">{t('workflowResults', lang)}</span>
+            <span className="whitespace-nowrap">{t('results', lang)}</span>
           </button>
         </nav>
 
@@ -225,7 +225,7 @@ export function AppHeader({
                 ? 'text-slate-200 hover:text-amber-400 hover:bg-slate-800/80 active:scale-95 cursor-pointer'
                 : 'text-slate-600 opacity-30 cursor-not-allowed'
             }`}
-            title={lang === 'fa' ? 'واگرد تغییرات اتصال (Ctrl + Z)' : 'Undo Connection Changes (Ctrl + Z)'}
+            title={t('undoTooltip', lang)}
             aria-label="Undo"
           >
             <Undo2 className="w-3.5 h-3.5" />
@@ -240,7 +240,7 @@ export function AppHeader({
                 ? 'text-slate-200 hover:text-amber-400 hover:bg-slate-800/80 active:scale-95 cursor-pointer'
                 : 'text-slate-600 opacity-30 cursor-not-allowed'
             }`}
-            title={lang === 'fa' ? 'تکرار تغییرات اتصال (Ctrl + Y)' : 'Redo Connection Changes (Ctrl + Y)'}
+            title={t('redoTooltip', lang)}
             aria-label="Redo"
           >
             <Redo2 className="w-3.5 h-3.5" />
@@ -288,11 +288,11 @@ export function AppHeader({
             <button
               onClick={onOpenCalculatorModal}
               className="h-7.5 sm:h-8 py-1.5 px-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-750 border border-slate-700 hover:border-amber-500/60 text-amber-400 hover:text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 group"
-              title={lang === 'fa' ? 'ماشین حساب مهندسی و مبدل واحدها' : 'Engineering Calculator & Unit Converter'}
+              title={t('calculatorAndUnits', lang)}
             >
               <Calculator className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform shrink-0" />
               <span className="font-bold whitespace-nowrap">
-                {lang === 'fa' ? 'ماشین حساب' : 'Calculator'}
+                {t('calculator', lang)}
               </span>
             </button>
           )}
@@ -357,10 +357,10 @@ export function AppHeader({
             <button
               onClick={onSignIn}
               className="h-7.5 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap active:scale-95"
-              title={lang === 'fa' ? 'ورود / عضویت مهندسان' : 'Sign in / Register'}
+              title={t('signInTooltip', lang)}
             >
               <LogIn className="w-3.5 h-3.5 text-amber-500" />
-              <span>{lang === 'fa' ? 'ورود / عضویت' : 'Sign In'}</span>
+              <span>{t('signInRegister', lang)}</span>
             </button>
           ) : (
             <div className="relative" ref={profileMenuRef}>
@@ -392,7 +392,7 @@ export function AppHeader({
                     </div>
                     <div className="flex flex-col min-w-0">
                       <span className="font-bold text-xs text-white truncate">
-                        {user?.name || (lang === 'fa' ? 'مهندس سازه' : 'Structural Engineer')}
+                        {user?.name || t('structuralEngineer', lang)}
                       </span>
                       <span className="text-[10px] text-slate-400 truncate">
                         {user?.email}
@@ -403,14 +403,14 @@ export function AppHeader({
                   {/* Connected Neon DB & Workspace Info */}
                   <div className="py-2.5 border-b border-slate-800 space-y-1.5">
                     <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      {lang === 'fa' ? 'دفتر فنی و دیتابیس ابری:' : 'Workspace & Cloud DB:'}
+                      {t('workspaceCloudDb', lang)}
                     </div>
                     <div className="flex items-center justify-between p-2 rounded-lg bg-slate-800/80 border border-slate-700/80">
                       <div className="flex items-center gap-2 min-w-0">
                         <Building2 className="w-4 h-4 shrink-0 text-amber-400" />
                         <div className="flex flex-col min-w-0">
                           <span className="text-xs font-bold text-slate-100 truncate max-w-[160px]">
-                            {tenant?.name || (lang === 'fa' ? 'دفتر فنی اختصاصی' : 'Personal Workspace')}
+                            {tenant?.name || t('personalWorkspace', lang)}
                           </span>
                           <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -450,10 +450,10 @@ export function AppHeader({
             <button
               onClick={onSignIn}
               className="h-7.5 sm:h-8 px-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer active:scale-95"
-              title={lang === 'fa' ? 'ورود / عضویت مهندسان' : 'Sign in / Register'}
+              title={t('signInTooltip', lang)}
             >
               <LogIn className="w-3.5 h-3.5 text-amber-500" />
-              <span className="text-[11px] hidden sm:inline">{lang === 'fa' ? 'ورود' : 'Login'}</span>
+              <span className="text-[11px] hidden sm:inline">{t('signInRegister', lang)}</span>
             </button>
           ) : (
             <button
@@ -477,7 +477,7 @@ export function AppHeader({
                   ? 'bg-slate-700 text-amber-400 border-amber-500/70 shadow-xs'
                   : 'bg-slate-800/80 hover:bg-slate-750 text-slate-300 hover:text-white border-slate-700 hover:border-amber-500/50'
               }`}
-              title={lang === 'fa' ? 'سایر ابزارها و تنظیمات' : 'More Tools & Preferences'}
+              title={t('moreOptionsTooltip', lang)}
               aria-label="More Options"
               aria-expanded={overflowMenuOpen}
             >
@@ -494,7 +494,7 @@ export function AppHeader({
               >
               {/* Header inside popover */}
               <div className="px-2 py-1 text-[11px] font-bold text-slate-400 flex items-center justify-between border-b border-slate-800 mb-2">
-                <span>{lang === 'fa' ? 'ابزارها و تنظیمات سریع' : 'Quick Tools & Options'}</span>
+                <span>{t('quickTools', lang)}</span>
                 <span className="text-[10px] font-mono text-amber-400 font-bold uppercase">{lang}</span>
               </div>
 
@@ -512,10 +512,10 @@ export function AppHeader({
                   </div>
                   <div className="flex flex-col min-w-0">
                     <span className="font-bold text-slate-100 truncate">
-                      {lang === 'fa' ? 'ماشین حساب و مبدل واحدها' : 'Calculator & Units'}
+                      {t('calculatorAndUnits', lang)}
                     </span>
                     <span className="text-[10px] text-slate-400 truncate">
-                      {lang === 'fa' ? 'محاسبات سریع مهندسی' : 'Scientific engineering math'}
+                      {t('calculatorQuickDesc', lang)}
                     </span>
                   </div>
                 </button>
@@ -524,7 +524,7 @@ export function AppHeader({
               {/* Language Selection Grid */}
               <div className="space-y-1 mb-2">
                 <div className="text-[10px] font-bold text-slate-400 px-1">
-                  {lang === 'fa' ? 'زبان برنامه (Language):' : 'Language:'}
+                  {t('language', lang)}:
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {LANGUAGES.map(item => (
@@ -729,7 +729,7 @@ export function AppHeader({
                     }`}
                   >
                     <Undo2 className="w-3.5 h-3.5" />
-                    <span>{lang === 'fa' ? 'واگرد (Undo)' : 'Undo'}</span>
+                    <span>{t('undo', lang)}</span>
                   </button>
 
                   <button
@@ -744,7 +744,7 @@ export function AppHeader({
                     }`}
                   >
                     <Redo2 className="w-3.5 h-3.5" />
-                    <span>{lang === 'fa' ? 'تکرار (Redo)' : 'Redo'}</span>
+                    <span>{t('redo', lang)}</span>
                   </button>
                 </div>
 
@@ -758,7 +758,7 @@ export function AppHeader({
                     className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold transition-all active:scale-95 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>{lang === 'fa' ? 'خروجی .xvira' : 'Export .xvira'}</span>
+                    <span>{t('exportXvira', lang)}</span>
                   </button>
 
                   <button
@@ -769,7 +769,7 @@ export function AppHeader({
                     className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-all active:scale-95 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{lang === 'fa' ? 'باز کردن .xvira' : 'Open .xvira'}</span>
+                    <span>{t('openXvira', lang)}</span>
                   </button>
                 </div>
 
@@ -784,7 +784,7 @@ export function AppHeader({
                     className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50"
                   >
                     <CloudUpload className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{lang === 'fa' ? 'ذخیره در درایو' : 'Save to Drive'}</span>
+                    <span>{t('saveToDrive', lang)}</span>
                   </button>
 
                   <button
@@ -795,14 +795,14 @@ export function AppHeader({
                     className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs font-bold transition-all active:scale-95 cursor-pointer"
                   >
                     <CloudDownload className="w-3.5 h-3.5 text-blue-400" />
-                    <span>{lang === 'fa' ? 'درایو ابری' : 'Open Drive'}</span>
+                    <span>{t('openDrive', lang)}</span>
                   </button>
                 </div>
 
                 {/* 2. + New Project Action */}
                 <div className="space-y-1.5">
                   <div className="px-1 text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center justify-between">
-                    <span>{lang === 'fa' ? 'مدیریت پروژه و ساختمان' : 'Project Management'}</span>
+                    <span>{t('projectManagement', lang)}</span>
                     <span className="text-[9px] text-slate-500 font-mono">Multi-Building</span>
                   </div>
                   <button
@@ -814,7 +814,7 @@ export function AppHeader({
                     className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
                   >
                     <FolderPlus className="w-4 h-4 text-amber-400" />
-                    <span>{lang === 'fa' ? 'ایجاد پروژه جدید (New Project)' : 'Create New Project'}</span>
+                    <span>{t('createNewProject', lang)}</span>
                   </button>
 
                   {/* List of projects for easy switching */}
@@ -1175,10 +1175,10 @@ export function AppHeader({
                   </div>
                   <div>
                     <h3 className="text-sm sm:text-base font-black text-slate-100">
-                      {lang === 'fa' ? 'ایجاد پروژه ساختمانی جدید' : 'Create New Structural Project'}
+                      {t('createNewProject', lang)}
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      {lang === 'fa' ? 'تفکیک اتصالات در پوشه و فضای اختصاصی' : 'Isolate connections in a dedicated workspace'}
+                      {t('createNewProjectDesc', lang)}
                     </p>
                   </div>
                 </div>
@@ -1194,9 +1194,7 @@ export function AppHeader({
               {/* Modal Body */}
               <div className="space-y-3 pt-1">
                 <p className="text-xs text-slate-300 leading-relaxed font-medium">
-                  {lang === 'fa' 
-                    ? 'آیا می‌خواهید یک پروژه جدید ایجاد کنید؟ نام پروژه یا عنوان ساختمان را وارد فرمایید:' 
-                    : 'Do you want to create a new project? Please enter the project / building name:'}
+                  {t('projectNameLabel', lang)}
                 </p>
 
                 <div className="space-y-1">
@@ -1204,7 +1202,7 @@ export function AppHeader({
                     type="text"
                     value={newProjectName}
                     onChange={(e) => setNewProjectName(e.target.value)}
-                    placeholder={lang === 'fa' ? 'مثلاً: ساختمان مسکونی نسترن' : 'e.g. Nastaran Residential Building'}
+                    placeholder={t('projectNamePlaceholder', lang)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition-all"
                     autoFocus
                     onKeyDown={(e) => {
@@ -1214,9 +1212,7 @@ export function AppHeader({
                     }}
                   />
                   <span className="text-[10px] text-slate-400 block px-1">
-                    {lang === 'fa' 
-                      ? 'اتصالات این پروژه به صورت کاملاً مستقل در یک پوشه جدید ذخیره می‌شوند.' 
-                      : 'Connections for this project will be saved independently in a separate workspace.'}
+                    {t('projectWorkspaceNote', lang)}
                   </span>
                 </div>
               </div>
@@ -1228,7 +1224,7 @@ export function AppHeader({
                   onClick={() => setNewProjectModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
                 >
-                  {lang === 'fa' ? 'انصراف' : 'Cancel'}
+                  {t('cancel', lang)}
                 </button>
                 <button
                   type="button"
@@ -1236,7 +1232,7 @@ export function AppHeader({
                   className="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-md hover:shadow-amber-500/20 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
                 >
                   <FolderPlus className="w-4 h-4" />
-                  <span>{lang === 'fa' ? 'ایجاد پروژه جدید' : 'Create Project'}</span>
+                  <span>{t('createNewProject', lang)}</span>
                 </button>
               </div>
             </motion.div>
