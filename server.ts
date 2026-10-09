@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import { getDb, isDbConnected, schema } from './src/db/index.ts';
+import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './src/db/index.ts';
 import { registerUser, loginUser, validateSession } from './src/db/auth.ts';
 import { eq, desc } from 'drizzle-orm';
 import dotenv from 'dotenv';
@@ -32,6 +32,19 @@ async function startServer() {
     }
     return null;
   }
+
+  // 0. Database Schema Init / Self-Healing
+  app.all('/api/db/init', async (req, res) => {
+    try {
+      const initResult = await ensureDatabaseSchema();
+      res.json({
+        status: initResult.success ? 'ok' : 'error',
+        message: initResult.success ? 'Database schema initialized successfully' : initResult.error
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
 
   // 1. Health & Status
   app.get('/api/health', (req, res) => {

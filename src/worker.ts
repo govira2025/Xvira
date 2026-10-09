@@ -1,4 +1,4 @@
-import { getDb, isDbConnected, schema } from './db/index';
+import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './db/index';
 import { registerUser, loginUser, validateSession } from './db/auth';
 import { eq, desc } from 'drizzle-orm';
 
@@ -85,6 +85,16 @@ export default {
       const detectedKeys = Object.keys(env || {}).filter(k => k !== 'ASSETS');
 
       try {
+        // 0. Database Schema Init / Self-Healing
+        if (url.pathname === '/api/db/init' && (request.method === 'GET' || request.method === 'POST')) {
+          if (!dbUrl) return errorResponse('DATABASE_URL is not configured', 503);
+          const initRes = await ensureDatabaseSchema(dbUrl);
+          return jsonResponse({
+            status: initRes.success ? 'ok' : 'error',
+            message: initRes.success ? 'Database schema initialized successfully' : initRes.error,
+          }, initRes.success ? 200 : 500);
+        }
+
         // 1. Health check
         if (url.pathname === '/api/health' && request.method === 'GET') {
           return jsonResponse({

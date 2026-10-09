@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { getDb } from './index';
+import { getDb, ensureDatabaseSchema } from './index';
 import { users, accounts, sessions, tenants, tenantMembers } from './schema';
 
 /**
@@ -58,10 +58,24 @@ export async function registerUser(name: string, email: string, password: string
 
   const normalizedEmail = email.trim().toLowerCase();
 
-  // Check existing user
-  const existing = await db.query.users.findFirst({
-    where: eq(users.email, normalizedEmail)
-  });
+  // Check existing user with auto-healing schema creation if tables missing
+  let existing = null;
+  try {
+    existing = await db.query.users.findFirst({
+      where: eq(users.email, normalizedEmail)
+    });
+  } catch (err: any) {
+    const isMissingTable = err?.message?.includes('does not exist') || err?.cause?.message?.includes('does not exist');
+    if (isMissingTable) {
+      console.log('Tables missing in Neon database. Auto-creating schema...');
+      await ensureDatabaseSchema(dbUrl);
+      existing = await db.query.users.findFirst({
+        where: eq(users.email, normalizedEmail)
+      });
+    } else {
+      throw err;
+    }
+  }
   if (existing) {
     throw new Error('User with this email already exists');
   }
@@ -131,9 +145,23 @@ export async function loginUser(email: string, password: string, dbUrl?: string)
 
   const normalizedEmail = email.trim().toLowerCase();
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.email, normalizedEmail)
-  });
+  let user = null;
+  try {
+    user = await db.query.users.findFirst({
+      where: eq(users.email, normalizedEmail)
+    });
+  } catch (err: any) {
+    const isMissingTable = err?.message?.includes('does not exist') || err?.cause?.message?.includes('does not exist');
+    if (isMissingTable) {
+      console.log('Tables missing in Neon database during login. Auto-creating schema...');
+      await ensureDatabaseSchema(dbUrl);
+      user = await db.query.users.findFirst({
+        where: eq(users.email, normalizedEmail)
+      });
+    } else {
+      throw err;
+    }
+  }
   if (!user) {
     throw new Error('Invalid email or password');
   }
