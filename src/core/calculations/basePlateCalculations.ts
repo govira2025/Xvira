@@ -320,21 +320,40 @@ export function calculateBasePlate(input: CalcInput, lang: Language): BasePlateC
     formulaLatex: `V_{friction} = \\mu P_u = ${mu_friction} \\cdot ${Pu.toFixed(1)} = ${V_friction.toFixed(1)}\\text{ kN}, \\quad \\phi R_{nv} = ${total_phiRnv.toFixed(1)}\\text{ kN}`
   });
 
-  // 3.C. Combined Tension & Shear Interaction
-  const dcr_interaction = Number((Math.pow(dcr_anchor_tension, 2) + Math.pow(dcr_anchor_shear, 2)).toFixed(4));
+  // 3.C. Combined Tension & Shear Interaction (AISC DG 1 Eq. 4.3.4 & ACI 318-19 Eq. 17.8.3)
+  const dcr_interaction_elliptical = Number((Math.pow(dcr_anchor_tension, 2) + Math.pow(dcr_anchor_shear, 2)).toFixed(4));
+  const dcr_interaction_aci = Number((Math.pow(dcr_anchor_tension, 5/3) + Math.pow(dcr_anchor_shear, 5/3)).toFixed(4));
+  const dcr_interaction = Math.max(dcr_interaction_elliptical, dcr_interaction_aci);
   const pass_interaction = dcr_interaction <= 1.0;
 
   limitStates.push({
     id: 'anchor_interaction',
-    title: isFa ? 'اثر متقابل کشش و برش در بولت‌ها' : 'Anchor Rod Combined Tension-Shear Interaction',
-    codeReference: 'AISC 360-16 Eq. J3-3a / DG 1',
+    title: isFa ? 'اثر متقابل کشش و برش در بولت‌ها (AISC DG1 & ACI 318)' : 'Anchor Rod Combined Tension-Shear Interaction',
+    codeReference: 'AISC DG 1 Eq. 4.3.4 & ACI 318-19 Eq. 17.8.3',
     demand: dcr_interaction,
     nominalCapacity: 1.0,
     phi: 1.0,
     designCapacity: 1.0,
     dcr: dcr_interaction,
     status: pass_interaction ? 'PASS' : 'FAIL',
-    formulaLatex: `\\left(\\frac{T_u}{\\phi R_{nt}}\\right)^2 + \\left(\\frac{V_u}{\\phi R_{nv}}\\right)^2 = ${Math.pow(dcr_anchor_tension, 2).toFixed(3)} + ${Math.pow(dcr_anchor_shear, 2).toFixed(3)} = ${dcr_interaction.toFixed(3)} \\le 1.0`
+    formulaLatex: `\\left(\\frac{T_u}{\\phi R_{nt}}\\right)^{5/3} + \\left(\\frac{V_u}{\\phi R_{nv}}\\right)^{5/3} = ${Math.pow(dcr_anchor_tension, 5/3).toFixed(3)} + ${Math.pow(dcr_anchor_shear, 5/3).toFixed(3)} = ${dcr_interaction_aci.toFixed(3)} \\le 1.0`
+  });
+
+  // 3.D. Grout Pad Thickness & Constructability (AISC DG 1 Sec. 4.1 & INBC 10-2-9-14-1)
+  const tg_grout = Number(input.basePlateGroutThickness) || 30; // mm
+  const isGroutPass = tg_grout >= 25 && tg_grout <= 75;
+
+  steps.push({
+    title: isFa ? 'کنترل ضخامت لایه گروت زیر صفحه ستون' : 'Grout Pad Thickness Verification',
+    codeReference: 'AISC DG 1 Section 4.1 & INBC 10-2-9-14-1',
+    formula: '25\\text{ mm} \\le t_{grout} \\le 75\\text{ mm}',
+    substitution: `t_{grout} = ${tg_grout}\\text{ mm}`,
+    result: isGroutPass ? (isFa ? 'تأیید شد (استاندارد)' : 'Pass (Standard)') : (isFa ? 'خارج از محدوده مجاز ۲۵ تا ۷۵ میلی‌متر' : 'Out of standard range (25-75 mm)'),
+    isPass: isGroutPass,
+    ratio: isGroutPass ? 0.5 : 1.1,
+    demand: tg_grout,
+    capacity: 75,
+    suggestion: isGroutPass ? undefined : (isFa ? 'ضخامت گروت را بین ۲۵ الی ۵۰ میلی‌متر تنظیم کنید.' : 'Specify grout thickness between 25 and 50 mm.')
   });
 
   // =========================================================================

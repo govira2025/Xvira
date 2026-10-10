@@ -2,7 +2,7 @@ import { CalcInput, CalcResult, CalculationStep, Language, CopedBeamResultDetail
 import { t as translate } from './locales';
 import { calculateSpliceConnection } from './core/calculations/spliceEngine';
 import { calculateCopedBeamWebBuckling } from './core/calculations/copedBeamEngine';
-import { calculateBeamConnection, getAvailableColumnSupportWidth } from './core/calculations/beamCalculations';
+import { calculateBeamConnection, getAvailableColumnSupportWidth, getMinimumBoltPretension } from './core/calculations/beamCalculations';
 import { isValidDimensions, createInvalidCalcResult } from './utils/validationRules';
 
 // Simplified AISC 360-16 calculation engine
@@ -229,6 +229,38 @@ export const calculateConnection = (input: CalcInput, lang: Language): CalcResul
     }
   }
 
+  // 2c. Single-Plate Maximum Thickness for Rotational Ductility (AISC Manual Part 10 Table 10-9 & INBC 10)
+  if (input.connectionFamily === 'single_plate' && fasteningMethod === 'bolted' && bolt) {
+    const tp_max = Math.round(bolt.diameter / 2 + 2); // mm (db / 2 + 1/16 in)
+    const tp_actual = connProfile.tw;
+    const isDuctilePass = tp_actual <= tp_max + 1.0;
+    const dcrDuctility = Number((tp_actual / tp_max).toFixed(3));
+    
+    steps.push({
+      title: lang === 'fa' ? 'کنترل حداکثر ضخامت ورق برشی جهت شکل‌پذیری چرخشی' : 'Shear Tab Maximum Thickness for Rotational Ductility',
+      description: lang === 'fa' 
+        ? `جهت اطمینان از تسلیم شکل‌پذیر ورق و چرخش پیچ‌ها قبل از شکست ترد، ضخامت ورق تک‌نشیمن نباید از d_b/2 + 2 mm تجاوز کند.`
+        : `To ensure ductile hole elongation and rotation before bolt shear failure, plate thickness shall not exceed db/2 + 2 mm.`,
+      formula: 't_p \\le \\frac{d_b}{2} + 2\\text{ mm}',
+      substitution: `t_{p,act} = ${tp_actual} \\text{ mm} \\le t_{p,max} = \\frac{${bolt.diameter}}{2} + 2 = ${tp_max} \\text{ mm}`,
+      result: isDuctilePass ? '\\text{OK (Ductile)}' : '\\text{Non-Ductile (Thick Plate)}',
+      isPass: isDuctilePass,
+      codeReference: 'AISC Manual Part 10 Table 10-9 & INBC 10-2-9-4',
+      ratio: Math.min(dcrDuctility, 1.0),
+      demand: tp_actual,
+      capacity: tp_max,
+      suggestion: isDuctilePass ? undefined : (lang === 'fa' ? `ضخامت لچکی/ورق برشی را به حداکثر ${tp_max} میلی‌متر کاهش دهید.` : `Reduce shear tab plate thickness to <= ${tp_max} mm.`)
+    });
+
+    messages.push({
+      id: 'shear_tab_ductility',
+      text: lang === 'fa'
+        ? `شکل‌پذیری چرخشی ورق برشی: ضخامت ${tp_actual}mm در برابر حداکثر مجاز ${tp_max}mm (${isDuctilePass ? 'تأیید شد' : 'هشدار صلبیت بیش از حد'}).`
+        : `Shear Tab Rotational Ductility: tp = ${tp_actual}mm vs max ${tp_max}mm (${isDuctilePass ? 'OK' : 'Warning: Overly stiff'}).`,
+      isPass: isDuctilePass
+    });
+  }
+
   // 3. Shear Yielding of Beam Web & Coping Checks (AISC J4.2, J4.5 and Manual Part 9)
   const isCoped = (input.beamCopeType === 'top' || input.beamCopeType === 'bottom' || input.beamCopeType === 'both') &&
     !!input.copeDetails && input.copeDetails.length > 0 && input.copeDetails.depth > 0;
@@ -387,14 +419,20 @@ export const calculateConnection = (input: CalcInput, lang: Language): CalcResul
       C_ecc = 0.5; // Heavy penalty for single bolt with eccentricity
     }
 
-    if (input.boltType === 'slip_critical') {
+    const isSlipCritical = input.boltType === 'slip_critical';
+    let phiEffBolt = phiBoltShear;
+    let omegaEffBolt = omegaBoltShear;
+
+    if (isSlipCritical) {
       const mu = 0.30; // Class A
       const Du = 1.13;
       const hf = 1.0;
-      // Approximate Tb: 0.7 * fu * As (As ~ 0.75 * Area)
-      const As = 0.75 * bolt.area;
-      const Tb = 0.7 * bolt.fu * As; // N
-      Rn_bolt = mu * Du * hf * Tb * numShearPlanes * numBolts * C_ecc;
+      const Tb = getMinimumBoltPretension(bolt.diameter, bolt.grade) * 1000; // N
+      const Tu_total = Math.max(0, N_req * 1000); // N
+      const k_sc = Tu_total > 0 ? Math.max(0, 1 - (Tu_total) / (Du * Tb * numBolts)) : 1.0;
+      Rn_bolt = mu * Du * hf * Tb * numShearPlanes * numBolts * C_ecc * k_sc;
+      phiEffBolt = 1.00; // AISC J3.8 standard holes
+      omegaEffBolt = 1.50;
     } else {
       let fnv = 0;
       if (input.threadsCondition === 'excluded') {
@@ -403,25 +441,26 @@ export const calculateConnection = (input: CalcInput, lang: Language): CalcResul
         fnv = bolt.grade === '8.8' ? 379 : 469; // Included
       }
       Rn_bolt = fnv * bolt.area * numBolts * numShearPlanes * C_ecc; // N
+      phiEffBolt = phiBoltShear;
+      omegaEffBolt = omegaBoltShear;
     }
 
-    
-    boltShearCapacity = isLRFD ? (phiBoltShear * Rn_bolt) / 1000 : (Rn_bolt / omegaBoltShear) / 1000;
+    boltShearCapacity = isLRFD ? (phiEffBolt * Rn_bolt) / 1000 : (Rn_bolt / omegaEffBolt) / 1000;
     
     const urBoltShear = V_req / boltShearCapacity;
     maxUtilization = Math.max(maxUtilization, urBoltShear);
     
     steps.push({
-      title: translate('boltShearCapacityTitle', lang),
+      title: isSlipCritical ? (lang === 'fa' ? 'مقاومت برشی اصطکاکی پیچ‌ها' : 'Slip-Critical Bolt Resistance') : translate('boltShearCapacityTitle', lang),
       description: isDoubleAngle ? translate('descBoltShearDb', lang) : translate('descBoltShearSg', lang),
-      formula: (input.boltType === 'slip_critical' ? 'R_n = \\mu D_u h_f T_b n_s n_{bolts}' : 'R_n = F_{nv} \\cdot A_b \\cdot n_{bolts} \\cdot n_{planes}') + (C_ecc < 1.0 ? ' \\cdot C_{ecc}' : ''),
+      formula: (isSlipCritical ? 'R_n = \\mu D_u h_f T_b n_s n_{bolts} k_{sc}' : 'R_n = F_{nv} \\cdot A_b \\cdot n_{bolts} \\cdot n_{planes}') + (C_ecc < 1.0 ? ' \\cdot C_{ecc}' : ''),
       substitution: (C_ecc < 1.0 ? `C_{ecc} = ${C_ecc.toFixed(2)} (e_x = ${e_x.toFixed(0)}mm) \\\\ ` : '') + `R_n = ${(Rn_bolt/1000).toFixed(1)} \\text{ kN}`,
       result: isLRFD 
-        ? `\\phi R_n = ${phiBoltShear} \\cdot ${(Rn_bolt/1000).toFixed(1)} = ${boltShearCapacity.toFixed(1)} \\text{ kN}`
-        : `R_n / \\Omega = ${(Rn_bolt/1000).toFixed(1)} / ${omegaBoltShear} = ${boltShearCapacity.toFixed(1)} \\text{ kN}`,
+        ? `\\phi R_n = ${phiEffBolt.toFixed(2)} \\cdot ${(Rn_bolt/1000).toFixed(1)} = ${boltShearCapacity.toFixed(1)} \\text{ kN}`
+        : `R_n / \\Omega = ${(Rn_bolt/1000).toFixed(1)} / ${omegaEffBolt.toFixed(2)} = ${boltShearCapacity.toFixed(1)} \\text{ kN}`,
       isPass: urBoltShear <= 1.0,
       suggestion: urBoltShear <= 1.0 ? undefined : translate("sugBoltShear", lang),
-      codeReference: 'AISC 360-16 J3.6',
+      codeReference: isSlipCritical ? 'AISC 360-16 J3.8 & INBC 10-2-9-3-3' : 'AISC 360-16 J3.6 & INBC 10-2-9-2-3',
       ratio: urBoltShear,
       demand: V_req,
       capacity: boltShearCapacity

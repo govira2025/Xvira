@@ -73,6 +73,48 @@ export function getNominalBoltShearStress(
 }
 
 /**
+ * Minimum Specified Bolt Pretension Tb (kN) per AISC 360-16 Table J3.1 & INBC Part 10 Table 10-2-9-1
+ */
+export function getMinimumBoltPretension(boltDiameter: number, grade?: string): number {
+  const g = String(grade || '8.8').toUpperCase();
+  const isGroupB = g.includes('10.9') || g.includes('A490');
+
+  const tableValuesA325: Record<number, number> = {
+    12: 53,
+    14: 72,
+    16: 91,
+    20: 142,
+    22: 176,
+    24: 205,
+    27: 267,
+    30: 326,
+    36: 475
+  };
+  const tableValuesA490: Record<number, number> = {
+    12: 66,
+    14: 90,
+    16: 114,
+    20: 179,
+    22: 221,
+    24: 257,
+    27: 334,
+    30: 408,
+    36: 595
+  };
+
+  const table = isGroupB ? tableValuesA490 : tableValuesA325;
+  if (table[boltDiameter]) {
+    return table[boltDiameter];
+  }
+
+  // Fallback calculation: 0.70 * Fu * Ase
+  const fu = isGroupB ? 1000 : 800;
+  const Ab = (Math.PI * boltDiameter * boltDiameter) / 4;
+  const Ase = 0.78 * Ab;
+  return Number(((0.70 * fu * Ase) / 1000).toFixed(1));
+}
+
+/**
  * AISC Table J2.4 Minimum Size of Fillet Welds (a_min) based on thinner part thickness (mm)
  */
 export function getAiscMinWeldLegSize(thinnerPartThickness: number): number {
@@ -292,10 +334,8 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
   let angleShearCapacity = 0;
 
   if (isBolted) {
-    // 1.A. Nominal Bolt Shear (AISC J3.6, Eq. J3-1)
-    // m = shear planes per bolt (m = 2 for double angle web leg, m = 1 for single angle/plate)
+    const isSlipCritical = input.boltType === 'slip_critical';
     const m_planes = isDoubleAngle ? 2 : 1;
-    const Fnv = getNominalBoltShearStress(input.boltGrade, input.boltStandard, input.threadsCondition);
     
     // Eccentricity check on bolt group (distance from face of beam/support to bolt center)
     const e_bolt = isDoubleAngle ? (s_gage / 2 + 10) : (Le_edge + 15); // mm
@@ -320,9 +360,44 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
     const r_bolt_demand = Math.sqrt(Math.pow(Vu_direct, 2) + Math.pow(Tu_ecc, 2)); // kN on critical bolt
     const total_demand_boltShear = r_bolt_demand * n_bolts;
 
-    const Rn_single_bolt = (m_planes * Fnv * Ab) / 1000; // kN per bolt
-    const Rn_bolt_shear = n_bolts * Rn_single_bolt; // kN total
-    const phiRn_bolt_shear = phi_boltShear * Rn_bolt_shear;
+    let Rn_bolt_shear = 0;
+    let phi_eff_bolt = phi_boltShear;
+    let boltTitle = isFa ? 'برش پیچ‌ها (Bolt Shear Strength)' : 'Bolt Shear Strength';
+    let boltRef = 'AISC 360-16 Eq. J3-1 / مبحث ۱۰ بند ۱۰-۲-۹-۲-۳';
+    let formulaLatex = '';
+    let substitutionStr = '';
+
+    if (isSlipCritical) {
+      // AISC 360-16 Section J3.8 & INBC Part 10 بند ۱۰-۲-۹-۳-۳ (اتصال اصطکاکی)
+      const Tb = getMinimumBoltPretension(db, input.boltGrade); // kN per bolt
+      const mu_slip = 0.30; // Class A slip coefficient
+      const Du = 1.13;
+      const hf = 1.00;
+      phi_eff_bolt = 1.00; // AISC J3.8 for standard holes phi = 1.00
+
+      // Tension reduction factor k_sc (AISC Eq. J3-5a / مبحث ۱۰ بند ۱۰-۲-۹-۳-۴)
+      const k_sc = Pu_axial > 0 ? Math.max(0, 1 - (Pu_axial) / (Du * Tb * n_bolts)) : 1.00;
+      const Rn_single_slip = mu_slip * Du * hf * Tb * m_planes * k_sc; // kN
+      Rn_bolt_shear = n_bolts * Rn_single_slip;
+
+      boltTitle = isFa ? 'مقاومت برشی اصطکاکی پیچ‌ها (Slip-Critical Resistance)' : 'Slip-Critical Bolt Resistance';
+      boltRef = 'AISC 360-16 Section J3.8 & INBC 10-2-9-3-3';
+      formulaLatex = `R_n = \\mu \\cdot D_u \\cdot h_f \\cdot T_b \\cdot n_s \\cdot n_b \\cdot k_{sc} = ${mu_slip} \\cdot ${Du} \\cdot 1.0 \\cdot ${Tb} \\cdot ${m_planes} \\cdot ${n_bolts} ${k_sc < 1 ? `\\cdot ${k_sc.toFixed(2)}` : ''} = ${Rn_bolt_shear.toFixed(1)}\\text{ kN}`;
+      substitutionStr = `R_n = ${Rn_bolt_shear.toFixed(1)}\\text{ kN} \\quad (T_b = ${Tb}\\text{ kN}, \\mu = ${mu_slip})`;
+    } else {
+      // AISC 360-16 Section J3.6 & INBC Part 10 بند ۱۰-۲-۹-۲-۳ (اتصال اتکایی)
+      const Fnv = getNominalBoltShearStress(input.boltGrade, input.boltStandard, input.threadsCondition);
+      const Rn_single_bolt = (m_planes * Fnv * Ab) / 1000; // kN per bolt
+      Rn_bolt_shear = n_bolts * Rn_single_bolt; // kN total
+      phi_eff_bolt = phi_boltShear;
+
+      boltTitle = isFa ? 'برش اتکایی پیچ‌ها (Bearing Bolt Shear)' : 'Bearing Bolt Shear Strength';
+      boltRef = 'AISC 360-16 Eq. J3-1 / مبحث ۱۰ بند ۱۰-۲-۹-۲-۳';
+      formulaLatex = `R_n = m \\cdot n \\cdot F_{nv} \\cdot A_b = ${m_planes} \\cdot ${n_bolts} \\cdot ${Fnv} \\cdot ${Ab.toFixed(1)} \\cdot 10^{-3} = ${Rn_bolt_shear.toFixed(1)}\\text{ kN}`;
+      substitutionStr = `R_n = ${m_planes} \\times ${n_bolts} \\times ${Fnv}\\text{ MPa} \\times ${Ab.toFixed(1)}\\text{ mm}^2 = ${Rn_bolt_shear.toFixed(1)}\\text{ kN}`;
+    }
+
+    const phiRn_bolt_shear = phi_eff_bolt * Rn_bolt_shear;
     boltShearCapacity = phiRn_bolt_shear;
 
     const dcr_boltShear = Number((total_demand_boltShear / phiRn_bolt_shear).toFixed(4));
@@ -330,22 +405,22 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
 
     limitStates.push({
       id: 'bolt_shear',
-      title: isFa ? 'برش پیچ‌ها (Bolt Shear Strength)' : 'Bolt Shear Strength',
-      codeReference: 'AISC 360-16 Eq. J3-1',
+      title: boltTitle,
+      codeReference: boltRef,
       demand: Number(total_demand_boltShear.toFixed(2)),
       nominalCapacity: Number(Rn_bolt_shear.toFixed(2)),
-      phi: phi_boltShear,
+      phi: phi_eff_bolt,
       designCapacity: Number(phiRn_bolt_shear.toFixed(2)),
       dcr: dcr_boltShear,
       status: pass_boltShear ? 'PASS' : 'FAIL',
-      formulaLatex: `R_n = m \\cdot n \\cdot F_{nv} \\cdot A_b = ${m_planes} \\cdot ${n_bolts} \\cdot ${Fnv} \\cdot ${Ab.toFixed(1)} \\cdot 10^{-3} = ${Rn_bolt_shear.toFixed(1)}\\text{ kN}`
+      formulaLatex
     });
 
     steps.push({
-      title: isFa ? 'کنترل مقاومت برشی پیچ‌ها' : 'Bolt Shear Strength Check',
-      codeReference: 'AISC 360-16 Eq. J3-1',
-      formula: 'R_n = m \\cdot n \\cdot F_{nv} \\cdot A_b, \\quad \\phi R_n = \\phi \\cdot R_n',
-      substitution: `R_n = ${m_planes} \\times ${n_bolts} \\times ${Fnv}\\text{ MPa} \\times ${Ab.toFixed(1)}\\text{ mm}^2 = ${Rn_bolt_shear.toFixed(1)}\\text{ kN}`,
+      title: boltTitle,
+      codeReference: boltRef,
+      formula: isSlipCritical ? 'R_n = \\mu D_u h_f T_b n_s n_b k_{sc}, \\quad \\phi R_n = 1.00 R_n' : 'R_n = m \\cdot n \\cdot F_{nv} \\cdot A_b, \\quad \\phi R_n = \\phi \\cdot R_n',
+      substitution: substitutionStr,
       result: `\\phi R_n = ${phiRn_bolt_shear.toFixed(1)}\\text{ kN} \\implies \\text{DCR} = \\frac{${total_demand_boltShear.toFixed(1)}}{${phiRn_bolt_shear.toFixed(1)}} = ${dcr_boltShear}`,
       ratio: dcr_boltShear,
       isPass: pass_boltShear,

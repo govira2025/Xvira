@@ -204,6 +204,36 @@ export const calculateMomentConnection = (
   });
 
   // =========================================================================
+  // 5.5. CONTINUITY PLATE SIZING & DETAILING (AISC 360-16 J10.8 & INBC 10-3-9-2)
+  // =========================================================================
+  const reqContinuityPlates = ur_flb > 1.0 || ur_wly > 1.0 || ur_wcr > 1.0;
+  const tcp_req = Math.max(Math.ceil(t_fb / 2), Math.ceil(b_fc / 16), 10); // mm
+  const bcp_req = Math.max(50, Math.floor((b_fc - t_wc) / 2 - 15)); // mm
+  const Lcp_length = Math.max(50, d_c - 2 * k_c); // mm
+  const acp_weld = Math.max(6, Math.ceil(0.707 * tcp_req * (Fy_b / 480))); // mm
+
+  steps.push({
+    title: isFa ? 'ورق‌های پیوستگی ستون (Continuity Plates Detailing)' : 'Continuity Plates Sizing (J10.8 & INBC 10-3-9-2)',
+    description: isFa
+      ? (reqContinuityPlates 
+          ? `نیاز به ورق پیوستگی به دلیل خمش بال یا تسلیم/لهیدگی جان ستون محرز شد. ابعاد پیشنهادی: ضخامت ${tcp_req}mm، عرض ${bcp_req}mm، طول ${Lcp_length}mm و بعد جوش گوشه ${acp_weld}mm.` 
+          : `مقاومت موضعی بال و جان ستون کافی است؛ تعبیه ورق پیوستگی اختیاری بوده اما در قاب‌های خمشی ویژه (SMF) توصیه می‌شود.`)
+      : (reqContinuityPlates 
+          ? `Continuity plates REQUIRED. Recommended size: PL ${tcp_req}x${bcp_req}x${Lcp_length} mm with ${acp_weld} mm fillet weld.` 
+          : `Column flange and web local strengths are adequate. Continuity plates are optional.`),
+    formula: 't_{cp,min} = \\max\\left(\\frac{t_{fb}}{2}, \\frac{b_{fc}}{16}, 10\\text{ mm}\\right), \\quad b_{cp} \\ge \\frac{b_{fc} - t_{wc}}{2} - 15',
+    substitution: `t_{cp,min} = \\max(${Math.ceil(t_fb/2)}, ${Math.ceil(b_fc/16)}, 10) = ${tcp_req} \\text{ mm}, \\quad b_{cp} = ${bcp_req} \\text{ mm}`,
+    result: reqContinuityPlates 
+      ? (isFa ? `الزامی (ابعاد: PL ${tcp_req}x${bcp_req}x${Lcp_length} mm)` : `Required (PL ${tcp_req}x${bcp_req}x${Lcp_length} mm)`)
+      : (isFa ? 'غیرالزامی / اختیاری (Adequate)' : 'Not Required (Adequate)'),
+    codeReference: 'AISC 360-16 Sec. J10.8 & INBC 10-3-9-2',
+    isPass: true,
+    ratio: reqContinuityPlates ? 1.0 : 0.5,
+    demand: tcp_req,
+    capacity: tcp_req
+  });
+
+  // =========================================================================
   // 6. PANEL ZONE WEB SHEAR WITH NODAL EQUILIBRIUM (C-02 RESOLUTION)
   // AISC 360-16 Section J10.6 Equations J10-9, J10-10 & J10-11
   // =========================================================================
@@ -240,13 +270,40 @@ export const calculateMomentConnection = (
     formula: 'V_{pz} = P_{uf} - V_c \\le \\phi 0.60 F_{yc} d_c t_{wc} \\left( 1 + \\frac{3 b_{fc} t_{fc}^2}{d_b d_c t_{wc}} \\right)',
     substitution: `V_{pz} = ${(V_pz_demand/1000).toFixed(1)} \\text{ kN} \\le ${(cap_pz/1000).toFixed(1)} \\text{ kN}`,
     result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(cap_pz/1000).toFixed(1)} \\text{ kN}`,
-    codeReference: 'AISC 360-16 Eq. J10-9 / J10-10',
+    codeReference: 'AISC 360-16 Eq. J10-9 / J10-10 & INBC 10-3-9-2',
     isPass: ur_pz <= 1.0,
     suggestion: ur_pz <= 1.0 ? undefined : (isFa ? 'نیاز به تعبیه ورق مضاعف جان ستون (Web Doubler Plate)' : 'Provide column web doubler plate'),
     ratio: ur_pz,
     demand: V_pz_demand / 1000,
     capacity: cap_pz / 1000
   });
+
+  // =========================================================================
+  // 6.5. WEB DOUBLER PLATE SIZING (AISC 360-16 J10.6, J10.9 & INBC 10-3-9-2)
+  // =========================================================================
+  const reqDoublerPlate = ur_pz > 1.0;
+  const V_excess = Math.max(0, V_pz_demand - cap_pz); // N
+  const tdp_shear_req = V_excess > 0 ? (V_excess / (phi_pz * 0.60 * Fy_c * d_c)) : 0; // mm
+  const tdp_buckling_req = (d_c - 2 * k_c) / 53; // mm (prevent shear buckling without plug welds)
+  const tdp_prov = Math.max(Math.ceil(tdp_shear_req), Math.ceil(tdp_buckling_req), 8); // mm
+  const adp_weld = Math.max(6, Math.ceil(tdp_prov * 0.707)); // mm
+
+  if (reqDoublerPlate) {
+    steps.push({
+      title: isFa ? 'طراحی ورق مضاعف جان ستون (Web Doubler Plate Sizing)' : 'Web Doubler Plate Sizing (AISC J10.9 & INBC 10-3-9-2)',
+      description: isFa
+        ? `برش مازاد چشمه اتصال (${(V_excess/1000).toFixed(1)} kN) نیازمند ورق مضاعف به ضخامت حداقل ${tdp_prov} mm است. بعد جوش دور ورق مضاعف: ${adp_weld} mm.`
+        : `Excess panel shear (${(V_excess/1000).toFixed(1)} kN) requires doubler plate thickness tp >= ${tdp_prov} mm with ${adp_weld} mm fillet weld.`,
+      formula: 't_{dp,req} = \\frac{V_{pz} - \\phi R_{n,pz}}{\\phi 0.60 F_{yc} d_c}, \\quad t_{dp,min} \\ge \\frac{d_c - 2k_c}{53}',
+      substitution: `t_{dp,req} = \\frac{${(V_excess/1000).toFixed(1)} \\times 10^3}{${phi_pz} \\times 0.60 \\times ${Fy_c} \\times ${d_c}} = ${tdp_shear_req.toFixed(1)} \\text{ mm} \\le t_{dp,prov} = ${tdp_prov} \\text{ mm}`,
+      result: isFa ? `ضخامت ورق مضاعف: ${tdp_prov} mm (جوش دور: ${adp_weld} mm)` : `Doubler Plate: ${tdp_prov} mm (weld: ${adp_weld} mm)`,
+      codeReference: 'AISC 360-16 Sec. J10.9 & INBC 10-3-9-2',
+      isPass: true,
+      ratio: tdp_shear_req / tdp_prov,
+      demand: tdp_shear_req,
+      capacity: tdp_prov
+    });
+  }
 
   // =========================================================================
   // 7. BEAM WEB SHEAR CAPACITY (AISC 360-16 Section G2.1)

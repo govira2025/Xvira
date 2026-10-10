@@ -1,5 +1,6 @@
 import { CalcInput, CalcResult, CalculationStep, Language, SpliceResultDetails, Profile } from '../../types';
 import { isValidDimensions, createInvalidCalcResult } from '../../utils/validationRules';
+import { getMinimumBoltPretension } from './beamCalculations';
 
 /**
  * Calculates Member Splice (Column Splice & Beam Splice)
@@ -415,25 +416,53 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   });
 
   // --------------------------------------------------------------------------
-  // Check 4: Flange Bolt Shear Capacity (AISC 360-16 Eq. J3-1)
+  // Check 4: Flange Bolt Shear / Slip-Critical Capacity (AISC 360-16 Eq. J3-1 / J3.8)
   // Double shear when sandwich plates are used, single shear otherwise
   // Adjusted by filler factor beta (AISC Sec. J5)
   // --------------------------------------------------------------------------
+  const isSlipCritical = input.boltType === 'slip_critical';
   const mPlanesFlange = numFlangePlatesPerFlange >= 2 ? 2 : 1;
   const Ab_flange = (Math.PI * Math.pow(dbFlange, 2)) / 4; // mm2
-  const phiRn_single_bolt_flange = phiBolt * fnvFlange * Ab_flange * mPlanesFlange * 1e-3 * fillerReductionFactor; // kN
-  const phiRn_total_flange_bolts = totalFlangeBoltsPerSide * phiRn_single_bolt_flange; // kN
+
+  let phiRn_single_bolt_flange = 0;
+  let phiRn_total_flange_bolts = 0;
+  let flangeBoltTitle = '';
+  let flangeBoltRef = '';
+  let flangeFormula = '';
+  let flangeSub = '';
+
+  if (isSlipCritical) {
+    const TbFlange = getMinimumBoltPretension(dbFlange, input.flangeBoltGrade || input.bolt?.grade);
+    const mu = 0.30;
+    const Du = 1.13;
+    const hf = 1.00;
+    const phiSlip = 1.00; // AISC J3.8 standard holes
+    phiRn_single_bolt_flange = phiSlip * mu * Du * hf * TbFlange * mPlanesFlange * fillerReductionFactor;
+    phiRn_total_flange_bolts = totalFlangeBoltsPerSide * phiRn_single_bolt_flange;
+    flangeBoltTitle = isFa ? `۴. مقاومت اصطکاکی پیچ‌های ورق بال (Slip-Critical Flange Bolts)` : `4. Slip-Critical Flange Bolt Resistance`;
+    flangeBoltRef = 'AISC 360-16 Section J3.8 & INBC 10-2-9-3-3';
+    flangeFormula = '\\phi R_n = 1.00 \\cdot n_b m \\mu D_u h_f T_b \\cdot \\beta_{\\text{filler}}';
+    flangeSub = `\\phi R_n = 1.00 \\times ${totalFlangeBoltsPerSide} \\times ${mPlanesFlange} \\times 0.30 \\times 1.13 \\times 1.0 \\times ${TbFlange} \\text{ kN} \\times ${fillerReductionFactor} = ${phiRn_total_flange_bolts.toFixed(1)} \\text{ kN}`;
+  } else {
+    phiRn_single_bolt_flange = phiBolt * fnvFlange * Ab_flange * mPlanesFlange * 1e-3 * fillerReductionFactor; // kN
+    phiRn_total_flange_bolts = totalFlangeBoltsPerSide * phiRn_single_bolt_flange; // kN
+    flangeBoltTitle = isFa ? `۴. برش پیچ‌های ورق بال (${mPlanesFlange === 2 ? 'برش دوگانه Double Shear' : 'برش یگانه'})` : `4. Flange Bolt Shear Capacity (${mPlanesFlange === 2 ? 'Double Shear' : 'Single Shear'})`;
+    flangeBoltRef = 'AISC 360-16 Eq. J3-1 & Sec. J5 / INBC 10-2-9-2-3';
+    flangeFormula = '\\phi R_n = \\phi n_b m F_{nv} A_b \\cdot \\beta_{\\text{filler}}';
+    flangeSub = `\\phi R_n = ${phiBolt.toFixed(2)} \\times ${totalFlangeBoltsPerSide} \\times ${mPlanesFlange} \\times ${fnvFlange} \\text{ MPa} \\times (${Ab_flange.toFixed(1)} \\text{ mm}^2) \\times ${fillerReductionFactor} \\times 10^{-3} = ${phiRn_total_flange_bolts.toFixed(1)} \\text{ kN}`;
+  }
+
   const dcr_flange_bolt_shear = Number((Tf / Math.max(1, phiRn_total_flange_bolts)).toFixed(3));
 
   steps.push({
-    title: isFa ? `۴. برش پیچ‌های ورق بال (${mPlanesFlange === 2 ? 'برش دوگانه Double Shear' : 'برش یگانه'})` : `4. Flange Bolt Shear Capacity (${mPlanesFlange === 2 ? 'Double Shear' : 'Single Shear'})`,
+    title: flangeBoltTitle,
     description: isFa
-      ? `کنترل ظرفیت برشی ${totalFlangeBoltsPerSide} عدد پیچ بال در هر سمت وصله (${mPlanesFlange} مقطع برش) با ضریب کاهش ورق پرکننده (\\beta = ${fillerReductionFactor}).`
-      : `Shear resistance of ${totalFlangeBoltsPerSide} flange bolts per side (${mPlanesFlange} shear plane(s)) including filler factor beta = ${fillerReductionFactor}.`,
-    formula: '\\phi R_n = \\phi n_b m F_{nv} A_b \\cdot \\beta_{\\text{filler}}',
-    substitution: `\\phi R_n = ${phiBolt.toFixed(2)} \\times ${totalFlangeBoltsPerSide} \\times ${mPlanesFlange} \\times ${fnvFlange} \\text{ MPa} \\times (${Ab_flange.toFixed(1)} \\text{ mm}^2) \\times ${fillerReductionFactor} \\times 10^{-3} = ${phiRn_total_flange_bolts.toFixed(1)} \\text{ kN}`,
+      ? `کنترل ظرفیت ${isSlipCritical ? 'اصطکاکی' : 'برشی'} ${totalFlangeBoltsPerSide} عدد پیچ بال در هر سمت وصله (${mPlanesFlange} مقطع برش) با ضریب کاهش ورق پرکننده (\\beta = ${fillerReductionFactor}).`
+      : `Resistance of ${totalFlangeBoltsPerSide} flange bolts per side (${mPlanesFlange} shear plane(s)) including filler factor beta = ${fillerReductionFactor}.`,
+    formula: flangeFormula,
+    substitution: flangeSub,
     result: `T_u = ${Tf.toFixed(1)} \\text{ kN} \\le \\phi R_n = ${phiRn_total_flange_bolts.toFixed(1)} \\text{ kN} \\implies \\text{DCR} = ${dcr_flange_bolt_shear}`,
-    codeReference: 'AISC 360-16 Eq. J3-1 & Sec. J5',
+    codeReference: flangeBoltRef,
     ratio: dcr_flange_bolt_shear,
     demand: Tf,
     capacity: phiRn_total_flange_bolts,
@@ -467,23 +496,49 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   });
 
   // --------------------------------------------------------------------------
-  // Check 6: Web Bolt Shear in Double Shear (AISC 360-16 Eq. J3-1)
+  // Check 6: Web Bolt Shear in Double Shear (AISC 360-16 Eq. J3-1 / J3.8)
   // Double web plates provide double shear plane for each web bolt!
   // --------------------------------------------------------------------------
   const Ab_web = (Math.PI * Math.pow(dbWeb, 2)) / 4; // mm2
-  const phiRn_single_web_bolt = 2 * (phiBolt * fnvWeb * Ab_web * 1e-3); // Double shear (kN)
-  const phiRn_total_web_bolts = totalWebBolts * phiRn_single_web_bolt; // kN
+  let phiRn_single_web_bolt = 0;
+  let phiRn_total_web_bolts = 0;
+  let webBoltTitle = '';
+  let webBoltRef = '';
+  let webFormula = '';
+  let webSub = '';
+
+  if (isSlipCritical) {
+    const TbWeb = getMinimumBoltPretension(dbWeb, input.webBoltGrade || input.bolt?.grade);
+    const mu = 0.30;
+    const Du = 1.13;
+    const hf = 1.00;
+    const phiSlip = 1.00;
+    phiRn_single_web_bolt = phiSlip * mu * Du * hf * TbWeb * 2; // double shear plane
+    phiRn_total_web_bolts = totalWebBolts * phiRn_single_web_bolt;
+    webBoltTitle = isFa ? '۶. مقاومت اصطکاکی پیچ‌های جان در برش دوگانه (Slip-Critical Web Bolts)' : '6. Slip-Critical Web Bolt Resistance (Double Shear)';
+    webBoltRef = 'AISC 360-16 Section J3.8 & INBC 10-2-9-3-3';
+    webFormula = '\\phi R_n = 1.00 \\cdot n_b (2 \\mu D_u h_f T_b)';
+    webSub = `\\phi R_n = 1.00 \\times ${totalWebBolts} \\times 2 \\times 0.30 \\times 1.13 \\times 1.0 \\times ${TbWeb} \\text{ kN} = ${phiRn_total_web_bolts.toFixed(1)} \\text{ kN}`;
+  } else {
+    phiRn_single_web_bolt = 2 * (phiBolt * fnvWeb * Ab_web * 1e-3); // Double shear (kN)
+    phiRn_total_web_bolts = totalWebBolts * phiRn_single_web_bolt; // kN
+    webBoltTitle = isFa ? '۶. برش پیچ‌های جان در برش دوگانه (Web Bolt Double Shear)' : '6. Web Bolt Double Shear';
+    webBoltRef = 'AISC 360-16 Eq. J3-1 & INBC 10-2-9-2-3';
+    webFormula = '\\phi R_n = 2 \\times \\phi n_b F_{nv} A_b';
+    webSub = `\\phi R_n = 2 \\times ${phiBolt.toFixed(2)} \\times ${totalWebBolts} \\times ${fnvWeb} \\times ${Ab_web.toFixed(1)} \\times 10^{-3} = ${phiRn_total_web_bolts.toFixed(1)} \\text{ kN}`;
+  }
+
   const dcr_web_bolt_shear = Number((Vu / Math.max(1, phiRn_total_web_bolts)).toFixed(3));
 
   steps.push({
-    title: isFa ? '۶. برش پیچ‌های جان در برش دوگانه (Web Bolt Double Shear)' : '6. Web Bolt Double Shear',
+    title: webBoltTitle,
     description: isFa
       ? `پیچ‌های جان توسط ورق‌های دوبل جان (در دو سمت) در وضعیت برش دوگانه (Double Shear) عمل می‌کنند (${totalWebBolts} عدد پیچ).`
       : `Web fasteners acting in double shear across two side cover plates (${totalWebBolts} bolts).`,
-    formula: '\\phi R_n = 2 \\times \\phi n_b F_{nv} A_b',
-    substitution: `\\phi R_n = 2 \\times ${phiBolt.toFixed(2)} \\times ${totalWebBolts} \\times ${fnvWeb} \\times ${Ab_web.toFixed(1)} \\times 10^{-3} = ${phiRn_total_web_bolts.toFixed(1)} \\text{ kN}`,
+    formula: webFormula,
+    substitution: webSub,
     result: `V_u = ${Vu.toFixed(1)} \\text{ kN} \\le \\phi R_n = ${phiRn_total_web_bolts.toFixed(1)} \\text{ kN} \\implies \\text{DCR} = ${dcr_web_bolt_shear}`,
-    codeReference: 'AISC 360-16 Eq. J3-1',
+    codeReference: webBoltRef,
     ratio: dcr_web_bolt_shear,
     demand: Vu,
     capacity: phiRn_total_web_bolts,
