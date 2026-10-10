@@ -366,7 +366,12 @@ export function formatCurrencyAmount(
     ru: 'ru-RU',
     hy: 'hy-AM',
     tr: 'tr-TR',
-    en: 'en-US'
+    en: 'en-US',
+    de: 'de-DE',
+    fr: 'fr-FR',
+    it: 'it-IT',
+    uz: 'uz-UZ',
+    ku: 'ckb-IQ'
   };
   const numLocale = numLocaleMap[lang] || 'en-US';
   const formattedNum = rounded.toLocaleString(numLocale, {

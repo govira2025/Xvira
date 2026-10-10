@@ -81,11 +81,11 @@ export const validateCalculationInputs = (data: {
     });
   }
 
-  if (data.boltDiameter && data.boltRows && data.boltCols) {
+  if (data.boltDiameter !== undefined || data.boltRows !== undefined || data.boltCols !== undefined) {
     const boltRes = BoltGeometrySchema.safeParse({
-      boltDiameter: data.boltDiameter,
-      boltRows: data.boltRows,
-      boltCols: data.boltCols,
+      boltDiameter: data.boltDiameter ?? 0,
+      boltRows: data.boltRows ?? 0,
+      boltCols: data.boltCols ?? 0,
       boltSpacing: data.boltSpacing ?? 70,
       edgeDistance: data.edgeDistance ?? 40,
     });
@@ -96,7 +96,7 @@ export const validateCalculationInputs = (data: {
     }
   }
 
-  if (data.weldSize) {
+  if (data.weldSize !== undefined) {
     const weldRes = WeldSchema.safeParse({
       weldSize: data.weldSize,
       weldLength: data.weldLength ?? 100,

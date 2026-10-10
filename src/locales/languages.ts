@@ -17,9 +17,14 @@ export const LANGUAGES: LanguageMeta[] = [
   { code: 'hi', label: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳', dir: 'ltr' },
   { code: 'ru', label: 'Russian', nativeName: 'Русский', flag: '🇷🇺', dir: 'ltr' },
   { code: 'hy', label: 'Armenian', nativeName: 'Հայերեն', flag: '🇦🇲', dir: 'ltr' },
+  { code: 'de', label: 'German', nativeName: 'Deutsch', flag: '🇩🇪', dir: 'ltr' },
+  { code: 'fr', label: 'French', nativeName: 'Français', flag: '🇫🇷', dir: 'ltr' },
+  { code: 'it', label: 'Italian', nativeName: 'Italiano', flag: '🇮🇹', dir: 'ltr' },
+  { code: 'uz', label: 'Uzbek', nativeName: "O'zbek", flag: '🇺🇿', dir: 'ltr' },
+  { code: 'ku', label: 'Kurdish', nativeName: 'کوردی', flag: '☀️', dir: 'rtl' },
 ];
 
-export const RTL_LANGUAGES: Language[] = ['fa', 'ar', 'ur'];
+export const RTL_LANGUAGES: Language[] = ['fa', 'ar', 'ur', 'ku'];
 
 export const isRtlLanguage = (lang: Language): boolean => RTL_LANGUAGES.includes(lang);
 

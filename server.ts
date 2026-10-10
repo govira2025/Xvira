@@ -3,7 +3,7 @@ import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './src/db/index.ts';
 import { registerUser, loginUser, validateSession } from './src/db/auth.ts';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, or } from 'drizzle-orm';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -33,8 +33,18 @@ async function startServer() {
     return null;
   }
 
-  // 0. Database Schema Init / Self-Healing
+  // 0. Database Schema Init / Self-Healing (Protected)
   app.all('/api/db/init', async (req, res) => {
+    const isProduction = process.env.NODE_ENV === 'production';
+    const adminSecret = process.env.DB_ADMIN_SECRET || process.env.ADMIN_SECRET;
+    const providedSecret = req.headers['x-admin-secret'] || req.query.secret;
+
+    if (isProduction && (!adminSecret || providedSecret !== adminSecret)) {
+      return res.status(403).json({ 
+        error: 'Direct schema initialization over HTTP is restricted in production.' 
+      });
+    }
+
     try {
       const initResult = await ensureDatabaseSchema();
       res.json({
@@ -42,7 +52,7 @@ async function startServer() {
         message: initResult.success ? 'Database schema initialized successfully' : initResult.error
       });
     } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ error: 'Failed to initialize database schema' });
     }
   });
 
@@ -125,11 +135,15 @@ async function startServer() {
     
     try {
       const authData = await resolveAuthUser(req);
-      const userId = authData ? authData.userId : (req.headers['x-user-id'] || 'default-user');
+      if (!authData) {
+        return res.status(401).json({ error: 'Authentication required. Please log in.' });
+      }
 
-      // Fetch user's projects or tenant's projects
+      // Secure isolation: fetch projects for user or their active tenant
       const userProjects = await db.query.projects.findMany({
-         where: eq(schema.projects.userId, userId),
+         where: authData.tenantId 
+           ? or(eq(schema.projects.userId, authData.userId), eq(schema.projects.tenantId, authData.tenantId))
+           : eq(schema.projects.userId, authData.userId),
          orderBy: [desc(schema.projects.createdAt)]
       });
       res.json(userProjects);
@@ -145,8 +159,12 @@ async function startServer() {
     
     try {
       const authData = await resolveAuthUser(req);
-      const userId = authData ? authData.userId : (req.headers['x-user-id'] || 'default-user');
-      const tenantId = authData?.tenantId || null;
+      if (!authData) {
+        return res.status(401).json({ error: 'Authentication required. Please log in.' });
+      }
+
+      const userId = authData.userId;
+      const tenantId = authData.tenantId || null;
       const { name, connectionType, inputData, thumbnailSvg } = req.body;
       
       const newProject = await db.insert(schema.projects).values({
@@ -170,9 +188,34 @@ async function startServer() {
     if (!db) return res.status(503).json({ error: 'Database not configured. Please provide DATABASE_URL.' });
     
     try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) {
+        return res.status(401).json({ error: 'Authentication required. Please log in.' });
+      }
+
       const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) {
+        return res.status(400).json({ error: 'Invalid project ID' });
+      }
+
+      // Check ownership & tenant permission before delete (Anti-IDOR)
+      const existingProject = await db.query.projects.findFirst({
+        where: eq(schema.projects.id, projectId)
+      });
+
+      if (!existingProject) {
+        return res.status(404).json({ error: 'Project not found' });
+      }
+
+      const isOwner = existingProject.userId === authData.userId;
+      const isTenantAdmin = authData.tenantId && existingProject.tenantId === authData.tenantId && (authData.role === 'admin' || authData.role === 'owner');
+
+      if (!isOwner && !isTenantAdmin) {
+        return res.status(403).json({ error: 'Forbidden: You do not have permission to delete this project' });
+      }
+
       await db.delete(schema.projects).where(eq(schema.projects.id, projectId));
-      res.json({ success: true });
+      res.json({ success: true, message: 'Project deleted successfully' });
     } catch (error) {
       console.error('Failed to delete project from Neon:', error);
       res.status(500).json({ error: 'Failed to delete project' });

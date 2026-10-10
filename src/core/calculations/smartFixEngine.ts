@@ -185,7 +185,17 @@ export function calculateFullDCR(input: CalcInput, lang: Language = 'fa'): Virtu
         designMethod: input.designMethod || 'LRFD',
         isSeismic: false,
         materialYield: input.material?.fy || 345,
-        materialUltimate: input.material?.fu || 450
+        materialUltimate: input.material?.fu || 450,
+        boltDiameter: input.bolt?.diameter,
+        boltGrade: input.bolt?.grade,
+        boltStandard: input.bolt?.standard,
+        boltRows: input.boltRows,
+        boltCols: input.boltCols,
+        boltCount: (input.boltRows || 2) * (input.boltCols || 2),
+        plateThickness: input.plateProfile?.tw || (input.plateProfile as any)?.t,
+        plateWidth: input.plateProfile?.b || (input.plateProfile as any)?.w,
+        plateLength: input.plateProfile?.h || (input.plateProfile as any)?.l,
+        weldSize: input.weldSize,
       }, lang);
       maxDCR = mom.utilization || 0;
       isPass = mom.isPass && maxDCR <= 1.0;

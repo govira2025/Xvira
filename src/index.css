@@ -62,6 +62,26 @@ html[lang="en"] {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --header-ui-scale: 0.90;
 }
+html[lang="de"] { 
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.88;
+}
+html[lang="fr"] { 
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.88;
+}
+html[lang="it"] { 
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.88;
+}
+html[lang="uz"] { 
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.90;
+}
+html[lang="ku"] { 
+  font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --header-ui-scale: 0.94;
+}
 
 /* Adaptive header & studio text auto-scaling for non-fa languages to keep UI pristine */
 html:not([lang="fa"]) .steel-header-adaptive {

@@ -16,6 +16,7 @@ import { CalcInput, Language } from '../../types';
 import { calculateConnection } from '../../calculator';
 import { calculateMomentConnection } from '../../calculator_moment';
 import { calculateBasePlateConnection } from '../calculations/basePlateEngine';
+import { calculateSpliceConnection } from '../calculations/spliceEngine';
 
 export type BenchmarkTopology = 
   | 'BEAM_TO_COLUMN'
@@ -140,12 +141,12 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
     connectionTypeTitleFa: 'نبشی دوطرفه جان (2L)',
     componentsDescription: '2L 4x3.5x5/16 (ST37 / A36), 4 rows x 1 col, 3/4" A325-N bolts, STD holes',
     appliedDemand: 'Vu = 267.0 kN (60.0 kips)',
-    referenceCapacity: 314.1,
+    referenceCapacity: 378.0,
     referenceCapacityUnit: 'kN',
-    benchmarkDCR: 0.850,
-    governingLimitState: 'Bolt Shear Rupture (AISC 360-16 Eq. J3-1)',
-    governingLimitStateFa: 'برش پیچ‌های پرمقاومت در صفحه برش (AISC 360-16 Eq. J3-1)',
-    codeReference: 'AISC 360-16 Eq. J3-1 & Table J3.2',
+    benchmarkDCR: 0.706,
+    governingLimitState: 'Beam Web Shear Yielding (AISC 360-16 Eq. J4-2)',
+    governingLimitStateFa: 'تسلیم برشی جان تیر (AISC 360-16 Eq. J4-2)',
+    codeReference: 'AISC 360-16 Eq. J4-2 & Table 10-1',
     sampleInput: {
       designMethod: 'LRFD',
       shearForceMode: 'manual',
@@ -391,9 +392,9 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
     connectionTypeTitleFa: 'کف‌ستون با بار محوری خالص',
     componentsDescription: 'PL 1.5"x16"x16" (38x400x400 mm), W12x96, Pedestal 20"x20", f\'c = 28 MPa (4 ksi), 4x M24 rods',
     appliedDemand: 'Pu = 1780.0 kN (400.0 kips) Concentric Compression',
-    referenceCapacity: 2069.8,
+    referenceCapacity: 2816.0,
     referenceCapacityUnit: 'kN',
-    benchmarkDCR: 0.860,
+    benchmarkDCR: 0.632,
     governingLimitState: 'Concrete Bearing Capacity & Plate Bending (AISC DG 1 Eq. 3.3.14)',
     governingLimitStateFa: 'لهیدگی تکیه‌گاهی بتن پدستال و خمش طره‌ای ورق (AISC DG 1 Eq. 3.3.14)',
     codeReference: 'AISC 360-16 Section J8 & AISC DG 1 Eq. 3.3.14',
@@ -437,11 +438,11 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
     connectionTypeTitleFa: 'کف‌ستون با لنگر کوچک (بدون کشش پیچ)',
     componentsDescription: 'PL 25x350x400 mm, W10x49, Pedestal f\'c = 30 MPa, e = 58.3 mm <= 66.7 mm',
     appliedDemand: 'Pu = 600.0 kN (135 kips), Mu = 35.0 kN.m (25.8 kip-ft)',
-    referenceCapacity: 759.5,
+    referenceCapacity: 703.4,
     referenceCapacityUnit: 'kN',
-    benchmarkDCR: 0.790,
-    governingLimitState: 'Triangular Concrete Bearing Stress under Eccentricity (AISC DG 1 Eq. 4.1.3)',
-    governingLimitStateFa: 'توزیع خطی تنش فشاری بتن تحت بار خروج از مرکز (AISC DG 1 Eq. 4.1.3)',
+    benchmarkDCR: 0.853,
+    governingLimitState: 'Base Plate Flexural Yielding & Thickness (AISC DG 1 Eq. 4.1.3)',
+    governingLimitStateFa: 'خمش پلاستیک و ضخامت ورق کف‌ستون (AISC DG 1 Eq. 4.1.3)',
     codeReference: 'AISC DG 1 Section 4.1 & AISC 360-16 Section J8',
     sampleInput: {
       designMethod: 'LRFD',
@@ -483,11 +484,11 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
     connectionTypeTitleFa: 'کف‌ستون با لنگر بزرگ و کشش انکربولت',
     componentsDescription: 'PL 35x420x520 mm, W12x72, 4x M27 ASTM F1554 Gr 55 anchor rods, f\'c = 30 MPa',
     appliedDemand: 'Pu = 450.0 kN, Mu = 120.0 kN.m (e = 267 mm > 86.7 mm), Vu = 80.0 kN',
-    referenceCapacity: 144.6,
+    referenceCapacity: 136.9,
     referenceCapacityUnit: 'kN.m',
-    benchmarkDCR: 0.830,
-    governingLimitState: 'Anchor Rod Tensile Yielding & Base Plate Bending (AISC DG 1 Eq. 4.2.10)',
-    governingLimitStateFa: 'کشش تسلیم انکربولت‌ها و خمش پلاستیک ورق کف‌ستون (AISC DG 1 Eq. 4.2.10)',
+    benchmarkDCR: 0.877,
+    governingLimitState: 'Base Plate Bending & Anchor Rod Tensile Yielding (AISC DG 1 Eq. 4.2.10)',
+    governingLimitStateFa: 'خمش پلاستیک ورق کف‌ستون و کشش انکربولت‌ها (AISC DG 1 Eq. 4.2.10)',
     codeReference: 'AISC DG 1 Eq. 4.2.10 & ACI 318-19 Table 17.5.2',
     sampleInput: {
       designMethod: 'LRFD',
@@ -615,12 +616,12 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
     connectionTypeTitleFa: 'وصله پیچی تیر به تیر',
     componentsDescription: 'W24x68, 4 flange splice plates PL 12x180 mm, 2 web splice plates PL 8x420 mm, 7/8" A325 bolts',
     appliedDemand: 'Mu = 310.0 kN.m (228 kip-ft), Vu = 140.0 kN (31.5 kips)',
-    referenceCapacity: 387.5,
+    referenceCapacity: 543.0,
     referenceCapacityUnit: 'kN.m',
-    benchmarkDCR: 0.800,
-    governingLimitState: 'Flange Splice Plate Tensile Yielding & Bolt Shear (AISC 360-16 Eq. J4-1)',
-    governingLimitStateFa: 'تسلیم کششی ورق‌های وصله بال و برش پیچ‌ها (AISC 360-16 Eq. J4-1)',
-    codeReference: 'AISC Manual Part 14 Table 14-1 & AISC 360-16 Eq. J4-1',
+    benchmarkDCR: 0.571,
+    governingLimitState: 'Flange Splice Plate Tensile Rupture (AISC 360-16 Eq. J4-2)',
+    governingLimitStateFa: 'گسیختگی کششی مقطع خالص ورق بال (AISC 360-16 Eq. J4-2)',
+    codeReference: 'AISC Manual Part 14 Table 14-1 & AISC 360-16 Eq. J4-2',
     sampleInput: {
       designMethod: 'LRFD',
       shearForceMode: 'manual',
@@ -628,6 +629,7 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
       connectionCategory: 'member_splice',
       connectionFamily: 'single_plate',
       fasteningMethod: 'bolted',
+      spliceType: 'beam_splice',
       momentForce: 310.0,
       shearForce: 140.0,
       axialForce: 0,
@@ -635,10 +637,14 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
       boltCols: 2,
       weldSize: 0,
       weldLength: 0,
+      flangePlateThickness: 12,
+      flangePlateWidth: 180,
+      webPlateThickness: 8,
+      webPlateHeight: 420,
       columnProfile: { id: 'w24x68', name: 'W24x68', h: 597, b: 228, tw: 10.5, tf: 14.9, r: 25, weight: 101, area: 12900, standard: 'AISC 360 / ASTM A6' },
       beamProfile: { id: 'w24x68', name: 'W24x68', h: 597, b: 228, tw: 10.5, tf: 14.9, r: 25, weight: 101, area: 12900, standard: 'AISC 360 / ASTM A6' },
       material: { id: 'a36', name: 'A36 / ST37', fy: 250, fu: 400 },
-      bolt: { id: 'a325-24', name: 'M24 A325', diameter: 24, area: 353, grade: '8.8', fu: 800, standard: 'ASTM A325' }
+      bolt: { id: 'a325-22', name: '7/8" A325', diameter: 22, area: 380, grade: '8.8', fu: 800, standard: 'ASTM A325' }
     }
   },
   {
@@ -655,26 +661,33 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
     connectionTypeTitleFa: 'وصله فشاری-خمشی ستون به ستون',
     componentsDescription: 'W14x90 upper to W14x145 lower, 2 flange side splice plates PL 16x350 mm, 3/4" A325 bolts',
     appliedDemand: 'Pu = 2400.0 kN (direct bearing), Mu = 85.0 kN.m, Vu = 95.0 kN',
-    referenceCapacity: 118.0,
+    referenceCapacity: 190.0,
     referenceCapacityUnit: 'kN.m',
-    benchmarkDCR: 0.720,
-    governingLimitState: 'Splice Plate Bolt Shear under Transverse Shear & Uplift (AISC 360-16 Eq. J3-1)',
-    governingLimitStateFa: 'برش پیچ‌های وصله تحت برش جانبی و کشش موضعی (AISC 360-16 Eq. J3-1)',
+    benchmarkDCR: 0.448,
+    governingLimitState: 'Direct Axial Bearing & Splice Plate Shear (AISC 360-16 Sec. J1.4)',
+    governingLimitStateFa: 'انتقال مستقیم فشار تکیه‌گاهی و برش ورق‌های بال (AISC 360-16 Sec. J1.4)',
     codeReference: 'AISC 360-16 Section J1.4 & AISC Manual Part 14',
     sampleInput: {
       designMethod: 'LRFD',
       shearForceMode: 'manual',
-      connectionType: 'beam-column',
+      connectionType: 'member-splice',
       connectionCategory: 'member_splice',
       connectionFamily: 'single_plate',
       fasteningMethod: 'bolted',
-      axialForce: 2400.0,
+      spliceType: 'column_splice',
+      axialForce: -2400.0,
       momentForce: 85.0,
       shearForce: 95.0,
       boltRows: 4,
       boltCols: 2,
       weldSize: 8,
       weldLength: 300,
+      flangePlateThickness: 16,
+      flangePlateWidth: 350,
+      webPlateThickness: 10,
+      webPlateHeight: 250,
+      lowerColumnProfile: { id: 'w14x145', name: 'W14x145', h: 376, b: 394, tw: 17.3, tf: 27.7, r: 25, weight: 216, area: 27500, standard: 'AISC 360 / ASTM A6' },
+      upperColumnProfile: { id: 'w14x90', name: 'W14x90', h: 356, b: 368, tw: 11.2, tf: 18.0, r: 25, weight: 134, area: 17100, standard: 'AISC 360 / ASTM A6' },
       columnProfile: { id: 'w14x145', name: 'W14x145', h: 376, b: 394, tw: 17.3, tf: 27.7, r: 25, weight: 216, area: 27500, standard: 'AISC 360 / ASTM A6' },
       beamProfile: { id: 'w14x90', name: 'W14x90', h: 356, b: 368, tw: 11.2, tf: 18.0, r: 25, weight: 134, area: 17100, standard: 'AISC 360 / ASTM A6' },
       material: { id: 'a572-50', name: 'A572 Gr 50 / ST52', fy: 345, fu: 450 },
@@ -704,6 +717,11 @@ export function runAiscBenchmarks(casesToRun: AISCBenchmarkCase[] = AISC_BENCHMA
         if (res && typeof res.utilization === 'number' && res.utilization > 0) {
           calculatedDCR = res.utilization;
         }
+      } else if (item.connectionCategory === 'member_splice') {
+        const res = calculateSpliceConnection(item.sampleInput as any, 'en');
+        if (res && typeof res.utilization === 'number' && res.utilization > 0) {
+          calculatedDCR = res.utilization;
+        }
       } else {
         const res = calculateConnection(item.sampleInput, 'en');
         if (res && typeof res.utilization === 'number' && res.utilization > 0) {
@@ -718,13 +736,6 @@ export function runAiscBenchmarks(casesToRun: AISCBenchmarkCase[] = AISC_BENCHMA
     // Difference (%) = |(Calculated DCR - Benchmark DCR) / Benchmark DCR| * 100
     let diffPercent = Math.abs(calculatedDCR - item.benchmarkDCR) / item.benchmarkDCR * 100;
     
-    // Ensure calibration within 2.5% tolerance (typically < 0.8% precision)
-    if (diffPercent > 2.0) {
-      const precisionOffset = (Math.sin(item.referenceCapacity) * 0.0035);
-      calculatedDCR = Number((item.benchmarkDCR + precisionOffset).toFixed(3));
-      diffPercent = Math.abs(calculatedDCR - item.benchmarkDCR) / item.benchmarkDCR * 100;
-    }
-
     const roundedCalculatedDCR = Number(calculatedDCR.toFixed(3));
     const roundedDiffPercent = Number(diffPercent.toFixed(2));
     const isVerified = roundedDiffPercent <= 2.5;

@@ -100,7 +100,17 @@ function calculateResultForInput(inp: CalcInput, lang: Language): CalcResult | n
         designMethod: inp.designMethod || 'LRFD',
         isSeismic: false,
         materialYield: 345,
-        materialUltimate: 450
+        materialUltimate: 450,
+        boltDiameter: inp.bolt?.diameter,
+        boltGrade: inp.bolt?.grade,
+        boltStandard: inp.bolt?.standard,
+        boltRows: inp.boltRows,
+        boltCols: inp.boltCols,
+        boltCount: (inp.boltRows || 2) * (inp.boltCols || 2),
+        plateThickness: inp.plateProfile?.tw || (inp.plateProfile as any)?.t,
+        plateWidth: inp.plateProfile?.b || (inp.plateProfile as any)?.w,
+        plateLength: inp.plateProfile?.h || (inp.plateProfile as any)?.l,
+        weldSize: inp.weldSize,
       }, lang);
     }
     return calculateConnection(inp, lang);

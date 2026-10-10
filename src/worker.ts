@@ -1,12 +1,15 @@
 import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './db/index';
 import { registerUser, loginUser, validateSession } from './db/auth';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, or } from 'drizzle-orm';
 
 export interface Env {
   DATABASE_URL?: string;
   NEON_DATABASE_URL?: string;
   POSTGRES_URL?: string;
   DATABASE_URI?: string;
+  DB_ADMIN_SECRET?: string;
+  ADMIN_SECRET?: string;
+  ENVIRONMENT?: string;
   ASSETS: {
     fetch: (request: Request) => Promise<Response>;
   };
@@ -17,7 +20,7 @@ function corsHeaders(): HeadersInit {
   return {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-user-id',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   };
 }
 
@@ -85,9 +88,18 @@ export default {
       const detectedKeys = Object.keys(env || {}).filter(k => k !== 'ASSETS');
 
       try {
-        // 0. Database Schema Init / Self-Healing
+        // 0. Database Schema Init / Self-Healing (Protected)
         if (url.pathname === '/api/db/init' && (request.method === 'GET' || request.method === 'POST')) {
           if (!dbUrl) return errorResponse('DATABASE_URL is not configured', 503);
+
+          const isProduction = env.ENVIRONMENT === 'production' || (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production');
+          const adminSecret = env.DB_ADMIN_SECRET || env.ADMIN_SECRET;
+          const providedSecret = request.headers.get('x-admin-secret') || url.searchParams.get('secret');
+
+          if (isProduction && (!adminSecret || providedSecret !== adminSecret)) {
+            return errorResponse('Direct schema initialization over HTTP is restricted in production', 403);
+          }
+
           const initRes = await ensureDatabaseSchema(dbUrl);
           return jsonResponse({
             status: initRes.success ? 'ok' : 'error',
@@ -168,10 +180,14 @@ export default {
           if (!db) return errorResponse('Database not configured. Please set DATABASE_URL secret in Cloudflare.', 503);
 
           const authData = await resolveAuthUser(request, dbUrl);
-          const userId = authData ? authData.userId : (request.headers.get('x-user-id') || 'default-user');
+          if (!authData) {
+            return errorResponse('Authentication required. Please log in.', 401);
+          }
 
           const userProjects = await db.query.projects.findMany({
-            where: eq(schema.projects.userId, userId),
+            where: authData.tenantId
+              ? or(eq(schema.projects.userId, authData.userId), eq(schema.projects.tenantId, authData.tenantId))
+              : eq(schema.projects.userId, authData.userId),
             orderBy: [desc(schema.projects.createdAt)],
           });
           return jsonResponse(userProjects);
@@ -183,8 +199,12 @@ export default {
           if (!db) return errorResponse('Database not configured. Please set DATABASE_URL secret in Cloudflare.', 503);
 
           const authData = await resolveAuthUser(request, dbUrl);
-          const userId = authData ? authData.userId : (request.headers.get('x-user-id') || 'default-user');
-          const tenantId = authData?.tenantId || null;
+          if (!authData) {
+            return errorResponse('Authentication required. Please log in.', 401);
+          }
+
+          const userId = authData.userId;
+          const tenantId = authData.tenantId || null;
 
           const body = await request.json().catch(() => ({}));
           const { name, connectionType, inputData, thumbnailSvg } = body as any;
@@ -206,12 +226,33 @@ export default {
           const db = getDb(dbUrl);
           if (!db) return errorResponse('Database not configured. Please set DATABASE_URL secret in Cloudflare.', 503);
 
+          const authData = await resolveAuthUser(request, dbUrl);
+          if (!authData) {
+            return errorResponse('Authentication required. Please log in.', 401);
+          }
+
           const parts = url.pathname.split('/');
           const projectId = parseInt(parts[parts.length - 1]);
           if (isNaN(projectId)) return errorResponse('Invalid project ID', 400);
 
+          // Check project existence and ownership (Anti-IDOR)
+          const existingProject = await db.query.projects.findFirst({
+            where: eq(schema.projects.id, projectId),
+          });
+
+          if (!existingProject) {
+            return errorResponse('Project not found', 404);
+          }
+
+          const isOwner = existingProject.userId === authData.userId;
+          const isTenantAdmin = authData.tenantId && existingProject.tenantId === authData.tenantId && (authData.role === 'admin' || authData.role === 'owner');
+
+          if (!isOwner && !isTenantAdmin) {
+            return errorResponse('Forbidden: You do not have permission to delete this project', 403);
+          }
+
           await db.delete(schema.projects).where(eq(schema.projects.id, projectId));
-          return jsonResponse({ success: true });
+          return jsonResponse({ success: true, message: 'Project deleted successfully' });
         }
 
         return errorResponse('API endpoint not found', 404);

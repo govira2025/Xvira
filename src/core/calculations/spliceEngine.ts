@@ -36,7 +36,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
 
   // Upper / Secondary Member
   const upperMember: Profile = isColumnSplice
-    ? (input.upperColumnProfile || {
+    ? (input.upperColumnProfile || input.beamProfile || {
         id: 'upper-col',
         name: 'HEB 220',
         category: 'standard',
@@ -74,39 +74,39 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   const fuSteel = Number(input.material?.fu) || 370; // MPa
 
   // 3. Flange Splice Plates & Fasteners
-  const tpf = Math.max(6, Number(input.flangePlateThickness) || 15); // mm
-  const bpf = Math.max(50, Number(input.flangePlateWidth) || Math.min(bfLower, bfUpper)); // mm
-  const Lpf = Math.max(150, Number(input.flangePlateLength) || 400); // mm
-  const dbFlange = Math.max(12, Number(input.flangeBoltDiameter) || 20); // mm
-  const nFlangeRows = Math.max(2, Number(input.flangeBoltRows) || 4);
-  const nFlangeCols = Math.max(1, Number(input.flangeBoltCols) || 2);
+  const isBeamSplice = !isColumnSplice;
+  const tpf = Math.max(6, Number(input.flangePlateThickness || input.plateProfile?.tw || (input.plateProfile as any)?.t) || 12); // mm
+  const bpf = Math.max(50, Number(input.flangePlateWidth || input.plateProfile?.b || (input.plateProfile as any)?.w) || Math.min(bfLower, bfUpper)); // mm
+  const Lpf = Math.max(150, Number(input.flangePlateLength || input.plateProfile?.h || (input.plateProfile as any)?.l) || 400); // mm
+  const dbFlange = Math.max(12, Number(input.flangeBoltDiameter || input.bolt?.diameter) || 20); // mm
+  const nFlangeRows = Math.max(2, Number(input.flangeBoltRows || input.boltRows) || 4);
+  const nFlangeCols = Math.max(1, Number(input.flangeBoltCols || input.boltCols) || 2);
   const totalFlangeBoltsPerSide = nFlangeRows * nFlangeCols;
+  const numFlangePlatesPerFlange = isBeamSplice ? 2 : 1; // 2 plates (outer + inner) for beam flange splices
 
   // 4. Web Splice Plates & Fasteners (Double web plates)
   const tpw = Math.max(6, Number(input.webPlateThickness) || 10); // mm (each plate)
   const hpw = Math.max(100, Number(input.webPlateHeight) || Math.min(dLower - 2 * tfLower - 20, 240)); // mm
   const Lpw = Math.max(100, Number(input.webPlateLength) || 220); // mm
-  const dbWeb = Math.max(12, Number(input.webBoltDiameter) || 16); // mm
-  const nWebRows = Math.max(2, Number(input.webBoltRows) || 3);
-  const nWebCols = Math.max(1, Number(input.webBoltCols) || 2);
+  const dbWeb = Math.max(12, Number(input.webBoltDiameter || input.bolt?.diameter) || 16); // mm
+  const nWebRows = Math.max(2, Number(input.webBoltRows || input.boltRows) || 3);
+  const nWebCols = Math.max(1, Number(input.webBoltCols || input.boltCols) || 2);
   const totalWebBolts = nWebRows * nWebCols;
 
   // Bolt shear stress Fnv based on grade
   const getFnv = (grade?: string): number => {
-    switch (grade) {
-      case '10.9':
-      case 'A490':
-        return 450;
-      case 'A325':
-        return 372;
-      case '8.8':
-      default:
-        return 375;
+    const g = String(grade || '8.8').toUpperCase();
+    if (g.includes('10.9') || g.includes('A490')) {
+      return 450;
     }
+    if (g.includes('A325') || g.includes('8.8')) {
+      return 372;
+    }
+    return 375;
   };
 
-  const fnvFlange = getFnv(input.flangeBoltGrade);
-  const fnvWeb = getFnv(input.webBoltGrade);
+  const fnvFlange = getFnv(input.flangeBoltGrade || input.bolt?.grade);
+  const fnvWeb = getFnv(input.webBoltGrade || input.bolt?.grade);
 
   // 5. Demands
   const isLRFD = input.designMethod !== 'ASD';
@@ -331,8 +331,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   // Check 1: Flange Plate Tensile Yielding (AISC 360-16 Eq. J4-1)
   // Pn = Fy * Ag
   // --------------------------------------------------------------------------
-  const Ag_flange = (bpf * tpf) / 100; // cm2 -> mm2 / 100
-  const Ag_flange_mm2 = bpf * tpf;
+  const Ag_flange_mm2 = numFlangePlatesPerFlange * (bpf * tpf);
   const Pn_flange_yield = (fySteel * Ag_flange_mm2) / 1e3; // kN
   const phiPn_flange_yield = phiYield * Pn_flange_yield;
   const dcr_flange_yield = Number((Tf / Math.max(1, phiPn_flange_yield)).toFixed(3));
@@ -340,10 +339,10 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   steps.push({
     title: isFa ? '۱. تسلیم کششی ورق‌های وصله بال (Flange Plate Tensile Yielding)' : '1. Flange Plate Tensile Yielding',
     description: isFa
-      ? 'کنترل مقاومت کششی ورق اتصال بال در حالت حدی تسلیم مقطع کلی بر اساس الزامات فصل J آیین‌نامه AISC 360-16.'
-      : 'Tensile yielding design strength of flange cover plates on gross cross-section.',
+      ? `کنترل مقاومت کششی ${numFlangePlatesPerFlange} ورق اتصال بال در حالت حدی تسلیم مقطع کلی بر اساس الزامات فصل J آیین‌نامه AISC 360-16.`
+      : `Tensile yielding design strength of ${numFlangePlatesPerFlange} flange cover plate(s) on gross cross-section.`,
     formula: '\\phi P_n = \\phi F_y A_g',
-    substitution: `\\phi P_n = ${phiYield.toFixed(2)} \\times ${fySteel} \\text{ MPa} \\times (${bpf} \\times ${tpf}) \\text{ mm}^2 = ${phiPn_flange_yield.toFixed(1)} \\text{ kN}`,
+    substitution: `\\phi P_n = ${phiYield.toFixed(2)} \\times ${fySteel} \\text{ MPa} \\times (${numFlangePlatesPerFlange} \\times ${bpf} \\times ${tpf}) \\text{ mm}^2 = ${phiPn_flange_yield.toFixed(1)} \\text{ kN}`,
     result: `T_u = ${Tf.toFixed(1)} \\text{ kN} \\le \\phi P_n = ${phiPn_flange_yield.toFixed(1)} \\text{ kN} \\implies \\text{DCR} = ${dcr_flange_yield}`,
     codeReference: 'AISC 360-16 Eq. J4-1',
     ratio: dcr_flange_yield,
@@ -359,7 +358,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   // Hole diameter = db + 3.2 mm (Standard hole + damage allowance)
   // --------------------------------------------------------------------------
   const dHoleFlange = dbFlange + 3.2; // mm
-  const An_flange_mm2 = Math.max(10, (bpf - nFlangeCols * dHoleFlange) * tpf);
+  const An_flange_mm2 = Math.max(10, numFlangePlatesPerFlange * (bpf - nFlangeCols * dHoleFlange) * tpf);
   const Pn_flange_rupture = (fuSteel * An_flange_mm2) / 1e3; // kN
   const phiPn_flange_rupture = phiRupture * Pn_flange_rupture;
   const dcr_flange_rupture = Number((Tf / Math.max(1, phiPn_flange_rupture)).toFixed(3));
@@ -370,7 +369,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
       ? 'کنترل گسیختگی در مقطع خالص با احتساب سوراخ‌های پیچ بال (d_hole = db + 3.2 mm).'
       : 'Tensile rupture strength across net critical section through fastener holes.',
     formula: '\\phi P_n = \\phi F_u A_e = \\phi F_u (b_{pf} - n_c d_h) t_{pf}',
-    substitution: `\\phi P_n = ${phiRupture.toFixed(2)} \\times ${fuSteel} \\text{ MPa} \\times (${bpf} - ${nFlangeCols} \\times ${dHoleFlange.toFixed(1)}) \\times ${tpf} = ${phiPn_flange_rupture.toFixed(1)} \\text{ kN}`,
+    substitution: `\\phi P_n = ${phiRupture.toFixed(2)} \\times ${fuSteel} \\text{ MPa} \\times ${numFlangePlatesPerFlange} (${bpf} - ${nFlangeCols} \\times ${dHoleFlange.toFixed(1)}) \\times ${tpf} = ${phiPn_flange_rupture.toFixed(1)} \\text{ kN}`,
     result: `T_u = ${Tf.toFixed(1)} \\text{ kN} \\le \\phi P_n = ${phiPn_flange_rupture.toFixed(1)} \\text{ kN} \\implies \\text{DCR} = ${dcr_flange_rupture}`,
     codeReference: 'AISC 360-16 Eq. J4-2',
     ratio: dcr_flange_rupture,
@@ -388,9 +387,9 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   const flangeBoltPitch = 70; // mm
   const flangeGage = bpf > 160 ? 90 : 60; // mm
   const Lv_flange = flangeEdgeDist + (nFlangeRows - 1) * flangeBoltPitch;
-  const Agv_flange = 2 * Lv_flange * tpf;
-  const Anv_flange = Math.max(10, 2 * (Lv_flange - (nFlangeRows - 0.5) * dHoleFlange) * tpf);
-  const Ant_flange = Math.max(10, (flangeGage - dHoleFlange) * tpf);
+  const Agv_flange = numFlangePlatesPerFlange * 2 * Lv_flange * tpf;
+  const Anv_flange = Math.max(10, numFlangePlatesPerFlange * 2 * (Lv_flange - (nFlangeRows - 0.5) * dHoleFlange) * tpf);
+  const Ant_flange = Math.max(10, numFlangePlatesPerFlange * (flangeGage - dHoleFlange) * tpf);
   const Ubs = 1.0;
 
   const Rn_block_1 = 0.60 * fuSteel * Anv_flange + Ubs * fuSteel * Ant_flange;
@@ -417,21 +416,22 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
 
   // --------------------------------------------------------------------------
   // Check 4: Flange Bolt Shear Capacity (AISC 360-16 Eq. J3-1)
-  // Single shear on flange plate to member flange
+  // Double shear when sandwich plates are used, single shear otherwise
   // Adjusted by filler factor beta (AISC Sec. J5)
   // --------------------------------------------------------------------------
+  const mPlanesFlange = numFlangePlatesPerFlange >= 2 ? 2 : 1;
   const Ab_flange = (Math.PI * Math.pow(dbFlange, 2)) / 4; // mm2
-  const phiRn_single_bolt_flange = phiBolt * fnvFlange * Ab_flange * 1e-3 * fillerReductionFactor; // kN
+  const phiRn_single_bolt_flange = phiBolt * fnvFlange * Ab_flange * mPlanesFlange * 1e-3 * fillerReductionFactor; // kN
   const phiRn_total_flange_bolts = totalFlangeBoltsPerSide * phiRn_single_bolt_flange; // kN
   const dcr_flange_bolt_shear = Number((Tf / Math.max(1, phiRn_total_flange_bolts)).toFixed(3));
 
   steps.push({
-    title: isFa ? '۴. برش پیچ‌های ورق بال (Flange Bolt Shear Capacity)' : '4. Flange Bolt Shear Capacity',
+    title: isFa ? `۴. برش پیچ‌های ورق بال (${mPlanesFlange === 2 ? 'برش دوگانه Double Shear' : 'برش یگانه'})` : `4. Flange Bolt Shear Capacity (${mPlanesFlange === 2 ? 'Double Shear' : 'Single Shear'})`,
     description: isFa
-      ? `کنترل ظرفیت برشی ${totalFlangeBoltsPerSide} عدد پیچ بال در هر سمت وصله با اعمال ضریب کاهش ورق پرکننده (\\beta = ${fillerReductionFactor}).`
-      : `Shear resistance of ${totalFlangeBoltsPerSide} flange bolts per side including filler plate factor (beta = ${fillerReductionFactor}).`,
-    formula: '\\phi R_n = \\phi n_b F_{nv} A_b \\cdot \\beta_{\\text{filler}}',
-    substitution: `\\phi R_n = ${phiBolt.toFixed(2)} \\times ${totalFlangeBoltsPerSide} \\times ${fnvFlange} \\text{ MPa} \\times (${Ab_flange.toFixed(1)} \\text{ mm}^2) \\times ${fillerReductionFactor} \\times 10^{-3} = ${phiRn_total_flange_bolts.toFixed(1)} \\text{ kN}`,
+      ? `کنترل ظرفیت برشی ${totalFlangeBoltsPerSide} عدد پیچ بال در هر سمت وصله (${mPlanesFlange} مقطع برش) با ضریب کاهش ورق پرکننده (\\beta = ${fillerReductionFactor}).`
+      : `Shear resistance of ${totalFlangeBoltsPerSide} flange bolts per side (${mPlanesFlange} shear plane(s)) including filler factor beta = ${fillerReductionFactor}.`,
+    formula: '\\phi R_n = \\phi n_b m F_{nv} A_b \\cdot \\beta_{\\text{filler}}',
+    substitution: `\\phi R_n = ${phiBolt.toFixed(2)} \\times ${totalFlangeBoltsPerSide} \\times ${mPlanesFlange} \\times ${fnvFlange} \\text{ MPa} \\times (${Ab_flange.toFixed(1)} \\text{ mm}^2) \\times ${fillerReductionFactor} \\times 10^{-3} = ${phiRn_total_flange_bolts.toFixed(1)} \\text{ kN}`,
     result: `T_u = ${Tf.toFixed(1)} \\text{ kN} \\le \\phi R_n = ${phiRn_total_flange_bolts.toFixed(1)} \\text{ kN} \\implies \\text{DCR} = ${dcr_flange_bolt_shear}`,
     codeReference: 'AISC 360-16 Eq. J3-1 & Sec. J5',
     ratio: dcr_flange_bolt_shear,

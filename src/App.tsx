@@ -695,7 +695,19 @@ export default function App() {
           designMethod,
           isSeismic: false,
           materialYield: Number(materials.find(m => m.id === materialId)?.fy) || 345,
-          materialUltimate: Number(materials.find(m => m.id === materialId)?.fu) || 450
+          materialUltimate: Number(materials.find(m => m.id === materialId)?.fu) || 450,
+          boltDiameter: calcInput.bolt?.diameter,
+          boltGrade: calcInput.bolt?.grade,
+          boltStandard: calcInput.bolt?.standard,
+          boltRows: calcInput.boltRows,
+          boltCols: calcInput.boltCols,
+          boltCount: (calcInput.boltRows || 2) * (calcInput.boltCols || 2),
+          boltPitch: (calcInput as any).boltPitch,
+          boltGage: (calcInput as any).boltGage,
+          plateThickness: calcInput.plateProfile?.tw || (calcInput.plateProfile as any)?.t,
+          plateWidth: calcInput.plateProfile?.b || (calcInput.plateProfile as any)?.w,
+          plateLength: calcInput.plateProfile?.h || (calcInput.plateProfile as any)?.l,
+          weldSize: calcInput.weldSize,
        }, lang);
     }
     return calculateConnection(calcInput, lang);

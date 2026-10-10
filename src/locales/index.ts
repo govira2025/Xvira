@@ -7,6 +7,11 @@ import ur from './ur';
 import hi from './hi';
 import ru from './ru';
 import hy from './hy';
+import de from './de';
+import fr from './fr';
+import it from './it';
+import uz from './uz';
+import ku from './ku';
 import { LANGUAGES, RTL_LANGUAGES, isRtlLanguage, getLanguageDir, getLanguageMeta } from './languages';
 
 export { LANGUAGES, RTL_LANGUAGES, isRtlLanguage, getLanguageDir, getLanguageMeta };
@@ -20,6 +25,11 @@ export const localesMap: Record<Language, Record<string, string>> = {
   hi,
   ru,
   hy,
+  de,
+  fr,
+  it,
+  uz,
+  ku,
 };
 
 // Maintain dictionary compatibility for direct property access: dictionary[key][lang]
@@ -35,6 +45,11 @@ const allKeys = Array.from(new Set([
   ...Object.keys(hi),
   ...Object.keys(ru),
   ...Object.keys(hy),
+  ...Object.keys(de),
+  ...Object.keys(fr),
+  ...Object.keys(it),
+  ...Object.keys(uz),
+  ...Object.keys(ku),
 ]));
 for (const key of allKeys) {
   dictionary[key] = {
@@ -46,6 +61,11 @@ for (const key of allKeys) {
     hi: hi[key] || en[key] || key,
     ru: ru[key] || en[key] || key,
     hy: hy[key] || en[key] || key,
+    de: de[key] || en[key] || key,
+    fr: fr[key] || en[key] || key,
+    it: it[key] || en[key] || key,
+    uz: uz[key] || en[key] || key,
+    ku: ku[key] || fa[key] || en[key] || key,
   };
 }
 

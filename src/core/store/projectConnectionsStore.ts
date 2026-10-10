@@ -1502,7 +1502,23 @@ export function applyUpdatesAndRecalculate(connectionId: string, rawUpdates: Rec
     } else if (category === 'bracing_gusset') {
       newResult = calculateGussetPlateConnection(mergedInputs, 'fa');
     } else if (category === 'moment') {
-      newResult = calculateMomentConnection(mergedInputs as any, 'fa');
+      const momInp: any = {
+        ...mergedInputs,
+        connectionType: mergedInputs.momentConnectionType || 'EndPlate',
+        moment: mergedInputs.momentForce || 150,
+        shear: mergedInputs.shearForce || 80,
+        axial: mergedInputs.axialForce || 0,
+        materialYield: mergedInputs.material?.fy || 345,
+        materialUltimate: mergedInputs.material?.fu || 450,
+        boltDiameter: mergedInputs.bolt?.diameter,
+        boltGrade: mergedInputs.bolt?.grade,
+        boltRows: mergedInputs.boltRows,
+        boltCols: mergedInputs.boltCols,
+        plateThickness: mergedInputs.plateProfile?.t,
+        plateWidth: mergedInputs.plateProfile?.w,
+        weldSize: mergedInputs.weldSize,
+      };
+      newResult = calculateMomentConnection(momInp, 'fa');
     } else {
       newResult = calculateConnection(mergedInputs, 'fa');
     }

@@ -143,19 +143,29 @@ export function calculateBasePlate(input: CalcInput, lang: Language): BasePlateC
     bearingDCR = maxBearingPressure / q_cap;
   } else if (!isTensionNet) {
     // Large eccentricity - Triangular bearing pressure block with anchor tension
-    // Bearing length Y per AISC Design Guide 1 Section 3.4
+    // Bearing length Y per AISC Design Guide 1 Section 4.2 (Eq. 4.2.7)
     const d_anchor = N - edgeDist; // mm from compressive edge to tension anchor line
-    // Exact quadratic equation for bearing length Y:
-    // Y^2 - 2 * (d_anchor) * Y + (2 * Pu * 1000) / (0.85 * phi_c * fc * B) = 0
+    const e_prime = e + d_anchor - N / 2; // lever arm about anchor line (mm)
     const q_max_design = 0.85 * phi_c * fc * sqrt_ratio; // MPa
-    const b_coeff = 2 * (d_anchor - e);
-    const c_coeff = (2 * Pu * 1000) / (q_max_design * B);
-    let Y = d_anchor - Math.sqrt(Math.max(100, Math.pow(d_anchor, 2) - c_coeff));
-    Y = Math.max(20, Math.min(N, Y));
-
-    maxBearingPressure = (2 * Pu * 1000) / (B * Y);
-    const q_cap = q_max_design;
-    bearingDCR = Math.min(1.5, maxBearingPressure / q_cap);
+    
+    const term_c = (2 * Pu * 1000 * e_prime) / (q_max_design * B);
+    const disc = Math.pow(d_anchor, 2) - term_c;
+    
+    let Y = 0;
+    if (disc >= 0) {
+      Y = d_anchor - Math.sqrt(disc);
+      Y = Math.max(20, Math.min(d_anchor, Y));
+      // Resultant compressive bearing force C per AISC DG 1 Eq. 4.2.8
+      const C_comp = (q_max_design * B * Y) / 2000; // kN
+      const Tu_anchors = Math.max(0, C_comp - Pu);
+      maxBearingPressure = (2 * (Pu + Tu_anchors) * 1000) / (B * Y);
+      bearingDCR = Number(((Pu + Tu_anchors) / phiPp).toFixed(4));
+    } else {
+      // Base plate length insufficient to keep bearing pressure below q_max_design
+      Y = d_anchor;
+      maxBearingPressure = (2 * Pu * 1000 * e_prime) / (B * d_anchor * (d_anchor - d_anchor / 3));
+      bearingDCR = Math.min(1.5, maxBearingPressure / q_max_design);
+    }
   } else {
     // Net uplift: Zero concrete bearing
     maxBearingPressure = 0;
@@ -336,7 +346,10 @@ export function calculateBasePlate(input: CalcInput, lang: Language): BasePlateC
   const Leff_weld_col = 0.85 * perimeter_col; // mm
   const Rn_col_weld = (0.60 * Fexx * (0.707 * a_weld_col) * Leff_weld_col) / 1000; // kN
   const phiRn_col_weld = phi_weld * Rn_col_weld;
-  const col_weld_demand = Math.sqrt(Math.pow(Pu, 2) + Math.pow(shearForce, 2));
+  // Under axial compression, force is transferred by direct finished bearing (AISC 360 Section J1.4 & M2.6).
+  // Connecting welds resist horizontal shear Vu and any net tensile uplift Tu from uplift/moment.
+  const Tu_weld = isTensionNet ? Pu : (Tu_per_bolt * num_tension_bolts);
+  const col_weld_demand = Math.max(Math.sqrt(Math.pow(Tu_weld, 2) + Math.pow(shearForce, 2)), shearForce);
   const dcr_col_weld = Number((col_weld_demand / phiRn_col_weld).toFixed(4));
 
   limitStates.push({
