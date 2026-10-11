@@ -111,6 +111,8 @@ export function createCheck(
   const isCapacityValid = typeof capacity === 'number' && Number.isFinite(capacity) && capacity > 0;
 
   if (!isDemandValid || !isCapacityValid) {
+    const isZeroOrNegCapacity = typeof capacity === 'number' && (capacity <= 0 || !Number.isFinite(capacity));
+    const isNanOrInfDemand = typeof demand !== 'number' || !Number.isFinite(demand);
     return {
       id,
       title,
@@ -123,16 +125,23 @@ export function createCheck(
       isPass: false,
       status: 'INVALID_INPUT',
       assumptions,
-      warnings: !isCapacityValid ? 'Invalid or zero capacity calculated' : 'Invalid demand value',
+      warnings: isZeroOrNegCapacity
+        ? 'Invalid, negative, or zero capacity calculated'
+        : (isNanOrInfDemand ? 'Invalid, NaN, or infinite demand value' : 'Invalid input parameters'),
       inputsUsed
     };
   }
 
-  const rawUtilization = demand / capacity;
-  const precision = options?.requiredPrecision ?? 4;
-  const utilization = Number(rawUtilization.toFixed(precision));
-  const isPass = utilization <= 1.000;
+  // Pure raw DCR calculation - Strict engineering check
+  const rawDCR = demand / capacity;
+  // CRITICAL: isPass is evaluated SOLELY based on the raw unrounded DCR.
+  // Any raw DCR strictly greater than 1.0 is ALWAYS a FAIL. No rounding-induced false PASS!
+  const isPass = rawDCR <= 1.0;
   const status: ResultStatus = isPass ? 'PASS' : 'FAIL';
+
+  // Rounding is strictly for display/presentation
+  const precision = options?.requiredPrecision ?? 4;
+  const utilization = Number(rawDCR.toFixed(precision));
 
   return {
     id,
@@ -152,28 +161,185 @@ export function createCheck(
 }
 
 /**
+ * Aggregates a collection of LimitStateCheck items.
+ * Guarantees that:
+ * 1. An empty or incomplete set of checks yields INCOMPLETE.
+ * 2. Any INVALID_INPUT yields INVALID_INPUT.
+ * 3. Any FAIL yields FAIL.
+ * 4. NOT_APPLICABLE checks are filtered out and NEVER cause a false PASS.
+ * 5. A set containing ONLY NOT_APPLICABLE checks yields NOT_APPLICABLE, not PASS.
+ */
+export function aggregateChecks(checks: LimitStateCheck[]): {
+  isPass: boolean;
+  status: ResultStatus;
+  maxDCR: number;
+  applicableCount: number;
+  failedCount: number;
+} {
+  if (!checks || checks.length === 0) {
+    return {
+      isPass: false,
+      status: 'INCOMPLETE',
+      maxDCR: 0,
+      applicableCount: 0,
+      failedCount: 0
+    };
+  }
+
+  const applicableChecks = checks.filter(c => c.isApplicable && c.status !== 'NOT_APPLICABLE');
+
+  if (applicableChecks.length === 0) {
+    return {
+      isPass: false,
+      status: 'NOT_APPLICABLE',
+      maxDCR: 0,
+      applicableCount: 0,
+      failedCount: 0
+    };
+  }
+
+  let hasInvalid = false;
+  let hasIncomplete = false;
+  let hasFail = false;
+  let maxDCR = 0;
+  let failedCount = 0;
+
+  for (const check of applicableChecks) {
+    if (check.status === 'INVALID_INPUT') {
+      hasInvalid = true;
+      failedCount++;
+    } else if (check.status === 'INCOMPLETE') {
+      hasIncomplete = true;
+      failedCount++;
+    } else if (!check.isPass || check.status === 'FAIL') {
+      hasFail = true;
+      failedCount++;
+    }
+
+    if (Number.isFinite(check.utilization)) {
+      maxDCR = Math.max(maxDCR, check.utilization);
+    }
+  }
+
+  if (hasInvalid) {
+    return {
+      isPass: false,
+      status: 'INVALID_INPUT',
+      maxDCR,
+      applicableCount: applicableChecks.length,
+      failedCount
+    };
+  }
+
+  if (hasIncomplete) {
+    return {
+      isPass: false,
+      status: 'INCOMPLETE',
+      maxDCR,
+      applicableCount: applicableChecks.length,
+      failedCount
+    };
+  }
+
+  if (hasFail || maxDCR > 1.0) {
+    return {
+      isPass: false,
+      status: 'FAIL',
+      maxDCR,
+      applicableCount: applicableChecks.length,
+      failedCount
+    };
+  }
+
+  return {
+    isPass: true,
+    status: 'PASS',
+    maxDCR,
+    applicableCount: applicableChecks.length,
+    failedCount: 0
+  };
+}
+
+/**
  * Standard unit converter to internal base units (mm, N, N.mm, MPa)
+ * Strictly distinguishes valid zero from invalid/empty inputs and rejects NaN/Infinity.
  */
 export const Units = {
-  toN: (kN: number): number => (Number.isFinite(kN) ? kN * 1000 : 0),
-  toKN: (N: number): number => (Number.isFinite(N) ? N / 1000 : 0),
-  toNmm: (kNm: number): number => (Number.isFinite(kNm) ? kNm * 1e6 : 0),
-  toKNm: (Nmm: number): number => (Number.isFinite(Nmm) ? Nmm / 1e6 : 0),
-  safeNumber: (val: unknown, fallback: number = 0): number => {
+  /**
+   * Normalizes strings with Persian / Arabic digits, Arabic decimal separator (٫ or .), and thousands separators.
+   * Returns a valid finite number or undefined if invalid/empty.
+   * Does NOT silently coerce invalid values or empty inputs to zero!
+   */
+  normalizeNumber: (val: unknown): number | undefined => {
+    if (val === null || val === undefined) {
+      return undefined;
+    }
     if (typeof val === 'number') {
-      return Number.isFinite(val) ? val : fallback;
+      return Number.isFinite(val) ? val : undefined;
     }
     if (typeof val === 'string') {
-      // Normalize Persian / Arabic digits and strip commas
-      const normalized = val
+      const trimmed = val.trim();
+      if (trimmed === '' || trimmed === '-' || trimmed === '+') {
+        return undefined;
+      }
+      // Normalize Persian digits (۰-۹) and Arabic digits (٠-٩)
+      let normalized = trimmed
         .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))
         .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0))
-        .replace(/,/g, '')
-        .trim();
+        .replace(/[\u066B]/g, '.') // Arabic decimal separator ٫
+        .replace(/,/g, '') // strip English comma thousands separator
+        .replace(/[\u066C]/g, ''); // strip Arabic thousands separator ٬
+
       const num = Number(normalized);
-      return Number.isFinite(num) ? num : fallback;
+      return Number.isFinite(num) ? num : undefined;
     }
-    return fallback;
+    return undefined;
+  },
+
+  /**
+   * Safe parser for optional values with an explicit fallback.
+   * When val is undefined, null, or invalid, returns fallback.
+   * When val is explicitly 0, it faithfully returns 0 (preserves valid zero).
+   */
+  safeNumber: (val: unknown, fallback: number = 0): number => {
+    const parsed = Units.normalizeNumber(val);
+    return parsed !== undefined ? parsed : fallback;
+  },
+
+  /**
+   * Strict parser for mandatory engineering inputs.
+   * Returns a Result containing either the valid finite number or an error.
+   */
+  parseMandatoryNumber: (val: unknown, fieldName: string = 'Field'): { value: number; isValid: true } | { error: string; isValid: false } => {
+    const parsed = Units.normalizeNumber(val);
+    if (parsed === undefined) {
+      return {
+        isValid: false,
+        error: `Invalid numeric value for mandatory input '${fieldName}' (cannot be empty, NaN, or infinite).`
+      };
+    }
+    return {
+      isValid: true,
+      value: parsed
+    };
+  },
+
+  // Conversions with strict finite check (returns undefined if input not finite)
+  toN: (kN: number): number => {
+    if (!Number.isFinite(kN)) throw new TypeError('Units.toN requires a finite number');
+    return kN * 1000;
+  },
+  toKN: (N: number): number => {
+    if (!Number.isFinite(N)) throw new TypeError('Units.toKN requires a finite number');
+    return N / 1000;
+  },
+  toNmm: (kNm: number): number => {
+    if (!Number.isFinite(kNm)) throw new TypeError('Units.toNmm requires a finite number');
+    return kNm * 1e6;
+  },
+  toKNm: (Nmm: number): number => {
+    if (!Number.isFinite(Nmm)) throw new TypeError('Units.toKNm requires a finite number');
+    return Nmm / 1e6;
   }
 };
 

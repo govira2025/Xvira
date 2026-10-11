@@ -42,6 +42,8 @@ export interface ValidationResult {
   fieldErrors: Record<string, string>;
 }
 
+import { Units } from '../core/contracts/limitState';
+
 /**
  * Safely parse and validate a numeric input string or number
  */
@@ -60,27 +62,16 @@ export function validateNumericInput(
     };
   }
 
-  // Check for invalid string characters
-  if (typeof rawVal === 'string') {
-    const trimmed = rawVal.trim();
-    if (trimmed === '' || !/^-?\d*(\.\d+)?$/.test(trimmed) || trimmed === '-') {
-      return {
-        isValid: false,
-        value: min,
-        errorMessage: lang === 'fa' ? 'لطفاً یک عدد معتبر وارد کنید' : 'Please enter a valid number'
-      };
-    }
-  }
-
-  const num = Number(rawVal);
-  if (isNaN(num) || !isFinite(num)) {
+  const normalized = Units.normalizeNumber(rawVal);
+  if (normalized === undefined) {
     return {
       isValid: false,
       value: min,
-      errorMessage: lang === 'fa' ? 'مقدار عددی نامعتبر است (NaN)' : 'Invalid numeric value (NaN)'
+      errorMessage: lang === 'fa' ? 'مقدار عددی نامعتبر است (لطفاً یک عدد معتبر وارد کنید)' : 'Invalid numeric value (Please enter a valid finite number)'
     };
   }
 
+  const num = normalized;
   if (!allowNegative && num <= 0) {
     return {
       isValid: false,
@@ -222,27 +213,27 @@ export function validateDesignLoads(
   const fieldErrors: Record<string, string> = {};
   const isFa = lang === 'fa';
 
-  if (loads.shearForce !== undefined) {
-    const vu = Number(loads.shearForce);
-    if (isNaN(vu) || !isFinite(vu) || vu < 0) {
+  if (loads.shearForce !== undefined && loads.shearForce !== null && loads.shearForce !== '') {
+    const vu = Units.normalizeNumber(loads.shearForce);
+    if (vu === undefined || vu < 0) {
       fieldErrors['shearForce'] = isFa
         ? 'نیروی برشی طراحی (Vu) باید یک عدد نامنفی معتبر باشد.'
         : 'Design shear force (Vu) must be a valid non-negative number.';
     }
   }
 
-  if (loads.momentForce !== undefined) {
-    const mu = Number(loads.momentForce);
-    if (isNaN(mu) || !isFinite(mu) || mu < 0) {
+  if (loads.momentForce !== undefined && loads.momentForce !== null && loads.momentForce !== '') {
+    const mu = Units.normalizeNumber(loads.momentForce);
+    if (mu === undefined || mu < 0) {
       fieldErrors['momentForce'] = isFa
         ? 'لنگر خمشی طراحی (Mu) باید یک عدد نامنفی معتبر باشد.'
         : 'Design moment (Mu) must be a valid non-negative number.';
     }
   }
 
-  if (loads.axialForce !== undefined) {
-    const pu = Number(loads.axialForce);
-    if (isNaN(pu) || !isFinite(pu)) {
+  if (loads.axialForce !== undefined && loads.axialForce !== null && loads.axialForce !== '') {
+    const pu = Units.normalizeNumber(loads.axialForce);
+    if (pu === undefined) {
       fieldErrors['axialForce'] = isFa
         ? 'نیروی محوری (Pu) باید یک عدد معتبر باشد.'
         : 'Axial force (Pu) must be a valid number.';
