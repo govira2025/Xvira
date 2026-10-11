@@ -1,6 +1,7 @@
 import { MomentCalcInput } from './types_moment';
-import { CalcResult, CalculationStep, Language } from './types';
+import { CalcResult, CalculationStep, Language, LimitStateResult } from './types';
 import { isValidDimensions, createInvalidCalcResult } from './utils/validationRules';
+import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './core/calculations/provenanceGenerator';
 
 /**
  * Commercial-Grade AISC 360-16 & AISC 358-16 Moment Connection Calculation Engine
@@ -39,6 +40,7 @@ export const calculateMomentConnection = (
   }
 
   const steps: CalculationStep[] = [];
+  const limitStates: LimitStateResult[] = [];
   const messages: { id: string; text: string; isPass: boolean; suggestion?: string; }[] = [];
   let maxUtilization = 0;
   const isLRFD = input.designMethod !== 'ASD';
@@ -142,6 +144,20 @@ export const calculateMomentConnection = (
     capacity: cap_flb / 1000
   });
 
+  limitStates.push({
+    id: 'col_flange_local_bending',
+    title: isFa ? 'خمش موضعی بال ستون (Column Flange Local Bending)' : 'Column Flange Local Bending (AISC J10.1)',
+    codeReference: 'AISC 360-16 Eq. J10-1',
+    demand: Number((P_uf / 1000).toFixed(2)),
+    nominalCapacity: Number((Rn_flb / 1000).toFixed(2)),
+    phi: isLRFD ? phi_flb : 1 / omega_flb,
+    designCapacity: Number((cap_flb / 1000).toFixed(2)),
+    dcr: Number(ur_flb.toFixed(3)),
+    status: ur_flb <= 1.0 ? 'PASS' : 'FAIL',
+    formulaLatex: `R_n = 6.25 F_{yc} t_{fc}^2 = ${(Rn_flb / 1000).toFixed(1)} \\text{ kN}`,
+    assumptions: isFa ? 'انتقال بار متمرکز کششی بال تیر به بال ستون' : 'Concentrated tension force transfer from beam flange'
+  });
+
   // =========================================================================
   // 4. COLUMN WEB LOCAL YIELDING (AISC 360-16 Section J10.2)
   // Check concentrated bearing load from beam flange
@@ -168,6 +184,20 @@ export const calculateMomentConnection = (
     ratio: ur_wly,
     demand: P_uf / 1000,
     capacity: cap_wly / 1000
+  });
+
+  limitStates.push({
+    id: 'col_web_local_yielding',
+    title: isFa ? 'تسلیم موضعی جان ستون (Column Web Local Yielding)' : 'Column Web Local Yielding (AISC J10.2)',
+    codeReference: 'AISC 360-16 Eq. J10-2',
+    demand: Number((P_uf / 1000).toFixed(2)),
+    nominalCapacity: Number((Rn_wly / 1000).toFixed(2)),
+    phi: isLRFD ? phi_wly : 1 / omega_wly,
+    designCapacity: Number((cap_wly / 1000).toFixed(2)),
+    dcr: Number(ur_wly.toFixed(3)),
+    status: ur_wly <= 1.0 ? 'PASS' : 'FAIL',
+    formulaLatex: `R_n = F_{yc} t_{wc} (5 k_c + N) = ${(Rn_wly / 1000).toFixed(1)} \\text{ kN}`,
+    assumptions: `N = ${N_bearing.toFixed(1)} mm, k = ${k_c.toFixed(1)} mm`
   });
 
   // =========================================================================
@@ -201,6 +231,20 @@ export const calculateMomentConnection = (
     ratio: ur_wcr,
     demand: P_uf / 1000,
     capacity: cap_wcr / 1000
+  });
+
+  limitStates.push({
+    id: 'col_web_local_crippling',
+    title: isFa ? 'لهیدگی جان ستون (Column Web Local Crippling)' : 'Column Web Local Crippling (AISC J10.3)',
+    codeReference: 'AISC 360-16 Eq. J10-4',
+    demand: Number((P_uf / 1000).toFixed(2)),
+    nominalCapacity: Number((Rn_wcr / 1000).toFixed(2)),
+    phi: isLRFD ? phi_wcr : 1 / omega_wcr,
+    designCapacity: Number((cap_wcr / 1000).toFixed(2)),
+    dcr: Number(ur_wcr.toFixed(3)),
+    status: ur_wcr <= 1.0 ? 'PASS' : 'FAIL',
+    formulaLatex: `R_n = 0.80 t_{wc}^2 \\left[ 1 + 3\\left(\\frac{N}{d_c}\\right)\\left(\\frac{t_{wc}}{t_{fc}}\\right)^{1.5} \\right] \\sqrt{\\frac{E F_{yc} t_{fc}}{t_{wc}}} = ${(Rn_wcr / 1000).toFixed(1)} \\text{ kN}`,
+    assumptions: `N/d_c = ${(N_over_dc).toFixed(3)}`
   });
 
   // =========================================================================
@@ -278,6 +322,20 @@ export const calculateMomentConnection = (
     capacity: cap_pz / 1000
   });
 
+  limitStates.push({
+    id: 'panel_zone_shear',
+    title: isFa ? 'برش چشمه اتصال ستون (Panel Zone Web Shear)' : 'Panel Zone Web Shear (AISC J10.6)',
+    codeReference: 'AISC 360-16 Eq. J10-9/J10-10',
+    demand: Number((V_pz_demand / 1000).toFixed(2)),
+    nominalCapacity: Number((Rn_pz / 1000).toFixed(2)),
+    phi: isLRFD ? phi_pz : 1 / omega_pz,
+    designCapacity: Number((cap_pz / 1000).toFixed(2)),
+    dcr: Number(ur_pz.toFixed(3)),
+    status: ur_pz <= 1.0 ? 'PASS' : 'FAIL',
+    formulaLatex: `V_{pz} = P_{uf} - V_c = ${(V_pz_demand / 1000).toFixed(1)} \\text{ kN} \\le ${(cap_pz / 1000).toFixed(1)} \\text{ kN}`,
+    assumptions: `V_c = ${(V_col / 1000).toFixed(1)} kN, P_r/P_y = ${Pr_over_Py.toFixed(3)}`
+  });
+
   // =========================================================================
   // 6.5. WEB DOUBLER PLATE SIZING (AISC 360-16 J10.6, J10.9 & INBC 10-3-9-2)
   // =========================================================================
@@ -340,6 +398,20 @@ export const calculateMomentConnection = (
     ratio: ur_v_beam,
     demand: V_u,
     capacity: cap_v_beam / 1000
+  });
+
+  limitStates.push({
+    id: 'beam_web_shear',
+    title: isFa ? 'ظرفیت برشی جان تیر (Beam Web Shear)' : 'Beam Web Shear Capacity (AISC G2.1)',
+    codeReference: 'AISC 360-16 Eq. G2-1',
+    demand: Number((V_u).toFixed(2)),
+    nominalCapacity: Number((Vn_beam / 1000).toFixed(2)),
+    phi: isLRFD ? phi_v : 1 / omega_v,
+    designCapacity: Number((cap_v_beam / 1000).toFixed(2)),
+    dcr: Number(ur_v_beam.toFixed(3)),
+    status: ur_v_beam <= 1.0 ? 'PASS' : 'FAIL',
+    formulaLatex: `V_n = 0.60 F_y A_w C_{v1} = ${(Vn_beam / 1000).toFixed(1)} \\text{ kN}`,
+    assumptions: `h/t_w = ${web_slenderness.toFixed(1)}, C_{v1} = ${Cv1.toFixed(2)}`
   });
 
   // =========================================================================
@@ -456,94 +528,368 @@ export const calculateMomentConnection = (
 
   } else if (input.connectionType === 'EndPlate') {
     // -----------------------------------------------------------------------
-    // END-PLATE: 8.4 DYNAMIC BOLT TENSILE DEMAND & CAPACITY (C-04 RESOLUTION)
-    // AISC 360-16 Section J3 & AISC Design Guide 4 / AISC 358-16 Chapter 6
+    // END-PLATE: RIGOROUS AISC 358-16 CHAPTER 6 & AISC DESIGN GUIDE 4 & 16
     // -----------------------------------------------------------------------
-    const bolt_d = input.boltDiameter || 24; // mm
-    const bolt_grade = input.boltGrade || 'A325';
-    // Dynamic Fnt based on grade
-    let Fnt = 620; // Default A325 / 8.8
+    const endPlateConfig = input.endPlateType || '4E'; // '4E' | '4ES' | '8ES' | 'flush'
+    const bolt_d = input.endPlateBoltDiameter || input.boltDiameter || 24; // mm
+    const bolt_grade = input.endPlateBoltGrade || input.boltGrade || 'A325';
+    
+    // Bolt hole diameter per AISC Table J3.3
+    const hole_d = bolt_d <= 24 ? bolt_d + 2 : bolt_d + 3; // mm
+
+    // Bolt tensile and shear capacities per grade (AISC Table J3.2)
+    let Fnt = 620; // Default A325 / 8.8 (MPa)
+    let Fnv = 372; // Default A325-N (threads included in shear plane) (MPa)
     if (bolt_grade.includes('A490') || bolt_grade.includes('10.9')) {
       Fnt = 780;
+      Fnv = 469;
     } else if (bolt_grade.includes('8.8') || bolt_grade.includes('Gr8.8')) {
       Fnt = 650;
+      Fnv = 375;
     } else if (bolt_grade.includes('A325')) {
       Fnt = 620;
+      Fnv = 372;
     }
 
     const Ab_single = (Math.PI * Math.pow(bolt_d, 2)) / 4; // mm2
-    const n_tension_bolts = input.boltCount || 4; // 4-bolt extended typical
-    const T_bolt_demand = P_uf / n_tension_bolts; // N per bolt
 
-    const phi_t_bolt = 0.75;
-    const omega_t_bolt = 2.00;
-    const Rn_bolt_tension = Fnt * Ab_single; // N
-    const cap_bolt_tension = isLRFD ? phi_t_bolt * Rn_bolt_tension : Rn_bolt_tension / omega_t_bolt;
-    const ur_bolt_tension = T_bolt_demand / cap_bolt_tension;
-    maxUtilization = Math.max(maxUtilization, ur_bolt_tension);
+    // Geometry of end-plate
+    const b_p = input.endPlateWidth || input.plateWidth || Math.max(b_fb + 40, 200); // Plate width (mm)
+    const p_fo = input.boltPitchPf || input.boltPitch || 50; // Distance from beam flange outer face to bolt center (mm)
+    const p_fi = input.boltPitchPf || input.boltPitch || 50; // Distance from beam flange inner face to bolt center (mm)
+    const p_b = input.boltPitchPb || 75; // Pitch between rows in 8ES (mm)
+    const g = input.boltGaugeG || input.boltGage || Math.max(b_fb * 0.55, 100); // Transverse bolt gage (mm)
+    const Fyp_plate = input.materialYield || 345; // Plate yield stress (MPa)
+    const Fup_plate = input.materialUltimate || 450; // Plate ultimate stress (MPa)
 
-    steps.push({
-      title: isFa ? `کشش پیچ‌های فلنج کششی (Bolt Tensile Strength - M${bolt_d} ${bolt_grade})` : `Bolt Tensile Strength (M${bolt_d} ${bolt_grade} - AISC J3)`,
-      description: isFa 
-        ? `محاسبه کشش وارده به هر پیچ در گروه ${n_tension_bolts} تایی و کنترل مقاومت کششی با F_nt = ${Fnt} MPa.` 
-        : `Tension demand per bolt in ${n_tension_bolts}-bolt tension group against nominal tensile capacity F_nt = ${Fnt} MPa.`,
-      formula: 'r_{ut} = \\frac{P_{uf}}{n_b} \\le \\phi F_{nt} A_b',
-      substitution: `r_{ut} = ${(T_bolt_demand/1000).toFixed(1)} \\text{ kN} \\le ${(cap_bolt_tension/1000).toFixed(1)} \\text{ kN}`,
-      result: `${isLRFD ? '\\phi r_n' : 'r_n / \\Omega'} = ${(cap_bolt_tension/1000).toFixed(1)} \\text{ kN}`,
-      codeReference: 'AISC 360-16 Eq. J3-1 & AISC 358 Table 6.1',
-      isPass: ur_bolt_tension <= 1.0,
-      suggestion: ur_bolt_tension <= 1.0 ? undefined : (isFa ? 'افزایش سایز پیچ یا استفاده از رده مقاومتی بالاتر (A490 یا 10.9)' : 'Increase bolt diameter or use Grade 10.9 / A490 bolts'),
-      ratio: ur_bolt_tension,
-      demand: T_bolt_demand / 1000,
-      capacity: cap_bolt_tension / 1000
-    });
+    // Number of tension bolts per flange:
+    // 4E / 4ES: 4 tension bolts (2 outside, 2 inside)
+    // 8ES: 8 tension bolts (4 outside in 2 rows, 4 inside in 2 rows)
+    // flush: 2 tension bolts (inside flange)
+    let n_tension_bolts = 4;
+    let n_total_bolts = 8;
+    if (endPlateConfig === '8ES') {
+      n_tension_bolts = 8;
+      n_total_bolts = 16;
+    } else if (endPlateConfig === 'flush') {
+      n_tension_bolts = 2;
+      n_total_bolts = 4;
+    } else {
+      n_tension_bolts = 4;
+      n_total_bolts = 8;
+    }
 
-    // -----------------------------------------------------------------------
-    // END-PLATE: 8.5 YIELD-LINE THEORY & PRYING ACTION (C-04 RESOLUTION)
-    // AISC Design Guide 4 (Table 3.1) & AISC 358-16 Equations 6.5-1 to 6.5-4
-    // -----------------------------------------------------------------------
-    const b_p = input.plateWidth || Math.max(b_fb + 40, 200); // Plate width (mm)
-    const p_fo = input.boltPitch || 50; // Distance from beam flange outer face to bolt center (mm)
-    const p_fi = input.boltPitch || 50; // Distance from beam flange inner face to bolt center (mm)
-    const g = input.boltGage || Math.max(b_fb * 0.55, 100); // Bolt transverse gage (mm)
-
-    // Yield line mechanism parameter Y for 4E Unstiffened (AISC DG4 Table 3.1):
+    // Yield-Line Mechanism Parameter Yp per AISC 358-16 / AISC DG4 & DG16
     const s_dist = 0.5 * Math.sqrt(b_p * g);
-    const h1 = d_b + p_fo - t_fb / 2;
-    const h0_arm = d_b - t_fb - p_fi - t_fb / 2;
+    let Y_mechanism = 0;
+    let configLabel = '4E Unstiffened';
 
-    const Y_mechanism = (b_p / 2) * (h1 * (1 / p_fo + 1 / s_dist) + h0_arm * (1 / p_fi)) + (2 / g) * (h1 * (p_fo + s_dist));
-    
+    if (endPlateConfig === '4E') {
+      configLabel = '4E Unstiffened (AISC 358 Sec 6.5)';
+      const h1 = d_b + p_fo - t_fb / 2;
+      const h0_arm = d_b - t_fb - p_fi - t_fb / 2;
+      Y_mechanism = (b_p / 2) * (h1 * (1 / p_fo + 1 / s_dist) + h0_arm * (1 / p_fi)) + (2 / g) * (h1 * (p_fo + s_dist));
+    } else if (endPlateConfig === '4ES') {
+      configLabel = '4ES Stiffened (AISC 358 Sec 6.5 / DG4)';
+      const h1 = d_b + p_fo - t_fb / 2;
+      const h0_arm = d_b - t_fb - p_fi - t_fb / 2;
+      Y_mechanism = (b_p / 2) * (h1 * (1 / p_fo) + h0_arm * (1 / p_fi + 1 / s_dist)) + (2 / g) * (h1 * p_fo + h0_arm * (p_fi + s_dist));
+    } else if (endPlateConfig === '8ES') {
+      configLabel = '8ES Stiffened (AISC 358 Sec 6.6)';
+      const h1 = d_b + p_fo + p_b - t_fb / 2;
+      const h2 = d_b + p_fo - t_fb / 2;
+      const h3 = d_b - t_fb - p_fi - t_fb / 2;
+      const h4 = d_b - t_fb - p_fi - p_b - t_fb / 2;
+      Y_mechanism = (b_p / 2) * (h1 * (1 / (2 * p_fo)) + h2 * (1 / p_fo) + h3 * (1 / p_fi) + h4 * (1 / (2 * p_fi))) + (2 / g) * (h1 * p_fo + h2 * p_fo + h3 * p_fi + h4 * p_fi);
+    } else {
+      configLabel = 'Flush End-Plate (AISC DG 16)';
+      const h0_arm = d_b - t_fb - p_fi - t_fb / 2;
+      Y_mechanism = (b_p / 2) * (h0_arm * (1 / p_fi + 1 / s_dist)) + (2 / g) * (h0_arm * (p_fi + s_dist));
+    }
+
+    // Required plate thickness to prevent yield-line mechanism (AISC 358 Eq. 6.5-3 / DG4 Eq. 3.3)
     const phi_b_plate = 0.90;
     const omega_b_plate = 1.67;
-    const Fyp_plate = input.materialYield || 345;
-
-    // Required plate thickness to prevent yield mechanism without prying
     const tp_req = Math.sqrt((1.11 * M_req) / (isLRFD ? phi_b_plate * Fyp_plate * Y_mechanism : (Fyp_plate / omega_b_plate) * Y_mechanism));
-    const tp_provided = input.plateThickness || Math.max(Math.ceil(tp_req / 5) * 5, 20); // mm
+    const tp_provided = input.endPlateThickness || input.plateThickness || Math.max(Math.ceil(tp_req / 5) * 5, 20); // mm
 
     const ur_plate_flexure = tp_req / tp_provided;
     maxUtilization = Math.max(maxUtilization, ur_plate_flexure);
 
-    // Prying action evaluation
-    const isThickPlateNoPrying = tp_provided >= tp_req;
-
     steps.push({
-      title: isFa ? 'خمش ورق انتهایی بر اساس تئوری خطوط تسلیم (Yield-Line Theory)' : 'End-Plate Flexural Yielding (AISC DG4 / 358)',
+      title: isFa ? `خمش ورق انتهایی بر اساس تئوری خطوط تسلیم (${configLabel})` : `End-Plate Flexural Yielding (${configLabel})`,
       description: isFa 
-        ? `محاسبه دقیق پارامتر خطوط تسلیم (Y = ${Y_mechanism.toFixed(0)} mm) و ضخامت لازم جهت جلوگیری از عملکرد اهرمی (Prying Action).` 
-        : `Rigorous 4E yield-line mechanism (Y = ${Y_mechanism.toFixed(0)} mm). Thick plate behavior verified (no prying amplification if tp >= tp,req).`,
-      formula: 't_{p,req} = \\sqrt{\\frac{1.11 M_u}{\\phi F_y Y}} \\le t_{p,prov}',
-      substitution: `t_{p,req} = ${tp_req.toFixed(1)} \\text{ mm} \\le t_{p,prov} = ${tp_provided.toFixed(1)} \\text{ mm}`,
-      result: isThickPlateNoPrying 
-        ? (isFa ? `رفتار ورق ضخیم تأیید شد (عدم نیاز به تشدید اهرمی)` : `Thick plate behavior verified (tp = ${tp_provided} mm)`) 
-        : (isFa ? `نیاز به بررسی اثر اهرمی (Prying Action)` : `Thin plate behavior - Prying amplification applies`),
-      codeReference: 'AISC Design Guide 4 Table 3.1 & AISC 358-16 Eq. 6.5-1',
+        ? `محاسبه دقیق پارامتر مکانیزم خطوط تسلیم (Y_p = ${Y_mechanism.toFixed(0)} mm) و کنترل ضخامت ورق انتهایی جهت جلوگیری از تسلیم خمش.` 
+        : `Rigorous yield-line mechanism parameter Y_p = ${Y_mechanism.toFixed(0)} mm per AISC 358-16 / Design Guide 4 & 16.`,
+      formula: 't_{p,req} = \\sqrt{\\frac{1.11 M_u}{\\phi F_y Y_p}} \\le t_{p,prov}',
+      substitution: `t_{p,req} = \\sqrt{\\frac{1.11 \\times ${(M_u).toFixed(1)} \\times 10^6}{${phi_b_plate} \\times ${Fyp_plate} \\times ${Y_mechanism.toFixed(0)}}} = ${tp_req.toFixed(1)} \\text{ mm} \\le t_{p,prov} = ${tp_provided.toFixed(1)} \\text{ mm}`,
+      result: `${isFa ? 'ضخامت مورد نیاز:' : 'Req. Thickness:'} ${tp_req.toFixed(1)} mm \\le ${tp_provided.toFixed(1)} mm (DCR = ${ur_plate_flexure.toFixed(2)})`,
+      codeReference: 'AISC 358-16 Chapter 6 & AISC DG 4 / DG 16',
       isPass: ur_plate_flexure <= 1.0,
       suggestion: ur_plate_flexure <= 1.0 ? undefined : (isFa ? `افزایش ضخامت اندپلیت به حداقل ${Math.ceil(tp_req)} میلی‌متر` : `Increase end-plate thickness to >= ${Math.ceil(tp_req)} mm`),
       ratio: ur_plate_flexure,
       demand: tp_req,
       capacity: tp_provided
+    });
+
+    limitStates.push({
+      id: 'end_plate_flexural_yielding',
+      title: isFa ? `خمش ورق انتهایی (${configLabel})` : `End-Plate Flexural Yielding (${configLabel})`,
+      codeReference: 'AISC 358-16 Chapter 6 & AISC DG 4/16',
+      demand: Number(tp_req.toFixed(2)),
+      nominalCapacity: Number(tp_provided.toFixed(2)),
+      phi: isLRFD ? phi_b_plate : 1 / omega_b_plate,
+      designCapacity: Number(tp_provided.toFixed(2)),
+      dcr: Number(ur_plate_flexure.toFixed(3)),
+      status: ur_plate_flexure <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `t_{p,req} = \\sqrt{\\frac{1.11 M_u}{\\phi F_y Y_p}} = ${tp_req.toFixed(1)} \\text{ mm} \\le t_p = ${tp_provided.toFixed(1)} \\text{ mm}`,
+      assumptions: `Y_p = ${Y_mechanism.toFixed(0)} mm, g = ${g.toFixed(0)} mm, b_p = ${b_p.toFixed(0)} mm`
+    });
+
+    // -----------------------------------------------------------------------
+    // RIGOROUS PRYING ACTION EVALUATION (AISC 360-16 Section J3.6 & AISC Manual Part 9)
+    // -----------------------------------------------------------------------
+    const B_applied = P_uf / n_tension_bolts; // N per tension bolt
+    const b_dist = p_fi - t_fb / 2; // Distance from bolt line to weld / flange face (mm)
+    const edge_p = (b_p - g) / 2; // Distance from bolt line to edge of plate (mm)
+    const a_dist = Math.min(edge_p, 1.25 * b_dist); // a capped at 1.25 * b per AISC Manual Part 9
+    const b_prime = Math.max(b_dist - bolt_d / 2, 5); // mm
+    const a_prime = a_dist + bolt_d / 2; // mm
+    const rho = b_prime / a_prime;
+
+    const p_trib = b_p / 2; // Tributary length per bolt along yield line (mm)
+    const delta = Math.max(0.05, 1 - hole_d / p_trib); // Ratio of net to gross area along bolt line
+
+    const phi_t_bolt = 0.75;
+    const omega_t_bolt = 2.00;
+    const Rn_bolt_tension = Fnt * Ab_single; // N per bolt
+    const B_cap_no_prying = isLRFD ? phi_t_bolt * Rn_bolt_tension : Rn_bolt_tension / omega_t_bolt;
+
+    // Thickness tc to prevent prying action per AISC Manual Part 9 Eq. 9-20:
+    const tc_no_prying = Math.sqrt((4.0 * B_applied * b_prime) / (phi_b_plate * Fyp_plate * p_trib));
+
+    let q_prying = 0; // Prying force per bolt (N)
+    let alpha_prime = 0;
+    const isThickPlate = tp_provided >= tc_no_prying;
+
+    if (!isThickPlate && B_applied > 0) {
+      const tc_ratio_sq = Math.pow(tc_no_prying / tp_provided, 2);
+      alpha_prime = (1 / (delta * (1 + rho))) * (tc_ratio_sq - 1);
+      const alpha_used = Math.min(Math.max(alpha_prime, 0), 1.0);
+      q_prying = B_applied * delta * alpha_used * rho * Math.pow(tp_provided / tc_no_prying, 2);
+    }
+
+    const T_bolt_total = B_applied + q_prying; // Total tension demand on bolt with prying (N)
+    const ur_bolt_tension = T_bolt_total / B_cap_no_prying;
+    maxUtilization = Math.max(maxUtilization, ur_bolt_tension);
+
+    steps.push({
+      title: isFa 
+        ? `کشش پیچ‌ها و تحلیل اثر اهرمی (Prying Action - ${n_tension_bolts} عدد پیچ M${bolt_d} ${bolt_grade})` 
+        : `Bolt Tension & Prying Action (${n_tension_bolts}x M${bolt_d} ${bolt_grade} - AISC Manual Part 9)`,
+      description: isFa 
+        ? (isThickPlate 
+            ? `رفتار ورق ضخیم (t_p \\ge t_c = ${tc_no_prying.toFixed(1)} mm)؛ نیروی اهرمی صفر است (Q = 0).` 
+            : `رفتار ورق با انعطاف؛ ایجاد نیروی اهرمی Q = ${(q_prying/1000).toFixed(1)} kN بر روی هر پیچ (افزایش کشش کل به ${(T_bolt_total/1000).toFixed(1)} kN).`) 
+        : (isThickPlate 
+            ? `Thick plate behavior (tp >= tc = ${tc_no_prying.toFixed(1)} mm). No prying force develops (Q = 0).` 
+            : `Prying action active: Q = ${(q_prying/1000).toFixed(1)} kN per bolt amplifying total tension to ${(T_bolt_total/1000).toFixed(1)} kN.`),
+      formula: 'T_{total} = B + Q, \\quad t_c = \\sqrt{\\frac{4 B b\'}{\\phi F_y p}}, \\quad Q = B \\delta \\alpha\' \\rho \\left(\\frac{t_p}{t_c}\\right)^2',
+      substitution: `B = ${(B_applied/1000).toFixed(1)} \\text{ kN}, \\quad t_c = ${tc_no_prying.toFixed(1)} \\text{ mm}, \\quad Q = ${(q_prying/1000).toFixed(1)} \\text{ kN} \\implies T_{total} = ${(T_bolt_total/1000).toFixed(1)} \\text{ kN} \\le ${(B_cap_no_prying/1000).toFixed(1)} \\text{ kN}`,
+      result: `${isLRFD ? '\\phi R_{nt}' : 'R_{nt}/\\Omega'} = ${(B_cap_no_prying/1000).toFixed(1)} \\text{ kN} \\quad (DCR = ${ur_bolt_tension.toFixed(2)})`,
+      codeReference: 'AISC 360-16 Sec. J3.6 & AISC Manual Part 9',
+      isPass: ur_bolt_tension <= 1.0,
+      suggestion: ur_bolt_tension <= 1.0 ? undefined : (isFa ? 'افزایش سایز پیچ یا ضخامت ورق انتهایی جهت حذف اثر اهرمی' : 'Increase bolt diameter or plate thickness to eliminate prying action'),
+      ratio: ur_bolt_tension,
+      demand: T_bolt_total / 1000,
+      capacity: B_cap_no_prying / 1000
+    });
+
+    limitStates.push({
+      id: 'end_plate_bolt_tension_prying',
+      title: isFa ? `کشش پیچ و اثر اهرمی (${n_tension_bolts} عدد M${bolt_d})` : `Bolt Tension & Prying Action (${n_tension_bolts}x M${bolt_d})`,
+      codeReference: 'AISC 360-16 Sec. J3.6 & Manual Part 9',
+      demand: Number((T_bolt_total / 1000).toFixed(2)),
+      nominalCapacity: Number((Rn_bolt_tension / 1000).toFixed(2)),
+      phi: isLRFD ? phi_t_bolt : 1 / omega_t_bolt,
+      designCapacity: Number((B_cap_no_prying / 1000).toFixed(2)),
+      dcr: Number(ur_bolt_tension.toFixed(3)),
+      status: ur_bolt_tension <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `T_{total} = B + Q = ${(B_applied / 1000).toFixed(1)} + ${(q_prying / 1000).toFixed(1)} = ${(T_bolt_total / 1000).toFixed(1)} \\text{ kN}`,
+      assumptions: isThickPlate ? `ورق ضخیم بدون اثر اهرمی (t_p \\ge t_c = ${tc_no_prying.toFixed(1)} mm)` : `ورق با اثر اهرمی (Q = ${(q_prying / 1000).toFixed(1)} kN, t_c = ${tc_no_prying.toFixed(1)} mm)`
+    });
+
+    // -----------------------------------------------------------------------
+    // BOLT SHEAR & END-PLATE BEARING / TEAROUT (AISC 360-16 Section J3.6, J3.10)
+    // -----------------------------------------------------------------------
+    const n_shear_bolts = n_total_bolts;
+    const V_bolt_demand = V_req / n_shear_bolts; // N per bolt
+    const phi_v_bolt = 0.75;
+    const omega_v_bolt = 2.00;
+    const Rn_bolt_shear = Fnv * Ab_single; // N per bolt
+    const cap_bolt_shear = isLRFD ? phi_v_bolt * Rn_bolt_shear : Rn_bolt_shear / omega_v_bolt;
+    const ur_bolt_shear = V_bolt_demand / cap_bolt_shear;
+    maxUtilization = Math.max(maxUtilization, ur_bolt_shear);
+
+    steps.push({
+      title: isFa ? `برش پیچ‌های اتصال انتهایی (${n_shear_bolts} عدد پیچ M${bolt_d})` : `End-Plate Bolt Shear (${n_shear_bolts}x M${bolt_d} Bolts)`,
+      description: isFa 
+        ? `برش وارد بر هر پیچ ناشی از نیروی برشی تیر (V_u = ${(V_u).toFixed(1)} kN) در برابر مقاومت اسمی F_nv = ${Fnv} MPa.` 
+        : `Shear demand per bolt from factored shear force V_u against nominal bolt shear capacity F_nv = ${Fnv} MPa.`,
+      formula: 'V_{ub} = \\frac{V_u}{n_b} \\le \\phi F_{nv} A_b',
+      substitution: `V_{ub} = \\frac{${(V_req/1000).toFixed(1)}}{${n_shear_bolts}} = ${(V_bolt_demand/1000).toFixed(1)} \\text{ kN} \\le ${(cap_bolt_shear/1000).toFixed(1)} \\text{ kN}`,
+      result: `${isLRFD ? '\\phi R_{nv}' : 'R_{nv}/\\Omega'} = ${(cap_bolt_shear/1000).toFixed(1)} \\text{ kN} \\quad (DCR = ${ur_bolt_shear.toFixed(2)})`,
+      codeReference: 'AISC 360-16 Eq. J3-1',
+      isPass: ur_bolt_shear <= 1.0,
+      suggestion: ur_bolt_shear <= 1.0 ? undefined : (isFa ? 'افزایش قطر یا تعداد پیچ‌های اتصال' : 'Increase bolt diameter or count'),
+      ratio: ur_bolt_shear,
+      demand: V_bolt_demand / 1000,
+      capacity: cap_bolt_shear / 1000
+    });
+
+    limitStates.push({
+      id: 'end_plate_bolt_shear',
+      title: isFa ? `برش پیچ‌های اندپلیت (${n_shear_bolts} عدد M${bolt_d})` : `End-Plate Bolt Shear (${n_shear_bolts}x M${bolt_d})`,
+      codeReference: 'AISC 360-16 Eq. J3-1',
+      demand: Number((V_bolt_demand / 1000).toFixed(2)),
+      nominalCapacity: Number((Rn_bolt_shear / 1000).toFixed(2)),
+      phi: isLRFD ? phi_v_bolt : 1 / omega_v_bolt,
+      designCapacity: Number((cap_bolt_shear / 1000).toFixed(2)),
+      dcr: Number(ur_bolt_shear.toFixed(3)),
+      status: ur_bolt_shear <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `V_{ub} = \\frac{V_u}{n_b} = ${(V_bolt_demand / 1000).toFixed(1)} \\text{ kN} \\le ${(cap_bolt_shear / 1000).toFixed(1)} \\text{ kN}`,
+      assumptions: `F_{nv} = ${Fnv} MPa, n_b = ${n_shear_bolts}`
+    });
+
+    // Bolt Bearing & Tearout on End-Plate (AISC 360-16 Section J3.10)
+    const lc_edge = Math.max(5, edge_p - hole_d / 2);
+    const Rn_tearout = 1.2 * lc_edge * tp_provided * Fup_plate; // N
+    const Rn_bearing = 2.4 * bolt_d * tp_provided * Fup_plate; // N
+    const Rn_plate_bearing = Math.min(Rn_tearout, Rn_bearing);
+    const cap_plate_bearing = isLRFD ? 0.75 * Rn_plate_bearing : Rn_plate_bearing / 2.00;
+    const ur_plate_bearing = V_bolt_demand / cap_plate_bearing;
+    maxUtilization = Math.max(maxUtilization, ur_plate_bearing);
+
+    steps.push({
+      title: isFa ? 'لهیدگی و پارگی جداره سوراخ ورق انتهایی (End-Plate Bearing & Tearout)' : 'End-Plate Hole Bearing & Tearout (J3.10)',
+      description: isFa 
+        ? `کنترل لهیدگی جداره و پارگی لبه سوراخ‌های ورق انتهایی با فاصله آزاد l_c = ${lc_edge.toFixed(1)} mm.` 
+        : `Check bearing strength and tearout at bolt holes with clear distance l_c = ${lc_edge.toFixed(1)} mm.`,
+      formula: 'R_n = \\min(1.2 l_c t_p F_u, \\, 2.4 d_b t_p F_u)',
+      substitution: `\\min(1.2 \\times ${lc_edge.toFixed(1)} \\times ${tp_provided} \\times ${Fup_plate}, 2.4 \\times ${bolt_d} \\times ${tp_provided} \\times ${Fup_plate}) = ${(Rn_plate_bearing/1000).toFixed(1)} \\text{ kN}`,
+      result: `${isLRFD ? '\\phi R_n' : 'R_n/\\Omega'} = ${(cap_plate_bearing/1000).toFixed(1)} \\text{ kN} \\quad (DCR = ${ur_plate_bearing.toFixed(2)})`,
+      codeReference: 'AISC 360-16 Eq. J3-6a & J3-6c',
+      isPass: ur_plate_bearing <= 1.0,
+      suggestion: ur_plate_bearing <= 1.0 ? undefined : (isFa ? 'افزایش فاصله لبه یا ضخامت ورق انتهایی' : 'Increase plate edge distance or thickness'),
+      ratio: ur_plate_bearing,
+      demand: V_bolt_demand / 1000,
+      capacity: cap_plate_bearing / 1000
+    });
+
+    limitStates.push({
+      id: 'end_plate_bolt_bearing_tearout',
+      title: isFa ? 'لهیدگی و پارگی سوراخ ورق انتهایی' : 'End-Plate Bolt Hole Bearing & Tearout',
+      codeReference: 'AISC 360-16 Eq. J3-6a/J3-6c',
+      demand: Number((V_bolt_demand / 1000).toFixed(2)),
+      nominalCapacity: Number((Rn_plate_bearing / 1000).toFixed(2)),
+      phi: isLRFD ? 0.75 : 1 / 2.00,
+      designCapacity: Number((cap_plate_bearing / 1000).toFixed(2)),
+      dcr: Number(ur_plate_bearing.toFixed(3)),
+      status: ur_plate_bearing <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `R_n = \\min(1.2 l_c t_p F_u, 2.4 d_b t_p F_u) = ${(Rn_plate_bearing / 1000).toFixed(1)} \\text{ kN}`,
+      assumptions: `l_c = ${lc_edge.toFixed(1)} mm, t_p = ${tp_provided.toFixed(1)} mm`
+    });
+
+    // -----------------------------------------------------------------------
+    // BEAM FLANGE & WEB WELDS TO END-PLATE (AISC 358-16 Section 6.7)
+    // -----------------------------------------------------------------------
+    const flangeWeldType = input.endPlateFlangeWeldType || 'fillet';
+    const a_weld_flange = input.endPlateFlangeWeldSize || Math.max(8, Math.ceil(0.707 * t_fb));
+    const F_EXX = input.weldElectrodeStrength || 485; // MPa (E70XX)
+    let cap_flange_weld = 0;
+    let Rn_flange_weld = 0;
+
+    if (flangeWeldType === 'CJP') {
+      Rn_flange_weld = Fy_b * b_fb * t_fb; // N
+      cap_flange_weld = isLRFD ? 0.90 * Rn_flange_weld : Rn_flange_weld / 1.67;
+    } else {
+      const L_weld_flange = 2 * b_fb; // Fillet weld on both faces of beam flange (outer & inner)
+      Rn_flange_weld = 0.60 * F_EXX * (0.707 * a_weld_flange) * L_weld_flange; // N
+      cap_flange_weld = isLRFD ? 0.75 * Rn_flange_weld : Rn_flange_weld / 2.00;
+    }
+    const ur_flange_weld = P_uf / cap_flange_weld;
+    maxUtilization = Math.max(maxUtilization, ur_flange_weld);
+
+    steps.push({
+      title: isFa 
+        ? `جوش اتصال بال تیر به ورق انتهایی (${flangeWeldType === 'CJP' ? 'شیاری نفوذی CJP' : `گوشه دوطرفه ${a_weld_flange} mm`})` 
+        : `Beam Flange to End-Plate Weld (${flangeWeldType === 'CJP' ? 'CJP Groove' : `Double Fillet ${a_weld_flange} mm`})`,
+      description: isFa 
+        ? `انتقال نیروی کششی بال تیر (P_{uf} = ${(P_uf/1000).toFixed(1)} kN) به ورق انتهایی از طریق جوش.` 
+        : `Transfer full beam flange tension demand P_uf = ${(P_uf/1000).toFixed(1)} kN into end-plate.`,
+      formula: flangeWeldType === 'CJP' ? 'R_n = F_y A_{fb}' : 'R_n = 0.60 F_{EXX} (0.707 a_w) L_w',
+      substitution: flangeWeldType === 'CJP'
+        ? `${Fy_b} \\times (${b_fb} \\times ${t_fb}) = ${(Rn_flange_weld/1000).toFixed(1)} \\text{ kN}`
+        : `0.60 \\times ${F_EXX} \\times (0.707 \\times ${a_weld_flange}) \\times (2 \\times ${b_fb}) = ${(Rn_flange_weld/1000).toFixed(1)} \\text{ kN}`,
+      result: `${isLRFD ? '\\phi R_n' : 'R_n/\\Omega'} = ${(cap_flange_weld/1000).toFixed(1)} \\text{ kN} \\quad (DCR = ${ur_flange_weld.toFixed(2)})`,
+      codeReference: 'AISC 358-16 Section 6.7 & AWS D1.8',
+      isPass: ur_flange_weld <= 1.0,
+      suggestion: ur_flange_weld <= 1.0 ? undefined : (isFa ? 'افزایش بعد جوش گوشه بال یا استفاده از جوش نفوذی CJP' : 'Increase flange fillet weld size or use CJP groove weld'),
+      ratio: ur_flange_weld,
+      demand: P_uf / 1000,
+      capacity: cap_flange_weld / 1000
+    });
+
+    limitStates.push({
+      id: 'end_plate_flange_weld',
+      title: isFa ? `جوش بال تیر به ورق انتهایی (${flangeWeldType})` : `Beam Flange to End-Plate Weld (${flangeWeldType})`,
+      codeReference: 'AISC 358-16 Section 6.7 & AWS D1.8',
+      demand: Number((P_uf / 1000).toFixed(2)),
+      nominalCapacity: Number((Rn_flange_weld / 1000).toFixed(2)),
+      phi: isLRFD ? (flangeWeldType === 'CJP' ? 0.90 : 0.75) : (flangeWeldType === 'CJP' ? 1 / 1.67 : 1 / 2.00),
+      designCapacity: Number((cap_flange_weld / 1000).toFixed(2)),
+      dcr: Number(ur_flange_weld.toFixed(3)),
+      status: ur_flange_weld <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: flangeWeldType === 'CJP' ? `R_n = F_y A_{fb} = ${(Rn_flange_weld / 1000).toFixed(1)} \\text{ kN}` : `R_n = 0.60 F_{EXX} (0.707 a_w) L_w = ${(Rn_flange_weld / 1000).toFixed(1)} \\text{ kN}`,
+      assumptions: flangeWeldType === 'CJP' ? 'CJP Groove Weld' : `Fillet weld a = ${a_weld_flange} mm, L_w = ${(2 * b_fb).toFixed(0)} mm`
+    });
+
+    // Beam Web to End-Plate Weld (Fillet weld on both sides of web)
+    const a_weld_web = input.endPlateWebWeldSize || Math.max(6, Math.ceil(0.707 * t_wb));
+    const L_weld_web = 2 * (d_b - 2 * t_fb); // mm (double side fillet)
+    const Rn_weld_web = 0.60 * F_EXX * (0.707 * a_weld_web) * L_weld_web; // N
+    const cap_web_weld = isLRFD ? 0.75 * Rn_weld_web : Rn_weld_web / 2.00;
+    const ur_web_weld = V_req / cap_web_weld;
+    maxUtilization = Math.max(maxUtilization, ur_web_weld);
+
+    steps.push({
+      title: isFa ? `جوش اتصال جان تیر به ورق انتهایی (گوشه دوطرفه ${a_weld_web} mm)` : `Beam Web to End-Plate Weld (Double Fillet ${a_weld_web} mm)`,
+      description: isFa 
+        ? `تحمل برش طراحی تیر (V_u = ${(V_u).toFixed(1)} kN) توسط جوش گوشه دوطرفه جان.` 
+        : `Resist total factored beam shear V_u with double-sided web fillet welds.`,
+      formula: 'R_n = 0.60 F_{EXX} (0.707 a_w) L_w',
+      substitution: `0.60 \\times ${F_EXX} \\times (0.707 \\times ${a_weld_web}) \\times (2 \\times ${(d_b - 2 * t_fb).toFixed(0)}) = ${(Rn_weld_web/1000).toFixed(1)} \\text{ kN}`,
+      result: `${isLRFD ? '\\phi R_n' : 'R_n/\\Omega'} = ${(cap_web_weld/1000).toFixed(1)} \\text{ kN} \\quad (DCR = ${ur_web_weld.toFixed(2)})`,
+      codeReference: 'AISC 360-16 Section J2.4',
+      isPass: ur_web_weld <= 1.0,
+      suggestion: ur_web_weld <= 1.0 ? undefined : (isFa ? 'افزایش بعد جوش جان تیر' : 'Increase web weld size'),
+      ratio: ur_web_weld,
+      demand: V_u,
+      capacity: cap_web_weld / 1000
+    });
+
+    limitStates.push({
+      id: 'end_plate_web_weld',
+      title: isFa ? `جوش جان تیر به ورق انتهایی (${a_weld_web} mm)` : `Beam Web to End-Plate Weld (${a_weld_web} mm)`,
+      codeReference: 'AISC 360-16 Section J2.4',
+      demand: Number((V_u).toFixed(2)),
+      nominalCapacity: Number((Rn_weld_web / 1000).toFixed(2)),
+      phi: isLRFD ? 0.75 : 1 / 2.00,
+      designCapacity: Number((cap_web_weld / 1000).toFixed(2)),
+      dcr: Number(ur_web_weld.toFixed(3)),
+      status: ur_web_weld <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `R_n = 0.60 F_{EXX} (0.707 a_w) L_w = ${(Rn_weld_web / 1000).toFixed(1)} \\text{ kN}`,
+      assumptions: `a = ${a_weld_web} mm, L_w = ${L_weld_web.toFixed(0)} mm`
     });
 
   } else if (input.connectionType === 'BFP') {
@@ -696,8 +1042,14 @@ export const calculateMomentConnection = (
 
   return {
     isPass,
+    status: isPass ? 'PASS' : 'FAIL',
     utilization: Number(maxUtilization.toFixed(3)),
+    maxDCR: Number(maxUtilization.toFixed(3)),
+    limitStates,
     steps,
-    messages
+    messages,
+    provenance: generateCalculationProvenance(input as any, 'AISC 358-16 / AISC 360-16 / INBC 10 (1401)'),
+    disclaimerFa: ENGINEERING_DISCLAIMER.fa,
+    disclaimerEn: ENGINEERING_DISCLAIMER.en
   };
 };

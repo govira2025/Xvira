@@ -37,7 +37,7 @@ async function startServer() {
   app.all('/api/db/init', async (req, res) => {
     const isProduction = process.env.NODE_ENV === 'production';
     const adminSecret = process.env.DB_ADMIN_SECRET || process.env.ADMIN_SECRET;
-    const providedSecret = req.headers['x-admin-secret'] || req.query.secret;
+    const providedSecret = req.headers['x-admin-secret'];
 
     if (isProduction && (!adminSecret || providedSecret !== adminSecret)) {
       return res.status(403).json({ 

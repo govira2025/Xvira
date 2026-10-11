@@ -15,27 +15,29 @@ export interface Env {
   };
 }
 
-// CORS helper headers
-function corsHeaders(): HeadersInit {
+// CORS helper headers with dynamic Origin echo and restricted methods
+function corsHeaders(request?: Request): HeadersInit {
+  const origin = request ? request.headers.get('Origin') : null;
   return {
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret',
+    'Vary': 'Origin',
   };
 }
 
-function jsonResponse(data: any, status = 200): Response {
+function jsonResponse(data: any, status = 200, request?: Request): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json',
-      ...corsHeaders(),
+      ...corsHeaders(request),
     },
   });
 }
 
-function errorResponse(message: string, status = 400): Response {
-  return jsonResponse({ error: message }, status);
+function errorResponse(message: string, status = 400, request?: Request): Response {
+  return jsonResponse({ error: message }, status, request);
 }
 
 // Helper to extract session or auth user
@@ -94,7 +96,7 @@ export default {
 
           const isProduction = env.ENVIRONMENT === 'production' || (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production');
           const adminSecret = env.DB_ADMIN_SECRET || env.ADMIN_SECRET;
-          const providedSecret = request.headers.get('x-admin-secret') || url.searchParams.get('secret');
+          const providedSecret = request.headers.get('x-admin-secret');
 
           if (isProduction && (!adminSecret || providedSecret !== adminSecret)) {
             return errorResponse('Direct schema initialization over HTTP is restricted in production', 403);

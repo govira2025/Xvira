@@ -4,6 +4,7 @@ import { calculateSpliceConnection } from './core/calculations/spliceEngine';
 import { calculateCopedBeamWebBuckling } from './core/calculations/copedBeamEngine';
 import { calculateBeamConnection, getAvailableColumnSupportWidth, getMinimumBoltPretension } from './core/calculations/beamCalculations';
 import { isValidDimensions, createInvalidCalcResult } from './utils/validationRules';
+import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './core/calculations/provenanceGenerator';
 
 // Simplified AISC 360-16 calculation engine
 export const calculateConnection = (input: CalcInput, lang: Language): CalcResult => {
@@ -1617,6 +1618,7 @@ export const calculateConnection = (input: CalcInput, lang: Language): CalcResul
 
   return {
     isPass,
+    status: isPass ? 'PASS' : 'FAIL',
     utilization: finalMaxDCR,
     maxDCR: finalMaxDCR,
     criticalFailureMode: beamRigorous.governingLimitState,
@@ -1632,7 +1634,10 @@ export const calculateConnection = (input: CalcInput, lang: Language): CalcResul
     angleShearCapacity: beamRigorous.angleShearCapacity || angleShearCapacity,
     copedBeamResults: beamRigorous.copedBeamResults || copedBeamResults,
     messages: [...messages, ...beamRigorous.messages.filter(m => !messages.some(ex => ex.id === m.id))],
-    steps: [...steps, ...beamRigorous.steps.filter(s => !steps.some(ex => ex.title === s.title))]
+    steps: [...steps, ...beamRigorous.steps.filter(s => !steps.some(ex => ex.title === s.title))],
+    provenance: generateCalculationProvenance(input, input.designCode === 'INBC' ? 'INBC Part 10 (1401 Edition)' : 'AISC 360-16'),
+    disclaimerFa: ENGINEERING_DISCLAIMER.fa,
+    disclaimerEn: ENGINEERING_DISCLAIMER.en
   };
 };
 

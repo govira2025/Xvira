@@ -111,6 +111,19 @@ function calculateResultForInput(inp: CalcInput, lang: Language): CalcResult | n
         plateWidth: inp.plateProfile?.b || (inp.plateProfile as any)?.w,
         plateLength: inp.plateProfile?.h || (inp.plateProfile as any)?.l,
         weldSize: inp.weldSize,
+        endPlateType: inp.endPlateType,
+        endPlateThickness: inp.endPlateThickness,
+        endPlateWidth: inp.endPlateWidth,
+        endPlateHeight: inp.endPlateHeight,
+        endPlateExtension: inp.endPlateExtension,
+        endPlateBoltGrade: inp.endPlateBoltGrade,
+        endPlateBoltDiameter: inp.endPlateBoltDiameter,
+        boltPitchPf: inp.boltPitchPf,
+        boltGaugeG: inp.boltGaugeG,
+        boltPitchPb: inp.boltPitchPb,
+        endPlateFlangeWeldType: inp.endPlateFlangeWeldType,
+        endPlateFlangeWeldSize: inp.endPlateFlangeWeldSize,
+        endPlateWebWeldSize: inp.endPlateWebWeldSize,
       }, lang);
     }
     return calculateConnection(inp, lang);

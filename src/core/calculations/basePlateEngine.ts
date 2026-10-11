@@ -1,6 +1,7 @@
 import { CalcInput, CalcResult, CalculationStep, Language, BasePlateResultDetails } from '../../types';
 import { isValidDimensions, createInvalidCalcResult } from '../../utils/validationRules';
 import { calculateBasePlate, getAnchorBoltProperties as getBasePlateAnchorProps } from './basePlateCalculations';
+import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './provenanceGenerator';
 
 export interface BasePlateCalcOutput {
   isPass: boolean;
@@ -40,6 +41,9 @@ export function calculateBasePlateConnection(input: CalcInput, lang: Language): 
     basePlateResults: output.details,
     limitStates: output.limitStates,
     steps: output.steps,
-    messages: output.messages
+    messages: output.messages,
+    provenance: generateCalculationProvenance(input, 'AISC Design Guide 1 (2nd Ed) & INBC 10 (1401)'),
+    disclaimerFa: ENGINEERING_DISCLAIMER.fa,
+    disclaimerEn: ENGINEERING_DISCLAIMER.en
   };
 }

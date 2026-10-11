@@ -273,6 +273,20 @@ export interface CalcInput {
   secondaryBeamProfile?: Profile;
   colCompositeConfig?: CompositeSectionConfig;
   beamCompositeConfig?: CompositeSectionConfig;
+  // Bolted End-Plate Moment Connection (AISC 358-16 Chapter 6)
+  endPlateType?: '4E' | '4ES' | '8ES' | 'flush';
+  endPlateThickness?: number;
+  endPlateWidth?: number;
+  endPlateHeight?: number;
+  endPlateExtension?: number;
+  endPlateBoltGrade?: string;
+  endPlateBoltDiameter?: number;
+  boltPitchPf?: number;
+  boltGaugeG?: number;
+  boltPitchPb?: number;
+  endPlateFlangeWeldType?: 'CJP' | 'fillet';
+  endPlateFlangeWeldSize?: number;
+  endPlateWebWeldSize?: number;
 }
 
 export interface SpliceResultDetails {
@@ -439,6 +453,24 @@ export interface CopedBeamResultDetails {
   governingLimitState: 'web_buckling' | 'shear_yielding';
 }
 
+export type EngineeringResultStatus = 
+  | 'PASS'
+  | 'FAIL'
+  | 'NOT_APPLICABLE'
+  | 'INCOMPLETE'
+  | 'WARNING'
+  | 'INVALID_INPUT';
+
+export interface CalculationProvenance {
+  engineVersion: string;
+  standardEdition: string;
+  inputSchemaVersion: string;
+  calculationTimestamp: string;
+  inputHash: string;
+  assumptionsHash?: string;
+  isVerified?: boolean;
+}
+
 export interface LimitStateResult {
   id: string;
   title: string; // عنوان فارسی و لاتین مد شکست
@@ -448,8 +480,10 @@ export interface LimitStateResult {
   phi: number; // ضریب کاهش مقاومت
   designCapacity: number; // مقاومت طراحی (phi * Rn)
   dcr: number; // نسبت دقیق تنش (Demand / Capacity)
-  status: 'PASS' | 'FAIL';
+  status: EngineeringResultStatus;
   formulaLatex: string; // نمایش فرمول تشریحی با جایگذاری مقادیر عددی واقعی
+  assumptions?: string;
+  warnings?: string;
 }
 
 export interface CalculationStep {
@@ -473,7 +507,7 @@ export interface CalcResult {
   isValid?: boolean;
   errorMessage?: string;
   criticalFailureMode?: string;
-  status?: 'PASS' | 'FAIL' | string;
+  status?: EngineeringResultStatus | string;
   maxDCR?: number;
   utilization: number;
   boltShearCapacity?: number;
@@ -492,6 +526,9 @@ export interface CalcResult {
   limitStates?: LimitStateResult[];
   messages: { id: string; text: string; isPass: boolean; suggestion?: string; }[];
   steps?: CalculationStep[];
+  provenance?: CalculationProvenance;
+  disclaimerFa?: string;
+  disclaimerEn?: string;
 }
 
 export interface ProjectMetadata {

@@ -186,6 +186,19 @@ export default function App() {
     webBoltCols, setWebBoltCols,
     ratHoleRadius, setRatHoleRadius,
     ratHoleLength, setRatHoleLength,
+    endPlateType, setEndPlateType,
+    endPlateThickness, setEndPlateThickness,
+    endPlateWidth, setEndPlateWidth,
+    endPlateHeight, setEndPlateHeight,
+    endPlateExtension, setEndPlateExtension,
+    endPlateBoltGrade, setEndPlateBoltGrade,
+    endPlateBoltDiameter, setEndPlateBoltDiameter,
+    boltPitchPf, setBoltPitchPf,
+    boltGaugeG, setBoltGaugeG,
+    boltPitchPb, setBoltPitchPb,
+    endPlateFlangeWeldType, setEndPlateFlangeWeldType,
+    endPlateFlangeWeldSize, setEndPlateFlangeWeldSize,
+    endPlateWebWeldSize, setEndPlateWebWeldSize,
     useLoadCombinations, loadCombinations,
     projectMetadata, setProjectMetadata,
     showProjectModal, setShowProjectModal,
@@ -708,11 +721,26 @@ export default function App() {
           plateWidth: calcInput.plateProfile?.b || (calcInput.plateProfile as any)?.w,
           plateLength: calcInput.plateProfile?.h || (calcInput.plateProfile as any)?.l,
           weldSize: calcInput.weldSize,
+          endPlateType,
+          endPlateThickness,
+          endPlateWidth,
+          endPlateHeight,
+          endPlateExtension,
+          endPlateBoltGrade,
+          endPlateBoltDiameter,
+          boltPitchPf,
+          boltGaugeG,
+          boltPitchPb,
+          endPlateFlangeWeldType,
+          endPlateFlangeWeldSize,
+          endPlateWebWeldSize,
        }, lang);
     }
     return calculateConnection(calcInput, lang);
   }, [calcInput, lang, connectionCategory, momentConnectionType, momentForce, shearForce, axialForce, designCode,
-      designMethod, materialId, calculationCount, useLoadCombinations, envelopeAnalysis]);
+      designMethod, materialId, calculationCount, useLoadCombinations, envelopeAnalysis,
+      endPlateType, endPlateThickness, endPlateWidth, endPlateHeight, endPlateExtension, endPlateBoltGrade,
+      endPlateBoltDiameter, boltPitchPf, boltGaugeG, boltPitchPb, endPlateFlangeWeldType, endPlateFlangeWeldSize, endPlateWebWeldSize]);
 
   // Synchronize active connection in project schedule store
   useEffect(() => {

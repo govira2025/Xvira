@@ -175,18 +175,26 @@ export const DigitalVerificationStamp: React.FC<DigitalVerificationStampProps> =
 
       </div>
 
-      {/* 3. Footer Stamp Compliance Note */}
-      <div className="px-4 py-2 bg-slate-100 border-t border-slate-300 text-[9px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-medium">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          <span>
-            {isFa
-              ? 'صحت محاسبات بر اساس ویرایش‌های معتبر مبحث دهم مقررات ملی ساختمان و آیین‌نامه‌های AISC 360 و AISC 358 گواهی می‌شود.'
-              : 'Calculation compliance certified under AISC 360-16 / AISC 358-16 structural steel standards.'}
-          </span>
+      {/* 3. Footer Stamp Compliance Note & Official Classification Disclaimer */}
+      <div className="px-4 py-2.5 bg-slate-100 border-t border-slate-300 text-[9px] text-slate-600 flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>
+              {isFa
+                ? 'انطباق فرمولاسیون با مبحث دهم مقررات ملی ساختمان و آیین‌نامه‌های AISC 360-16 / AISC 358-16 تأیید می‌شود.'
+                : 'Calculation formulation harmonized with AISC 360-16 / AISC 358-16 structural steel specifications.'}
+            </span>
+          </div>
+          <div className="font-mono text-slate-500">
+            ID: {stampData.shortHash} • Xvira Engineering Core
+          </div>
         </div>
-        <div className="font-mono text-slate-500">
-          ID: {stampData.shortHash} • Xvira PRO Engine
+        <div className="p-1.5 rounded bg-amber-50/80 border border-amber-200/80 text-[8.5px] text-amber-900 leading-relaxed font-sans">
+          <strong>{isFa ? 'طبقه‌بندی سامانه: ' : 'Software Classification: '}</strong>
+          {isFa
+            ? 'نرم‌افزار محاسبات مقدماتی و کمک‌مهندسی — غیرقابل استفاده به عنوان تأیید نهایی طراحی بدون بازبینی مستقل و امضای مهندس محاسب ذیصلاح.'
+            : 'Preliminary assistive engineering analysis software — not eligible for final construction release without independent verification and stamp by a licensed professional engineer.'}
         </div>
       </div>
     </div>

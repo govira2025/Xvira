@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { CalcResult, CalcInput, Language, LimitStateResult } from '../../types';
+import { CalcResult, CalcInput, Language, LimitStateResult, EngineeringResultStatus } from '../../types';
 import { 
   ShieldCheck, 
   AlertTriangle, 
@@ -46,7 +46,7 @@ export interface HeatmapItem {
   capacity: number;
   unit: string;
   dcr: number;
-  status: 'PASS' | 'FAIL';
+  status: EngineeringResultStatus;
   formula?: string;
   details?: string;
 }

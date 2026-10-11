@@ -1,6 +1,7 @@
 import { CalcInput, CalcResult, CalculationStep, Language, SpliceResultDetails, Profile } from '../../types';
 import { isValidDimensions, createInvalidCalcResult } from '../../utils/validationRules';
 import { getMinimumBoltPretension } from './beamCalculations';
+import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './provenanceGenerator';
 
 /**
  * Calculates Member Splice (Column Splice & Beam Splice)
@@ -318,10 +319,14 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
 
     return {
       isPass,
+      status: isPass ? 'PASS' : 'FAIL',
       utilization: governingDCR,
       spliceResults,
       messages,
-      steps
+      steps,
+      provenance: generateCalculationProvenance(input, 'AISC 360-16 / INBC 10 (1401)'),
+      disclaimerFa: ENGINEERING_DISCLAIMER.fa,
+      disclaimerEn: ENGINEERING_DISCLAIMER.en
     };
   }
 
@@ -741,9 +746,13 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
 
   return {
     isPass,
+    status: isPass ? 'PASS' : 'FAIL',
     utilization: governingDCR,
     spliceResults,
     messages,
-    steps
+    steps,
+    provenance: generateCalculationProvenance(input, 'AISC 360-16 / INBC 10 (1401)'),
+    disclaimerFa: ENGINEERING_DISCLAIMER.fa,
+    disclaimerEn: ENGINEERING_DISCLAIMER.en
   };
 }

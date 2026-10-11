@@ -55,4 +55,20 @@ export interface MomentCalcInput {
   webPlateThickness?: number; // mm
   webPlateDepth?: number;     // mm
   webPlateWidth?: number;     // mm
+
+  // Bolted End-Plate specific inputs (AISC 358-16 Chapter 6 & AISC Design Guide 4/16)
+  endPlateType?: '4E' | '4ES' | '8ES' | 'flush';
+  endPlateThickness?: number; // mm
+  endPlateWidth?: number;     // mm
+  endPlateHeight?: number;    // mm
+  endPlateExtension?: number; // mm (extension beyond flange)
+  endPlateBoltGrade?: string;
+  endPlateBoltDiameter?: number;
+  boltPitchPf?: number; // Pitch pf (flange face to first bolt row, mm)
+  boltGaugeG?: number;  // Transverse bolt gage g (mm)
+  boltPitchPb?: number; // Pitch pb between bolt rows in 8ES (mm)
+  endPlateFlangeWeldType?: 'CJP' | 'fillet';
+  endPlateFlangeWeldSize?: number; // mm
+  endPlateWebWeldSize?: number;    // mm
+  holeType?: 'standard' | 'oversized' | 'short_slot';
 }

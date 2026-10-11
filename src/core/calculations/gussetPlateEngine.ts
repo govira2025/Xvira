@@ -1,6 +1,7 @@
 import { CalcInput, CalcResult, CalculationStep, Language, GussetPlateResultDetails } from '../../types';
 import { isValidDimensions, createInvalidCalcResult } from '../../utils/validationRules';
 import { calculateGussetConnection } from './gussetCalculations';
+import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './provenanceGenerator';
 export * from './gussetAutoSizing';
 
 export interface GussetPlateCalcOutput {
@@ -41,6 +42,9 @@ export function calculateGussetPlateConnection(input: CalcInput, lang: Language)
     gussetPlateResults: output.details,
     limitStates: output.limitStates,
     steps: output.steps,
-    messages: output.messages
+    messages: output.messages,
+    provenance: generateCalculationProvenance(input, 'AISC Design Guide 29 & INBC 10 (1401)'),
+    disclaimerFa: ENGINEERING_DISCLAIMER.fa,
+    disclaimerEn: ENGINEERING_DISCLAIMER.en
   };
 }
