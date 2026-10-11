@@ -12,6 +12,12 @@ export interface MomentCalcInput {
   designCode?: DesignCode;
   designMethod: 'LRFD' | 'ASD';
   isSeismic?: boolean;
+  seismicSystem?: 'none' | 'OMF' | 'IMF' | 'SMF';
+  beamSpan?: number; // Clear beam span in mm (defaults to 6000)
+  gravityLoadW?: number; // Factored uniform gravity load in kN/m (defaults to 25 kN/m)
+  ryFactor?: number; // Expected yield stress ratio Ry (defaults to 1.1)
+  rtFactor?: number; // Expected tensile strength ratio Rt (defaults to 1.1)
+  stiffenerLength?: number; // Stiffener length Lst in mm (for 4ES/8ES, defaults to 150)
   materialYield?: number; // Fy (MPa)
   materialUltimate?: number; // Fu (MPa)
 

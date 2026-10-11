@@ -38,6 +38,7 @@ export const Step4BoltedEndPlate: React.FC<Step4BoltedEndPlateProps> = ({
     endPlateFlangeWeldType, setEndPlateFlangeWeldType,
     endPlateFlangeWeldSize, setEndPlateFlangeWeldSize,
     endPlateWebWeldSize, setEndPlateWebWeldSize,
+    seismicSystem, setSeismicSystem,
     // Sync store legacy/3D fields
     setBoltDiameter, setBoltGrade, setBoltStandard,
     setBoltRows, setBoltCols, setWeldSize,
@@ -184,6 +185,65 @@ export const Step4BoltedEndPlate: React.FC<Step4BoltedEndPlateProps> = ({
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             <span>{isFa ? 'پیشنهاد هوشمند ابعاد AISC' : 'Auto-Size per Beam'}</span>
           </button>
+        </div>
+      </div>
+
+      {/* ------------------------------------------------------------- */}
+      {/* SEISMIC FRAMING SYSTEM SELECTOR (AISC 358 vs AISC 360)        */}
+      {/* ------------------------------------------------------------- */}
+      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className={`w-4 h-4 ${seismicSystem === 'SMF' || seismicSystem === 'IMF' ? 'text-amber-500' : 'text-slate-400'}`} />
+            <div>
+              <span className="font-bold text-slate-800 dark:text-slate-200">
+                {isFa ? 'سیستم قاب لرزه‌ای سازه:' : 'Seismic Framing System:'}
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 ms-1.5">
+                {seismicSystem === 'SMF' 
+                  ? (isFa ? 'قاب خمشی ویژه (SMF) • طراحی بر اساس ظرفیت پلاستیک محتمل (Mpr)' : 'Special Moment Frame (SMF) • Capacity Design Active')
+                  : seismicSystem === 'IMF'
+                  ? (isFa ? 'قاب خمشی متوسط (IMF) • پیش‌تأییدشده لرزه‌ای' : 'Intermediate Moment Frame (IMF) • Prequalified')
+                  : (isFa ? 'قاب معمولی یا غیرلرزه‌ای • طراحی بر اساس بارهای مستقیم تحلیل (Mu, Vu)' : 'Non-Seismic / Ordinary (OMF) • Applied Direct Loads')}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setSeismicSystem('none')}
+              className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                seismicSystem === 'none' || seismicSystem === 'OMF'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {isFa ? 'معمولی (AISC 360)' : 'Ordinary'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSeismicSystem('IMF')}
+              className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                seismicSystem === 'IMF'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              IMF
+            </button>
+            <button
+              type="button"
+              onClick={() => setSeismicSystem('SMF')}
+              className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                seismicSystem === 'SMF'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              SMF
+            </button>
+          </div>
         </div>
       </div>
 

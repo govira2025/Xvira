@@ -190,13 +190,14 @@ export const Sidebar = () => {
                 <option value="RBS">{t('RBSConnection', lang)}</option>
               </select>
             </div>
-            {(['WUF-W', 'BFP', 'RBS'].includes(momentConnectionType as string)) && (
+            {(['WUF-W', 'BFP', 'RBS', 'EndPlate'].includes(momentConnectionType as string)) && (
               <div>
                 <label className={labelClass}>{t('seismicSystem', lang)}</label>
                 <select value={seismicSystem} onChange={(e) => setSeismicSystem(e.target.value as any)} className={inputClass}>
-                  <option value="OMF">OMF</option>
-                  <option value="IMF">IMF</option>
-                  <option value="SMF">SMF</option>
+                  <option value="none">{lang === 'fa' ? 'معمولی (Ordinary / AISC 360)' : 'Non-Seismic (AISC 360)'}</option>
+                  <option value="OMF">OMF ({lang === 'fa' ? 'قاب معمولی' : 'Ordinary Frame'})</option>
+                  <option value="IMF">IMF ({lang === 'fa' ? 'قاب متوسط پیش‌تأییدشده' : 'Intermediate Frame'})</option>
+                  <option value="SMF">SMF ({lang === 'fa' ? 'قاب ویژه پیش‌تأییدشده' : 'Special Frame'})</option>
                 </select>
               </div>
             )}

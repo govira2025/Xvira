@@ -2,6 +2,7 @@ import { MomentCalcInput } from './types_moment';
 import { CalcResult, CalculationStep, Language, LimitStateResult } from './types';
 import { isValidDimensions, createInvalidCalcResult } from './utils/validationRules';
 import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './core/calculations/provenanceGenerator';
+import { computeMomentConnectionDemands } from './core/calculations/momentDemandEngine';
 
 /**
  * Commercial-Grade AISC 360-16 & AISC 358-16 Moment Connection Calculation Engine
@@ -62,6 +63,7 @@ export const calculateMomentConnection = (
   const Ag_b = (input.beamProfile as any).area 
     ? Number((input.beamProfile as any).area) 
     : (2 * b_fb * t_fb + (d_b - 2 * t_fb) * t_wb);
+  const Af_b = b_fb * t_fb;
 
   // Column Geometry
   const d_c = Number(input.columnProfile.h);
@@ -77,45 +79,44 @@ export const calculateMomentConnection = (
     ? Number((input.columnProfile as any).k) 
     : (t_fc + 15);
 
-  // Applied Design Loads
-  const M_u = Math.abs(Number(input.moment || 0)); // kN.m
-  const V_u = Math.abs(Number(input.shear || 0));  // kN
-  const P_u = Number(input.axial || 0);            // kN (+ tension, - compression)
-  const M_req = M_u * 1e6; // N.mm
-  const V_req = V_u * 1e3; // N
-  const P_req = P_u * 1e3; // N
-
   // =========================================================================
-  // 2. FLANGE FORCE DEMAND WITH AXIAL-MOMENT INTERACTION (C-01 RESOLUTION)
-  // AISC 360-16 Part 12 & AISC 358-16 Equation 2.4-1
+  // 2. DEMAND ENGINE & CAPACITY DESIGN EQUILIBRIUM (AISC 358 / 360 / INBC 10)
+  // Evaluates Seismic Plastic Hinge (M_pr, V_pr, M_cf, V_cf) or Ordinary Loads
   // =========================================================================
-  const h0 = Math.max(d_b - t_fb, 10); // Flange centroid-to-centroid distance (mm)
-  const P_uf_moment = M_req / h0; // Flange force from bending couple (N)
+  const demandAnalysis = computeMomentConnectionDemands(input, isFa);
+  steps.push(...demandAnalysis.steps);
+  limitStates.push(...demandAnalysis.limitStates);
 
-  // Flange share of axial force based on flange area ratio Af / Ag
-  const Af_b = b_fb * t_fb;
-  const flangeAreaRatio = Math.min(Math.max((2 * Af_b) / Ag_b, 0.60), 0.85);
-  const P_uf_axial_flange = (Math.abs(P_req) * (flangeAreaRatio / 2)); // N
+  // Check prequalification messages and status
+  if (!demandAnalysis.prequalificationChecks.isPrequalified) {
+    demandAnalysis.prequalificationChecks.messages.forEach((msg, idx) => {
+      messages.push({
+        id: `seismic_prequal_warning_${idx}`,
+        text: msg,
+        isPass: false,
+        suggestion: isFa 
+          ? 'ابعاد تیر، طول دهانه یا نوع اتصال را با محدوده پیش‌تأییدشده استاندارد تطبیق دهید.' 
+          : 'Adjust member geometry, span, or connection type to conform to prequalification criteria.'
+      });
+    });
+  }
 
-  // Total critical flange demand (Tension and Compression)
-  const P_uf_tension = P_uf_moment + (P_req > 0 ? P_uf_axial_flange : -P_uf_axial_flange);
-  const P_uf_compression = P_uf_moment + (P_req < 0 ? P_uf_axial_flange : -P_uf_axial_flange);
-  const P_uf = Math.max(P_uf_tension, P_uf_compression, 100); // Critical design force (N)
-
-  steps.push({
-    title: isFa ? 'نیروی طراحی بال تیر با اثر اندرکنش محوری-خمشی' : 'Beam Flange Force Demand (M-P Interaction)',
-    description: isFa 
-      ? 'استخراج نیروی کوپل کشش/فشار بال‌ها با محاسبه سهم واقعی نیروی محوری تیر بر اساس سطح مقطع بال.' 
-      : 'Couple force from bending moment combined with axial force proportioned to flange area.',
-    formula: 'P_{uf} = \\frac{M_u}{d_b - t_{fb}} + \\frac{P_u \\cdot A_{fb}}{A_g}',
-    substitution: `\\frac{${(M_u).toFixed(1)} \\times 10^6}{${h0.toFixed(1)}} ${P_u !== 0 ? `+ ${(Math.abs(P_uf_axial_flange)/1000).toFixed(1)}` : ''} = ${(P_uf/1000).toFixed(1)} \\text{ kN}`,
-    result: `P_{uf} = ${(P_uf/1000).toFixed(1)} \\text{ kN}`,
-    codeReference: 'AISC 360-16 Part 12 & AISC 358 Eq. 2.4-1',
-    isPass: true,
-    ratio: 0,
-    demand: P_uf / 1000,
-    capacity: P_uf / 1000
+  // Update max utilization from demand limit states (e.g. slenderness, prequal)
+  demandAnalysis.limitStates.forEach(ls => {
+    if (typeof ls.dcr === 'number') {
+      maxUtilization = Math.max(maxUtilization, ls.dcr);
+    }
   });
+
+  // Governing Demands used for all subsequent connection limit states
+  const M_req = demandAnalysis.M_design; // N.mm (max of applied and capacity M_cf)
+  const V_req = demandAnalysis.V_design; // N (max of applied and capacity V_cf)
+  const P_req = demandAnalysis.P_design; // N
+  const P_uf = demandAnalysis.P_uf;     // N (critical flange demand with M-P interaction)
+  const h0 = demandAnalysis.h0;         // mm (d_b - t_fb)
+  const M_u = M_req / 1e6; // kN.m
+  const V_u = V_req / 1e3; // kN
+  const P_u = P_req / 1e3; // kN
 
   // =========================================================================
   // 3. COLUMN FLANGE LOCAL BENDING (AISC 360-16 Section J10.1)

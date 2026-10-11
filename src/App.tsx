@@ -706,7 +706,8 @@ export default function App() {
           axial: axialForce,
           designCode: designCode,
           designMethod,
-          isSeismic: false,
+          isSeismic: seismicSystem === 'SMF' || seismicSystem === 'IMF',
+          seismicSystem: seismicSystem,
           materialYield: Number(materials.find(m => m.id === materialId)?.fy) || 345,
           materialUltimate: Number(materials.find(m => m.id === materialId)?.fu) || 450,
           boltDiameter: calcInput.bolt?.diameter,
@@ -740,7 +741,7 @@ export default function App() {
   }, [calcInput, lang, connectionCategory, momentConnectionType, momentForce, shearForce, axialForce, designCode,
       designMethod, materialId, calculationCount, useLoadCombinations, envelopeAnalysis,
       endPlateType, endPlateThickness, endPlateWidth, endPlateHeight, endPlateExtension, endPlateBoltGrade,
-      endPlateBoltDiameter, boltPitchPf, boltGaugeG, boltPitchPb, endPlateFlangeWeldType, endPlateFlangeWeldSize, endPlateWebWeldSize]);
+      endPlateBoltDiameter, boltPitchPf, boltGaugeG, boltPitchPb, endPlateFlangeWeldType, endPlateFlangeWeldSize, endPlateWebWeldSize, seismicSystem]);
 
   // Synchronize active connection in project schedule store
   useEffect(() => {
