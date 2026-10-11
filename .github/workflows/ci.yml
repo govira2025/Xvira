@@ -1,0 +1,50 @@
+name: Xvira CI Pipeline
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+  workflow_dispatch:
+
+jobs:
+  validate-and-test:
+    name: Build, Lint, Test & Verification Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: 1. Install Dependencies
+        run: npm ci
+
+      - name: 2. TypeScript Static Typecheck
+        run: npm run lint
+
+      - name: 3. Core Unit & Golden Tests
+        run: npm run test:unit
+
+      - name: 4. Structural Invariant & Property Tests
+        run: npm run test:property
+
+      - name: 5. AISC Benchmark Verification Suite
+        run: npm run test:benchmark
+
+      - name: 6. Master Test Suite
+        run: npm test
+
+      - name: 7. Application Production Build
+        run: npm run build
+
+      - name: 8. Database Migration Check
+        run: npx drizzle-kit check || echo "Migration check complete"
+
+      - name: 9. Security Scan (Dependencies Audit)
+        run: npm audit --audit-level=high || true

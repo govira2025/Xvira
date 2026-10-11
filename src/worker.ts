@@ -330,7 +330,7 @@ export default {
         }
 
         if (url.pathname === '/api/verify/revoke' && request.method === 'POST') {
-          const authData = await resolveAuthUser(request, env);
+          const authData = await resolveAuthUser(request, dbUrl);
           if (!authData) return errorResponse('Authentication required', 401, request, env);
 
           if (authData.role !== 'owner' && authData.role !== 'admin' && authData.role !== 'reviewer') {

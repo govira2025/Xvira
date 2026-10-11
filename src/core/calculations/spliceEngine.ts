@@ -1,4 +1,4 @@
-import { CalcInput, CalcResult, CalculationStep, Language, SpliceResultDetails, Profile } from '../../types';
+import { CalcInput, CalcResult, CalculationStep, Language, SpliceResultDetails, Profile, LimitStateResult, EngineeringResultStatus } from '../../types';
 import { isValidDimensions, createInvalidCalcResult } from '../../utils/validationRules';
 import { getMinimumBoltPretension } from './beamCalculations';
 import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './provenanceGenerator';
@@ -681,7 +681,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   const governingDCR = governing.dcr;
   const isPass = governingDCR <= 1.0;
 
-  const limitStates = [
+  const limitStates: LimitStateResult[] = [
     {
       id: 'flange_plate_yield',
       title: isFa ? 'تسلیم کششی ورق بال وصله' : 'Flange Splice Plate Tensile Yielding',
@@ -691,7 +691,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
       phi: phiYield,
       designCapacity: Number(phiPn_flange_yield.toFixed(2)),
       dcr: Number(dcr_flange_yield.toFixed(4)),
-      status: dcr_flange_yield <= 1.0 ? 'PASS' : 'FAIL',
+      status: (dcr_flange_yield <= 1.0 ? 'PASS' : 'FAIL') as EngineeringResultStatus,
       formulaLatex: `P_n = F_y A_g = ${Pn_flange_yield.toFixed(1)} \\text{ kN}`
     },
     {
@@ -703,7 +703,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
       phi: phiRupture,
       designCapacity: Number(phiPn_flange_rupture.toFixed(2)),
       dcr: Number(dcr_flange_rupture.toFixed(4)),
-      status: dcr_flange_rupture <= 1.0 ? 'PASS' : 'FAIL',
+      status: (dcr_flange_rupture <= 1.0 ? 'PASS' : 'FAIL') as EngineeringResultStatus,
       formulaLatex: `P_n = F_u A_e = ${Pn_flange_rupture.toFixed(1)} \\text{ kN}`
     },
     {
@@ -715,7 +715,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
       phi: phiRupture,
       designCapacity: Number(phiRn_flange_block.toFixed(2)),
       dcr: Number(dcr_flange_block.toFixed(4)),
-      status: dcr_flange_block <= 1.0 ? 'PASS' : 'FAIL',
+      status: (dcr_flange_block <= 1.0 ? 'PASS' : 'FAIL') as EngineeringResultStatus,
       formulaLatex: `R_n = \\min(0.6 F_u A_{nv} + U_{bs} F_u A_{nt}, 0.6 F_y A_{gv} + U_{bs} F_u A_{nt})`
     },
     {
@@ -727,7 +727,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
       phi: phiBolt,
       designCapacity: Number(phiRn_total_flange_bolts.toFixed(2)),
       dcr: Number(dcr_flange_bolt_shear.toFixed(4)),
-      status: dcr_flange_bolt_shear <= 1.0 ? 'PASS' : 'FAIL',
+      status: (dcr_flange_bolt_shear <= 1.0 ? 'PASS' : 'FAIL') as EngineeringResultStatus,
       formulaLatex: `R_n = n_b \\cdot m \\cdot F_{nv} \\cdot A_b = ${(phiRn_total_flange_bolts / phiBolt).toFixed(1)} \\text{ kN}`
     },
     {
@@ -739,7 +739,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
       phi: phiBolt,
       designCapacity: Number(phiRn_total_web_bolts.toFixed(2)),
       dcr: Number(dcr_web_bolt_shear.toFixed(4)),
-      status: dcr_web_bolt_shear <= 1.0 ? 'PASS' : 'FAIL',
+      status: (dcr_web_bolt_shear <= 1.0 ? 'PASS' : 'FAIL') as EngineeringResultStatus,
       formulaLatex: `R_n = n_b \\cdot m \\cdot F_{nv} \\cdot A_b = ${(phiRn_total_web_bolts / phiBolt).toFixed(1)} \\text{ kN}`
     },
     {
@@ -751,7 +751,7 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
       phi: 1.00,
       designCapacity: Number(phiVn_web_yield.toFixed(2)),
       dcr: Number(dcr_web_yield.toFixed(4)),
-      status: dcr_web_yield <= 1.0 ? 'PASS' : 'FAIL',
+      status: (dcr_web_yield <= 1.0 ? 'PASS' : 'FAIL') as EngineeringResultStatus,
       formulaLatex: `V_n = 0.6 F_y A_{gv} = ${Vn_web_yield.toFixed(1)} \\text{ kN}`
     }
   ];

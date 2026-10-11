@@ -136,7 +136,7 @@ export function canAccessProject(
 export const CreateProjectSchema = z.object({
   name: z.string().trim().min(1, 'Project name is required').max(255, 'Project name too long'),
   connectionType: z.string().trim().min(1).max(100),
-  inputData: z.record(z.any()).refine(data => {
+  inputData: z.record(z.string(), z.any()).refine(data => {
     try {
       const jsonStr = JSON.stringify(data);
       // Enforce JSON size <= 2MB

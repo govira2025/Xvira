@@ -120,3 +120,5 @@ export function computeSha256(value: any): string {
   const serialized = typeof value === 'string' ? value : canonicalJsonStringify(value);
   return sha256Sync(serialized);
 }
+
+export const sha256Hex = sha256Sync;

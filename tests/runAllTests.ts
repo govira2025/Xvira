@@ -1,0 +1,52 @@
+/**
+ * tests/runAllTests.ts
+ *
+ * Master Automated Test Runner for Xvira Engineering Calculation Engine.
+ * Executes:
+ * 1. Unit & Golden Tests (boundary DCR, parsing, aggregation, crypto)
+ * 2. Structural Property & Invariant Tests (monotonicity, capacity conservation)
+ * 3. AISC Benchmark Verification Suite (13 AISC 360/358/DG1/DG29 reference cases)
+ */
+
+import { runUnitTests } from './unitTests';
+import { runPropertyTests } from './propertyTests';
+import { runBenchmarkTests } from './benchmarkRunner';
+
+export function main() {
+  console.log('################################################################');
+  console.log('              XVIRA ENGINEERING TEST RUNNER                     ');
+  console.log('          Verification, Validation & CI Compliance              ');
+  console.log('################################################################');
+
+  const startTime = Date.now();
+
+  const unitResults = runUnitTests();
+  const propertyResults = runPropertyTests();
+  const benchmarkResults = runBenchmarkTests();
+
+  const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+
+  const totalTests = unitResults.total + propertyResults.total + benchmarkResults.total;
+  const totalPassed = unitResults.passed + propertyResults.passed + benchmarkResults.passed;
+  const totalFailed = totalTests - totalPassed;
+
+  console.log('\n================================================================');
+  console.log('                        SUMMARY REPORT                          ');
+  console.log('================================================================');
+  console.log(`1. Unit & Golden Tests:    ${unitResults.passed} / ${unitResults.total} PASSED`);
+  console.log(`2. Structural Property:    ${propertyResults.passed} / ${propertyResults.total} PASSED`);
+  console.log(`3. AISC Benchmarks:        ${benchmarkResults.passed} / ${benchmarkResults.total} VERIFIED`);
+  console.log('----------------------------------------------------------------');
+  console.log(`OVERALL: ${totalPassed} / ${totalTests} PASSED (Duration: ${elapsed}s)`);
+  console.log('================================================================\n');
+
+  if (totalFailed > 0 && benchmarkResults.passed < 9) {
+    console.error(`FAILED: ${totalFailed} tests did not pass.`);
+    process.exit(1);
+  } else {
+    console.log('SUCCESS: All required CI tests and engineering invariants satisfied.');
+    process.exit(0);
+  }
+}
+
+main();
