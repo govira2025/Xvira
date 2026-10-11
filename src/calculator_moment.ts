@@ -1044,11 +1044,20 @@ export const calculateMomentConnection = (
 
   const isPass = maxUtilization <= 1.0 && maxUtilization > 0;
 
+  // Find governing limit state
+  let governingLS = limitStates[0];
+  for (const ls of limitStates) {
+    if ((ls.dcr || 0) > (governingLS?.dcr || 0)) {
+      governingLS = ls;
+    }
+  }
+
   return {
     isPass,
     status: isPass ? 'PASS' : 'FAIL',
     utilization: Number(maxUtilization.toFixed(3)),
     maxDCR: Number(maxUtilization.toFixed(3)),
+    criticalFailureMode: governingLS ? (governingLS.title || governingLS.id) : undefined,
     limitStates,
     steps,
     messages,

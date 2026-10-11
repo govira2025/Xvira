@@ -681,6 +681,81 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
   const governingDCR = governing.dcr;
   const isPass = governingDCR <= 1.0;
 
+  const limitStates = [
+    {
+      id: 'flange_plate_yield',
+      title: isFa ? 'تسلیم کششی ورق بال وصله' : 'Flange Splice Plate Tensile Yielding',
+      codeReference: 'AISC 360-16 Eq. J4-1',
+      demand: Number(Tf.toFixed(2)),
+      nominalCapacity: Number(Pn_flange_yield.toFixed(2)),
+      phi: phiYield,
+      designCapacity: Number(phiPn_flange_yield.toFixed(2)),
+      dcr: Number(dcr_flange_yield.toFixed(4)),
+      status: dcr_flange_yield <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `P_n = F_y A_g = ${Pn_flange_yield.toFixed(1)} \\text{ kN}`
+    },
+    {
+      id: 'flange_plate_rupture',
+      title: isFa ? 'گسیختگی کششی ورق بال وصله' : 'Flange Splice Plate Tensile Rupture',
+      codeReference: 'AISC 360-16 Eq. J4-2',
+      demand: Number(Tf.toFixed(2)),
+      nominalCapacity: Number(Pn_flange_rupture.toFixed(2)),
+      phi: phiRupture,
+      designCapacity: Number(phiPn_flange_rupture.toFixed(2)),
+      dcr: Number(dcr_flange_rupture.toFixed(4)),
+      status: dcr_flange_rupture <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `P_n = F_u A_e = ${Pn_flange_rupture.toFixed(1)} \\text{ kN}`
+    },
+    {
+      id: 'flange_block_shear',
+      title: isFa ? 'برش قالبی ورق بال وصله' : 'Flange Plate Block Shear Rupture',
+      codeReference: 'AISC 360-16 Eq. J4-5',
+      demand: Number(Tf.toFixed(2)),
+      nominalCapacity: Number(Rn_flange_block.toFixed(2)),
+      phi: phiRupture,
+      designCapacity: Number(phiRn_flange_block.toFixed(2)),
+      dcr: Number(dcr_flange_block.toFixed(4)),
+      status: dcr_flange_block <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `R_n = \\min(0.6 F_u A_{nv} + U_{bs} F_u A_{nt}, 0.6 F_y A_{gv} + U_{bs} F_u A_{nt})`
+    },
+    {
+      id: 'flange_bolt_shear',
+      title: isFa ? 'برش پیچ‌های بال وصله' : 'Flange Splice Bolt Shear',
+      codeReference: 'AISC 360-16 Eq. J3-1',
+      demand: Number(Tf.toFixed(2)),
+      nominalCapacity: Number((phiRn_total_flange_bolts / phiBolt).toFixed(2)),
+      phi: phiBolt,
+      designCapacity: Number(phiRn_total_flange_bolts.toFixed(2)),
+      dcr: Number(dcr_flange_bolt_shear.toFixed(4)),
+      status: dcr_flange_bolt_shear <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `R_n = n_b \\cdot m \\cdot F_{nv} \\cdot A_b = ${(phiRn_total_flange_bolts / phiBolt).toFixed(1)} \\text{ kN}`
+    },
+    {
+      id: 'web_bolt_shear',
+      title: isFa ? 'برش پیچ‌های جان وصله' : 'Web Splice Bolt Shear',
+      codeReference: 'AISC 360-16 Eq. J3-1',
+      demand: Number(Vu.toFixed(2)),
+      nominalCapacity: Number((phiRn_total_web_bolts / phiBolt).toFixed(2)),
+      phi: phiBolt,
+      designCapacity: Number(phiRn_total_web_bolts.toFixed(2)),
+      dcr: Number(dcr_web_bolt_shear.toFixed(4)),
+      status: dcr_web_bolt_shear <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `R_n = n_b \\cdot m \\cdot F_{nv} \\cdot A_b = ${(phiRn_total_web_bolts / phiBolt).toFixed(1)} \\text{ kN}`
+    },
+    {
+      id: 'web_plate_yield',
+      title: isFa ? 'تسلیم برشی ورق جان وصله' : 'Web Splice Plate Shear Yielding',
+      codeReference: 'AISC 360-16 Eq. J4-3',
+      demand: Number(Vu.toFixed(2)),
+      nominalCapacity: Number(Vn_web_yield.toFixed(2)),
+      phi: 1.00,
+      designCapacity: Number(phiVn_web_yield.toFixed(2)),
+      dcr: Number(dcr_web_yield.toFixed(4)),
+      status: dcr_web_yield <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `V_n = 0.6 F_y A_{gv} = ${Vn_web_yield.toFixed(1)} \\text{ kN}`
+    }
+  ];
+
   // Advisory Messages
   if (fillerRequired) {
     messages.push({
@@ -748,6 +823,9 @@ export function calculateSpliceConnection(input: CalcInput, lang: Language): Cal
     isPass,
     status: isPass ? 'PASS' : 'FAIL',
     utilization: governingDCR,
+    maxDCR: governingDCR,
+    criticalFailureMode: governing.name,
+    limitStates,
     spliceResults,
     messages,
     steps,
