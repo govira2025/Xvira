@@ -43,11 +43,7 @@ import {
   electrodes
 } from './data';
 import { t, isRtlLanguage } from './locales';
-import { calculateConnection } from './calculator';
-import { calculateMomentConnection } from './calculator_moment';
-import { calculateBasePlateConnection } from './core/calculations/basePlateEngine';
-import { calculateGussetPlateConnection } from './core/calculations/gussetPlateEngine';
-import { calculateSpliceConnection } from './core/calculations/spliceEngine';
+import { calculateConnectionUnified } from './core/calculations/connectionEngineFacade';
 import { generateDXF } from './dxfExport';
 import { optimizeConnection } from './autodesign';
 import { analyzeLoadEnvelope, EnvelopeResult } from './loadCombinations';
@@ -679,65 +675,12 @@ export default function App() {
   }, [useLoadCombinations, connectionCategory, calcInput, loadCombinations, lang, calculationCount]);
 
   const results = useMemo(() => {
-    if (connectionCategory === 'base_plate') {
-      return calculateBasePlateConnection(calcInput, lang);
-    }
-
-    if (connectionCategory === 'bracing_gusset') {
-      return calculateGussetPlateConnection(calcInput, lang);
-    }
-
-    if (connectionCategory === 'member_splice') {
-      return calculateSpliceConnection(calcInput, lang);
-    }
-
     if (useLoadCombinations && envelopeAnalysis && connectionCategory !== 'moment') {
       return envelopeAnalysis.results.find(r => r.combo.id === envelopeAnalysis.governingCombo.id)?.result 
-        || calculateConnection(calcInput, lang);
+        || calculateConnectionUnified(calcInput, lang);
     }
 
-    if (connectionCategory === 'moment') {
-       return calculateMomentConnection({
-          connectionType: momentConnectionType,
-          columnProfile: calcInput.columnProfile,
-          beamProfile: calcInput.beamProfile,
-          moment: momentForce,
-          shear: shearForce,
-          axial: axialForce,
-          designCode: designCode,
-          designMethod,
-          isSeismic: seismicSystem === 'SMF' || seismicSystem === 'IMF',
-          seismicSystem: seismicSystem,
-          materialYield: Number(materials.find(m => m.id === materialId)?.fy) || 345,
-          materialUltimate: Number(materials.find(m => m.id === materialId)?.fu) || 450,
-          boltDiameter: calcInput.bolt?.diameter,
-          boltGrade: calcInput.bolt?.grade,
-          boltStandard: calcInput.bolt?.standard,
-          boltRows: calcInput.boltRows,
-          boltCols: calcInput.boltCols,
-          boltCount: (calcInput.boltRows || 2) * (calcInput.boltCols || 2),
-          boltPitch: (calcInput as any).boltPitch,
-          boltGage: (calcInput as any).boltGage,
-          plateThickness: calcInput.plateProfile?.tw || (calcInput.plateProfile as any)?.t,
-          plateWidth: calcInput.plateProfile?.b || (calcInput.plateProfile as any)?.w,
-          plateLength: calcInput.plateProfile?.h || (calcInput.plateProfile as any)?.l,
-          weldSize: calcInput.weldSize,
-          endPlateType,
-          endPlateThickness,
-          endPlateWidth,
-          endPlateHeight,
-          endPlateExtension,
-          endPlateBoltGrade,
-          endPlateBoltDiameter,
-          boltPitchPf,
-          boltGaugeG,
-          boltPitchPb,
-          endPlateFlangeWeldType,
-          endPlateFlangeWeldSize,
-          endPlateWebWeldSize,
-       }, lang);
-    }
-    return calculateConnection(calcInput, lang);
+    return calculateConnectionUnified(calcInput, lang);
   }, [calcInput, lang, connectionCategory, momentConnectionType, momentForce, shearForce, axialForce, designCode,
       designMethod, materialId, calculationCount, useLoadCombinations, envelopeAnalysis,
       endPlateType, endPlateThickness, endPlateWidth, endPlateHeight, endPlateExtension, endPlateBoltGrade,

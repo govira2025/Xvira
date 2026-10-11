@@ -6,8 +6,18 @@ import { calculateBeamConnection, getAvailableColumnSupportWidth, getMinimumBolt
 import { isValidDimensions, createInvalidCalcResult } from './utils/validationRules';
 import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './core/calculations/provenanceGenerator';
 
-// Simplified AISC 360-16 calculation engine
+import { calculateConnectionUnified } from './core/calculations/connectionEngineFacade';
+
+/**
+ * @deprecated Legacy calculator entrypoint. Divergent calculations have been merged.
+ * Use calculateConnectionUnified from './core/calculations/connectionEngineFacade' instead.
+ */
 export const calculateConnection = (input: CalcInput, lang: Language): CalcResult => {
+  return calculateConnectionUnified(input, lang);
+};
+
+// Internal reference implementation kept for backwards compatibility
+const _legacyCalculateConnection = (input: CalcInput, lang: Language): CalcResult => {
   // Failsafe Guard: Verify valid geometry & parameters before calculation
   const validation = isValidDimensions(input, lang);
   if (!validation.isValid) {

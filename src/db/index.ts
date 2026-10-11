@@ -5,7 +5,6 @@ import * as schema from './schema';
 let currentUrl: string | null = null;
 let sqlClient: NeonQueryFunction<false, false> | null = null;
 let dbInstance: NeonHttpDatabase<typeof schema> | null = null;
-let schemaInitialized = false;
 
 /**
  * Initialize or retrieve the Drizzle ORM instance connected to Neon PostgreSQL.
@@ -35,10 +34,19 @@ export function getDb(url?: string): NeonHttpDatabase<typeof schema> | null {
 }
 
 /**
- * Automatically creates all required tables in Neon PostgreSQL if they do not exist.
- * Guarantees zero downtime and zero setup friction for any connected database branch.
+ * Versioned schema initialisation and migration helper.
+ * In production, automated ad-hoc DDL at runtime is completely disabled.
+ * Instead, schema is governed by versioned migrations and explicit administrative deployment.
  */
 export async function ensureDatabaseSchema(url?: string): Promise<{ success: boolean; error?: string }> {
+  const isProduction = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
+  if (isProduction) {
+    return {
+      success: false,
+      error: 'Runtime schema auto-healing is strictly disabled in production. Run database migrations via drizzle-kit migration pipeline.',
+    };
+  }
+
   const databaseUrl = url || (typeof process !== 'undefined' ? process.env?.DATABASE_URL : undefined);
   if (!databaseUrl) {
     return { success: false, error: 'DATABASE_URL is not set' };
@@ -74,7 +82,7 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
       );
     `;
 
-    // 3. Sessions table
+    // 3. Sessions table with token, user_id, expires_at indexes
     await sql`
       CREATE TABLE IF NOT EXISTS sessions (
         id varchar(128) PRIMARY KEY,
@@ -86,6 +94,9 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
         created_at timestamp DEFAULT now() NOT NULL
       );
     `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);`;
 
     // 4. Tenants table
     await sql`
@@ -100,7 +111,7 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
       );
     `;
 
-    // 5. Tenant Members table
+    // 5. Tenant Members table with Unique (tenant_id, user_id)
     await sql`
       CREATE TABLE IF NOT EXISTS tenant_members (
         id serial PRIMARY KEY,
@@ -110,27 +121,34 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
         joined_at timestamp DEFAULT now() NOT NULL
       );
     `;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS uq_tenant_user ON tenant_members(tenant_id, user_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_tenant_members_user_id ON tenant_members(user_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_tenant_members_tenant_id ON tenant_members(tenant_id);`;
 
-    // 6. Projects table
+    // 6. Projects table with FK to users(id), indexes, and calculationVersion / standardEdition
     await sql`
       CREATE TABLE IF NOT EXISTS projects (
         id serial PRIMARY KEY,
         tenant_id integer REFERENCES tenants(id) ON DELETE SET NULL,
-        user_id varchar(255) NOT NULL,
+        user_id varchar(128) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         name varchar(255) NOT NULL,
         connection_type varchar(255) NOT NULL,
         input_data jsonb NOT NULL,
         thumbnail_svg text,
         status varchar(50) DEFAULT 'active' NOT NULL,
+        calculation_version varchar(50) DEFAULT 'v1.0.0' NOT NULL,
+        standard_edition varchar(100) DEFAULT 'AISC 360-22 / Iran National Code 10 (1401)' NOT NULL,
         created_at timestamp DEFAULT now() NOT NULL,
         updated_at timestamp DEFAULT now() NOT NULL
       );
     `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_projects_tenant_id ON projects(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_projects_created_at ON projects(created_at);`;
 
-    schemaInitialized = true;
     return { success: true };
   } catch (err: any) {
-    console.error('Failed to ensure database schema:', err);
+    console.error('Failed to initialize database schema:', err);
     return { success: false, error: err?.message || String(err) };
   }
 }

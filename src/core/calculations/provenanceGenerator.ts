@@ -1,76 +1,143 @@
 /**
  * provenanceGenerator.ts
  *
- * Produces cryptographic / deterministic provenance records for calculation results.
- * Guarantees reproducibility and engineering traceability.
+ * Produces cryptographic deterministic provenance records for calculation results.
+ * Employs FIPS-compliant SHA-256 digests over inputs, outputs, assumptions,
+ * engine versions, and structural standard editions.
+ *
+ * Guarantees zero false verification (`isVerified: false` until formally audited).
  */
 
-import { CalcInput, CalculationProvenance } from '../../types';
+import { CalcInput, CalculationProvenance, CalcResult, EngineeringWorkflowState } from '../../types';
 import { ENGINEERING_DISCLAIMER } from '../contracts/limitState';
+import { computeSha256 } from '../../utils/cryptoHash';
+
+export const CURRENT_ENGINE_VERSION = 'XVIRA-Core-v4.3.0';
+export const CURRENT_INPUT_SCHEMA_VERSION = '2.0.0';
+export const DEFAULT_ASSUMPTIONS_SPEC = 'Standard LRFD/ASD design per AISC 360-16 / AISC 358-16 / INBC Part 10 (1401)';
 
 /**
- * Deterministic hash string for JSON objects
+ * Extracts and sanitizes critical calculation input fields for reproducible hashing
  */
-function computeStringHash(str: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) {
-    hash ^= str.charCodeAt(i);
-    hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
-  }
-  return ('0000000' + (hash >>> 0).toString(16)).slice(-8);
-}
-
-export function generateCalculationProvenance(
-  input: CalcInput,
-  standardEdition: string = 'AISC 360-16 / INBC Part 10 (1401)'
-): CalculationProvenance {
-  // Extract critical inputs for deterministic hashing
-  const sanitizedPayload = {
-    category: input.connectionCategory,
-    type: input.connectionType,
-    family: input.connectionFamily,
-    method: input.designMethod,
+export function sanitizeInputForHashing(input: CalcInput): Record<string, any> {
+  return {
+    category: input.connectionCategory || null,
+    type: input.connectionType || null,
+    family: input.connectionFamily || null,
+    method: input.designMethod || null,
+    code: input.designCode || null,
+    seismicSystem: input.seismicSystem || null,
     forces: {
-      V: input.shearForce,
-      M: input.momentForce,
-      P: input.axialForce
+      V: input.shearForce ?? null,
+      M: input.momentForce ?? null,
+      P: input.axialForce ?? null,
+      Tu: input.braceTensionForce ?? null,
+      Pu: input.braceCompressionForce ?? null
     },
     beam: {
-      h: input.beamProfile?.h,
-      b: input.beamProfile?.b,
-      tw: input.beamProfile?.tw,
-      tf: input.beamProfile?.tf
+      h: input.beamProfile?.h ?? null,
+      b: input.beamProfile?.b ?? null,
+      tw: input.beamProfile?.tw ?? null,
+      tf: input.beamProfile?.tf ?? null
     },
     column: {
-      h: input.columnProfile?.h,
-      b: input.columnProfile?.b,
-      tw: input.columnProfile?.tw,
-      tf: input.columnProfile?.tf
+      h: input.columnProfile?.h ?? null,
+      b: input.columnProfile?.b ?? null,
+      tw: input.columnProfile?.tw ?? null,
+      tf: input.columnProfile?.tf ?? null
     },
     material: {
-      fy: input.material?.fy,
-      fu: input.material?.fu
+      fy: input.material?.fy ?? null,
+      fu: input.material?.fu ?? null
     },
     fasteners: {
-      method: input.fasteningMethod,
-      bolt: input.bolt?.diameter,
-      rows: input.boltRows,
-      cols: input.boltCols,
-      weld: input.weldSize
+      method: input.fasteningMethod ?? null,
+      boltDia: input.bolt?.diameter ?? null,
+      boltGrade: (input.boltGrade || input.bolt?.grade) ?? null,
+      rows: input.boltRows ?? null,
+      cols: input.boltCols ?? null,
+      weldSize: input.weldSize ?? null
+    },
+    geometry: {
+      gussetThickness: input.gussetThickness ?? null,
+      basePlateThickness: input.plateProfile?.tf ?? null,
+      spliceType: input.spliceType ?? null
     }
   };
+}
 
-  const inputJson = JSON.stringify(sanitizedPayload);
-  const inputHash = computeStringHash(inputJson);
+/**
+ * Extracts summary output values for cryptographic output hashing
+ */
+export function sanitizeOutputForHashing(result?: CalcResult | null): Record<string, any> | null {
+  if (!result) return null;
+  return {
+    isPass: result.isPass,
+    status: result.status,
+    utilization: result.utilization,
+    governingLimitState: result.criticalFailureMode || null,
+    limitStatesCount: result.limitStates?.length || 0,
+    limitStatesSummary: (result.limitStates || []).map(ls => ({
+      id: ls.id,
+      dcr: Number(ls.dcr.toFixed(4)),
+      status: ls.status,
+      codeRef: ls.codeReference
+    }))
+  };
+}
+
+/**
+ * Generates an end-to-end cryptographic provenance record.
+ * Uses SHA-256 across inputs, outputs, assumptions, engine version, and standard edition.
+ */
+export function generateCalculationProvenance(
+  input: CalcInput,
+  standardEdition: string = 'AISC 360-16 / INBC Part 10 (1401)',
+  result?: CalcResult | null,
+  workflowState: EngineeringWorkflowState = 'CALCULATED',
+  assumptions: string = DEFAULT_ASSUMPTIONS_SPEC
+): CalculationProvenance {
+  const sanitizedInput = sanitizeInputForHashing(input);
+  const inputHash = computeSha256(sanitizedInput);
+
+  const assumptionsPayload = {
+    assumptions,
+    engineVersion: CURRENT_ENGINE_VERSION,
+    standardEdition,
+    schemaVersion: CURRENT_INPUT_SCHEMA_VERSION
+  };
+  const assumptionsHash = computeSha256(assumptionsPayload);
+
+  const sanitizedOutput = sanitizeOutputForHashing(result);
+  const outputHash = sanitizedOutput ? computeSha256(sanitizedOutput) : undefined;
+
+  // Composite multi-parameter digest (Input + Output + Engine + Standard + Schema)
+  const combinedPayload = {
+    inputHash,
+    outputHash: outputHash || 'UNCOMPUTED',
+    assumptionsHash,
+    engineVersion: CURRENT_ENGINE_VERSION,
+    standardEdition,
+    inputSchemaVersion: CURRENT_INPUT_SCHEMA_VERSION,
+    workflowState
+  };
+  const combinedHash = computeSha256(combinedPayload);
+
+  // isVerified MUST NEVER be hardcoded to true!
+  // Only explicitly APPROVED calculations from peer review are verified.
+  const isVerified = workflowState === 'APPROVED' && result?.isPass === true;
 
   return {
-    engineVersion: 'XVIRA-Core-v4.2.0',
+    engineVersion: CURRENT_ENGINE_VERSION,
     standardEdition,
-    inputSchemaVersion: '1.2.0',
+    inputSchemaVersion: CURRENT_INPUT_SCHEMA_VERSION,
     calculationTimestamp: new Date().toISOString(),
     inputHash,
-    assumptionsHash: computeStringHash('Standard LR/ASD design per AISC 360 / INBC 10'),
-    isVerified: true
+    outputHash,
+    assumptionsHash,
+    combinedHash,
+    workflowState,
+    isVerified
   };
 }
 

@@ -461,13 +461,24 @@ export type EngineeringResultStatus =
   | 'WARNING'
   | 'INVALID_INPUT';
 
+export type EngineeringWorkflowState = 
+  | 'DRAFT'
+  | 'CALCULATED'
+  | 'QA_REVIEW'
+  | 'PEER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED';
+
 export interface CalculationProvenance {
   engineVersion: string;
   standardEdition: string;
   inputSchemaVersion: string;
   calculationTimestamp: string;
   inputHash: string;
+  outputHash?: string;
   assumptionsHash?: string;
+  combinedHash?: string;
+  workflowState?: EngineeringWorkflowState;
   isVerified?: boolean;
 }
 

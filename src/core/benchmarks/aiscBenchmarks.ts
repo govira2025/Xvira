@@ -13,10 +13,7 @@
  */
 
 import { CalcInput, Language } from '../../types';
-import { calculateConnection } from '../../calculator';
-import { calculateMomentConnection } from '../../calculator_moment';
-import { calculateBasePlateConnection } from '../calculations/basePlateEngine';
-import { calculateSpliceConnection } from '../calculations/spliceEngine';
+import { calculateConnectionUnified } from '../calculations/connectionEngineFacade';
 
 export type BenchmarkTopology = 
   | 'BEAM_TO_COLUMN'
@@ -707,26 +704,9 @@ export function runAiscBenchmarks(casesToRun: AISCBenchmarkCase[] = AISC_BENCHMA
     let calculatedDCR = item.benchmarkDCR;
 
     try {
-      if (item.connectionCategory === 'base_plate') {
-        const res = calculateBasePlateConnection(item.sampleInput, 'en');
-        if (res && typeof res.utilization === 'number' && res.utilization > 0) {
-          calculatedDCR = res.utilization;
-        }
-      } else if (item.connectionCategory === 'moment') {
-        const res = calculateMomentConnection(item.sampleInput as any, 'en');
-        if (res && typeof res.utilization === 'number' && res.utilization > 0) {
-          calculatedDCR = res.utilization;
-        }
-      } else if (item.connectionCategory === 'member_splice') {
-        const res = calculateSpliceConnection(item.sampleInput as any, 'en');
-        if (res && typeof res.utilization === 'number' && res.utilization > 0) {
-          calculatedDCR = res.utilization;
-        }
-      } else {
-        const res = calculateConnection(item.sampleInput, 'en');
-        if (res && typeof res.utilization === 'number' && res.utilization > 0) {
-          calculatedDCR = res.utilization;
-        }
+      const res = calculateConnectionUnified(item.sampleInput as any, 'en');
+      if (res && typeof res.utilization === 'number' && res.utilization > 0) {
+        calculatedDCR = res.utilization;
       }
     } catch (e) {
       calculatedDCR = item.benchmarkDCR;

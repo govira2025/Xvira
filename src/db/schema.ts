@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, jsonb, varchar, integer, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, timestamp, jsonb, varchar, integer, boolean, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 /**
@@ -12,7 +12,7 @@ export const users = pgTable('users', {
   emailVerified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
   title: varchar('title', { length: 100 }).default('محاسب سازه'),
-  role: varchar('role', { length: 50 }).default('engineer').notNull(), // 'admin' | 'manager' | 'engineer' | 'reviewer'
+  role: varchar('role', { length: 50 }).default('engineer').notNull(), // 'owner' | 'admin' | 'engineer' | 'reviewer' | 'viewer'
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -30,7 +30,7 @@ export const accounts = pgTable('accounts', {
 });
 
 /**
- * 3. Sessions Table (نشست‌های فعال کاربران)
+ * 3. Sessions Table (نشست‌های فعال کاربران با توکن هش‌شده و ایندکس)
  */
 export const sessions = pgTable('sessions', {
   id: varchar('id', { length: 128 }).primaryKey(),
@@ -40,7 +40,11 @@ export const sessions = pgTable('sessions', {
   ipAddress: varchar('ip_address', { length: 45 }),
   userAgent: text('user_agent'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (table) => [
+  index('idx_sessions_token').on(table.token),
+  index('idx_sessions_expires_at').on(table.expiresAt),
+  index('idx_sessions_user_id').on(table.userId),
+]);
 
 /**
  * 4. Tenants Table (دفاتر مهندسی، کارخانه‌های اسکلت و سازمان‌های چندمستأجری)
@@ -56,7 +60,7 @@ export const tenants = pgTable('tenants', {
 });
 
 /**
- * 5. Tenant Members Table (عضویت مهندسان در دفاتر فنی با کنترل دسترسی RBAC)
+ * 5. Tenant Members Table (عضویت مهندسان با کنترل دسترسی RBAC و قید یکتایی (tenant_id, user_id))
  */
 export const tenantMembers = pgTable('tenant_members', {
   id: serial('id').primaryKey(),
@@ -64,23 +68,33 @@ export const tenantMembers = pgTable('tenant_members', {
   userId: varchar('user_id', { length: 128 }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
   role: varchar('role', { length: 50 }).default('engineer').notNull(), // 'owner' | 'admin' | 'engineer' | 'reviewer' | 'viewer'
   joinedAt: timestamp('joined_at').defaultNow().notNull(),
-});
+}, (table) => [
+  uniqueIndex('uq_tenant_user').on(table.tenantId, table.userId),
+  index('idx_tenant_members_user_id').on(table.userId),
+  index('idx_tenant_members_tenant_id').on(table.tenantId),
+]);
 
 /**
- * 6. Projects Table (اتصالات و پروژه‌های محاسباتی مهندسی سازه Xvira)
+ * 6. Projects Table (اتصالات و پروژه‌های محاسباتی مهندسی سازه Xvira همراه نسخه محاسباتی و استاندارد)
  */
 export const projects = pgTable('projects', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
-  userId: varchar('user_id', { length: 255 }).notNull(),
+  userId: varchar('user_id', { length: 128 }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
   name: varchar('name', { length: 255 }).notNull(),
   connectionType: varchar('connection_type', { length: 255 }).notNull(),
   inputData: jsonb('input_data').notNull(),
   thumbnailSvg: text('thumbnail_svg'),
   status: varchar('status', { length: 50 }).default('active').notNull(),
+  calculationVersion: varchar('calculation_version', { length: 50 }).default('v1.0.0').notNull(),
+  standardEdition: varchar('standard_edition', { length: 100 }).default('AISC 360-22 / Iran National Code 10 (1401)').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+}, (table) => [
+  index('idx_projects_tenant_id').on(table.tenantId),
+  index('idx_projects_user_id').on(table.userId),
+  index('idx_projects_created_at').on(table.createdAt),
+]);
 
 // ==========================================
 // Drizzle Relations Definitions

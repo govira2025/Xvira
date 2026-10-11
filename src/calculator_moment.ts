@@ -18,8 +18,11 @@ import { computeMomentConnectionDemands } from './core/calculations/momentDemand
  * 8. Weld Access Hole (Rat Hole) Geometric Conformance (AISC 360 Table J1.2 & AISC 358 Sec 8.6)
  * 9. Web Shear Plate Design (AISC 358 Sec 8.4, AISC 360 J4)
  * 10. End-Plate Yield-Line Theory & Prying Action (AISC Design Guide 4 & 16, AISC 358 Chapter 6)
- * 11. Bolted Flange Plate Tension, Shear & Bearing (AISC 358 Chapter 7, AISC 360 J3 & J4)
- * 12. Reduced Beam Section (RBS) Seismic Plastic Hinge Analysis (AISC 358 Chapter 5)
+/**
+ * Commercial-Grade AISC 360-16 & AISC 358-16 Moment Connection Calculation Engine
+ * 
+ * @deprecated Prefer using calculateConnectionUnified from './core/calculations/connectionEngineFacade',
+ * which delegates to this engine automatically and manages full normalization.
  */
 export const calculateMomentConnection = (
   input: MomentCalcInput,

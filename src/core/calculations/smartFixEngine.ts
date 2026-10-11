@@ -7,10 +7,7 @@ import {
   AnchorBoltGrade
 } from '../../types';
 import { angleProfiles, plateProfiles, bolts } from '../../data';
-import { calculateConnection } from '../../calculator';
-import { calculateMomentConnection } from '../../calculator_moment';
-import { calculateBasePlateConnection } from './basePlateEngine';
-import { calculateGussetPlateConnection } from './gussetPlateEngine';
+import { calculateConnectionUnified } from './connectionEngineFacade';
 
 export type SmartFixScenarioType = 'economical' | 'fabrication' | 'conservative';
 
@@ -163,61 +160,9 @@ export function calculateFullDCR(input: CalcInput, lang: Language = 'fa'): Virtu
   let rawResult: CalcResult;
 
   try {
-    if (input.connectionCategory === 'base_plate') {
-      const bp = calculateBasePlateConnection(input, lang);
-      maxDCR = bp.utilization || 0;
-      isPass = bp.isPass && maxDCR <= 1.0;
-      rawResult = bp as unknown as CalcResult;
-    } else if (input.connectionCategory === 'bracing_gusset') {
-      const gp = calculateGussetPlateConnection(input, lang);
-      maxDCR = gp.utilization || 0;
-      isPass = gp.isPass && maxDCR <= 1.0;
-      rawResult = gp as unknown as CalcResult;
-    } else if (input.connectionCategory === 'moment') {
-      const mom = calculateMomentConnection({
-        connectionType: input.momentConnectionType || 'BFP',
-        columnProfile: input.columnProfile,
-        beamProfile: input.beamProfile,
-        moment: input.momentForce || 0,
-        shear: input.shearForce || 0,
-        axial: input.axialForce || 0,
-        designCode: input.designCode || 'AISC',
-        designMethod: input.designMethod || 'LRFD',
-        isSeismic: false,
-        materialYield: input.material?.fy || 345,
-        materialUltimate: input.material?.fu || 450,
-        boltDiameter: input.bolt?.diameter,
-        boltGrade: input.bolt?.grade,
-        boltStandard: input.bolt?.standard,
-        boltRows: input.boltRows,
-        boltCols: input.boltCols,
-        boltCount: (input.boltRows || 2) * (input.boltCols || 2),
-        plateThickness: input.endPlateThickness || input.plateProfile?.tw || (input.plateProfile as any)?.t,
-        plateWidth: input.endPlateWidth || input.plateProfile?.b || (input.plateProfile as any)?.w,
-        plateLength: input.endPlateHeight || input.plateProfile?.h || (input.plateProfile as any)?.l,
-        weldSize: input.weldSize,
-        endPlateType: input.endPlateType,
-        endPlateThickness: input.endPlateThickness,
-        endPlateWidth: input.endPlateWidth,
-        endPlateHeight: input.endPlateHeight,
-        endPlateExtension: input.endPlateExtension,
-        endPlateBoltGrade: input.endPlateBoltGrade,
-        endPlateBoltDiameter: input.endPlateBoltDiameter,
-        boltPitchPf: input.boltPitchPf,
-        boltGaugeG: input.boltGaugeG,
-        boltPitchPb: input.boltPitchPb,
-        endPlateFlangeWeldType: input.endPlateFlangeWeldType,
-        endPlateFlangeWeldSize: input.endPlateFlangeWeldSize,
-        endPlateWebWeldSize: input.endPlateWebWeldSize,
-      }, lang);
-      maxDCR = mom.utilization || 0;
-      isPass = mom.isPass && maxDCR <= 1.0;
-      rawResult = mom as unknown as CalcResult;
-    } else {
-      rawResult = calculateConnection(input, lang);
-      maxDCR = rawResult.utilization || 0;
-      isPass = rawResult.isPass && maxDCR <= 1.0;
-    }
+    rawResult = calculateConnectionUnified(input, lang);
+    maxDCR = rawResult.utilization || 0;
+    isPass = rawResult.isPass && maxDCR <= 1.0;
   } catch (err) {
     return {
       status: 'FAIL',

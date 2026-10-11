@@ -3,11 +3,7 @@ import {
   CalcInput, CalcResult, Language, Profile 
 } from '../types';
 import { columnProfiles, beamProfiles, angleProfiles, plateProfiles } from '../data';
-import { calculateConnection } from '../calculator';
-import { calculateMomentConnection } from '../calculator_moment';
-import { calculateBasePlateConnection } from '../core/calculations/basePlateEngine';
-import { calculateGussetPlateConnection } from '../core/calculations/gussetPlateEngine';
-import { calculateSpliceConnection } from '../core/calculations/spliceEngine';
+import { calculateConnectionUnified } from '../core/calculations/connectionEngineFacade';
 import { useProjectConnectionsStore, ProjectConnection } from '../core/store/projectConnectionsStore';
 import { useAppStore } from '../store';
 import { t } from '../locales';
@@ -79,55 +75,7 @@ function buildCalcInputForConnection(conn: ProjectConnection, fallbackInput: Cal
 // Helper to compute analysis result for an arbitrary connection
 function calculateResultForInput(inp: CalcInput, lang: Language): CalcResult | null {
   try {
-    if (inp.connectionCategory === 'base_plate') {
-      return calculateBasePlateConnection(inp, lang);
-    }
-    if (inp.connectionCategory === 'bracing_gusset') {
-      return calculateGussetPlateConnection(inp, lang);
-    }
-    if (inp.connectionCategory === 'member_splice') {
-      return calculateSpliceConnection(inp, lang);
-    }
-    if (inp.connectionCategory === 'moment') {
-      return calculateMomentConnection({
-        connectionType: inp.momentConnectionType || 'BFP',
-        columnProfile: inp.columnProfile,
-        beamProfile: inp.beamProfile,
-        moment: inp.momentForce || 150,
-        shear: inp.shearForce || 80,
-        axial: inp.axialForce || 0,
-        designCode: inp.designCode || 'AISC',
-        designMethod: inp.designMethod || 'LRFD',
-        isSeismic: inp.seismicSystem === 'SMF' || inp.seismicSystem === 'IMF',
-        seismicSystem: inp.seismicSystem,
-        materialYield: 345,
-        materialUltimate: 450,
-        boltDiameter: inp.bolt?.diameter,
-        boltGrade: inp.bolt?.grade,
-        boltStandard: inp.bolt?.standard,
-        boltRows: inp.boltRows,
-        boltCols: inp.boltCols,
-        boltCount: (inp.boltRows || 2) * (inp.boltCols || 2),
-        plateThickness: inp.plateProfile?.tw || (inp.plateProfile as any)?.t,
-        plateWidth: inp.plateProfile?.b || (inp.plateProfile as any)?.w,
-        plateLength: inp.plateProfile?.h || (inp.plateProfile as any)?.l,
-        weldSize: inp.weldSize,
-        endPlateType: inp.endPlateType,
-        endPlateThickness: inp.endPlateThickness,
-        endPlateWidth: inp.endPlateWidth,
-        endPlateHeight: inp.endPlateHeight,
-        endPlateExtension: inp.endPlateExtension,
-        endPlateBoltGrade: inp.endPlateBoltGrade,
-        endPlateBoltDiameter: inp.endPlateBoltDiameter,
-        boltPitchPf: inp.boltPitchPf,
-        boltGaugeG: inp.boltGaugeG,
-        boltPitchPb: inp.boltPitchPb,
-        endPlateFlangeWeldType: inp.endPlateFlangeWeldType,
-        endPlateFlangeWeldSize: inp.endPlateFlangeWeldSize,
-        endPlateWebWeldSize: inp.endPlateWebWeldSize,
-      }, lang);
-    }
-    return calculateConnection(inp, lang);
+    return calculateConnectionUnified(inp, lang);
   } catch (err) {
     console.error('Calculation error for report connection:', err);
     return null;

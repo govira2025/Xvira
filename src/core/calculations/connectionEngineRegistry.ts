@@ -1,0 +1,266 @@
+/**
+ * connectionEngineRegistry.ts
+ *
+ * Central Registry for Structural Steel Connection Engines.
+ * Maps connection categories, types, and families to their verified calculation handlers,
+ * governing design codes, applicable limit states, and metadata.
+ */
+
+import { CalcInput, CalcResult, Language, ConnectionCategory } from '../../types';
+import { calculateBeamConnection } from './beamCalculations';
+import { calculateBasePlateConnection } from './basePlateEngine';
+import { calculateGussetPlateConnection } from './gussetPlateEngine';
+import { calculateSpliceConnection } from './spliceEngine';
+import { calculateMomentConnection } from '../../calculator_moment';
+import { MomentCalcInput } from '../../types_moment';
+
+export interface ConnectionEngineDescriptor {
+  id: string;
+  category: ConnectionCategory;
+  nameEn: string;
+  nameFa: string;
+  governingCodes: string[];
+  referenceStandard: string;
+  limitStatesEvaluated: string[];
+  calculate: (input: CalcInput, lang?: Language) => CalcResult;
+}
+
+/**
+ * Normalizes any generic CalcInput into MomentCalcInput so the moment engine
+ * receives complete and consistent properties without missing fields.
+ */
+export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
+  const mInput = input as any;
+  const beamProfile = input.beamProfile || {
+    id: 'default-beam',
+    name: 'W21x68',
+    h: 536,
+    b: 210,
+    tw: 10.9,
+    tf: 17.4
+  };
+  const columnProfile = input.columnProfile || {
+    id: 'default-col',
+    name: 'W14x90',
+    h: 356,
+    b: 368,
+    tw: 11.2,
+    tf: 18.0
+  };
+
+  const momentConnectionType =
+    input.momentConnectionType ||
+    mInput.connectionType ||
+    (input.connectionFamily === 'end_plate' ? 'EndPlate' : 'BFP');
+
+  return {
+    connectionType: momentConnectionType,
+    columnProfile,
+    beamProfile,
+    moment: Math.abs(Number(input.momentForce ?? mInput.moment ?? mInput.Mu ?? 0)),
+    shear: Math.abs(Number(input.shearForce ?? mInput.shear ?? mInput.Vu ?? 0)),
+    axial: Number(input.axialForce ?? mInput.axial ?? mInput.Pu ?? 0),
+    designCode: input.designCode || 'AISC',
+    designMethod: input.designMethod || 'LRFD',
+    isSeismic: input.seismicSystem === 'SMF' || input.seismicSystem === 'IMF' || Boolean(mInput.isSeismic),
+    seismicSystem: input.seismicSystem || (mInput.isSeismic ? 'SMF' : 'none'),
+    beamSpan: Number(mInput.beamSpan || 6000),
+    gravityLoadW: Number(mInput.gravityLoadW ?? 25),
+    ryFactor: Number(mInput.ryFactor ?? 1.1),
+    materialYield: Number(input.material?.fy ?? mInput.materialYield ?? 345),
+    materialUltimate: Number(input.material?.fu ?? mInput.materialUltimate ?? 450),
+
+    // Bolts
+    boltDiameter: Number(input.bolt?.diameter ?? mInput.boltDiameter ?? mInput.endPlateBoltDiameter ?? 20),
+    boltGrade: String(input.bolt?.grade ?? mInput.boltGrade ?? mInput.endPlateBoltGrade ?? '8.8'),
+    boltStandard: input.bolt?.standard ?? mInput.boltStandard ?? 'AISC / ASTM',
+    boltRows: Number(input.boltRows ?? mInput.boltRows ?? 4),
+    boltCols: Number(input.boltCols ?? mInput.boltCols ?? 2),
+    boltCount: Number(
+      mInput.boltCount ??
+      ((input.boltRows || 2) * (input.boltCols || 2))
+    ),
+    boltPitch: Number(mInput.boltPitch ?? mInput.boltSpacing ?? 75),
+    boltGage: Number(mInput.boltGage ?? mInput.gage ?? 60),
+    edgeDistance: Number(mInput.edgeDistance ?? 35),
+
+    // Plates
+    plateThickness: Number(
+      input.plateProfile?.tw ??
+      (input.plateProfile as any)?.t ??
+      mInput.plateThickness ??
+      input.endPlateThickness ??
+      12
+    ),
+    plateWidth: Number(
+      input.plateProfile?.b ??
+      (input.plateProfile as any)?.w ??
+      mInput.plateWidth ??
+      input.endPlateWidth ??
+      200
+    ),
+    plateLength: Number(
+      input.plateProfile?.h ??
+      (input.plateProfile as any)?.l ??
+      mInput.plateLength ??
+      input.endPlateHeight ??
+      300
+    ),
+    stiffenerThickness: Number(mInput.stiffenerThickness ?? 10),
+    hasStiffener: Boolean(mInput.hasStiffener),
+
+    // Welds
+    weldSize: Number(input.weldSize ?? mInput.weldSize ?? 6),
+    weldElectrodeStrength: Number(mInput.weldElectrodeStrength ?? 485),
+
+    // End-plate parameters
+    endPlateType: input.endPlateType || mInput.endPlateType || '4E',
+    endPlateThickness: Number(input.endPlateThickness ?? mInput.endPlateThickness ?? 20),
+    endPlateWidth: Number(input.endPlateWidth ?? mInput.endPlateWidth ?? 200),
+    endPlateHeight: Number(input.endPlateHeight ?? mInput.endPlateHeight ?? 500),
+    endPlateExtension: Number(input.endPlateExtension ?? mInput.endPlateExtension ?? 75),
+    endPlateBoltGrade: input.endPlateBoltGrade || mInput.endPlateBoltGrade || 'A325',
+    endPlateBoltDiameter: Number(input.endPlateBoltDiameter ?? mInput.endPlateBoltDiameter ?? 20),
+    boltPitchPf: Number(input.boltPitchPf ?? mInput.boltPitchPf ?? 50),
+    boltGaugeG: Number(input.boltGaugeG ?? mInput.boltGaugeG ?? 100),
+    boltPitchPb: Number(input.boltPitchPb ?? mInput.boltPitchPb ?? 75),
+    endPlateFlangeWeldType: input.endPlateFlangeWeldType || mInput.endPlateFlangeWeldType || 'groove',
+    endPlateFlangeWeldSize: Number(input.endPlateFlangeWeldSize ?? mInput.endPlateFlangeWeldSize ?? 10),
+    endPlateWebWeldSize: Number(input.endPlateWebWeldSize ?? mInput.endPlateWebWeldSize ?? 6),
+
+    // WUF-W / RBS specifics
+    accessHoleRadius: Number(mInput.accessHoleRadius ?? 10),
+    accessHoleLength: Number(mInput.accessHoleLength ?? 35),
+    rbsA: Number(mInput.rbsA ?? 0),
+    rbsB: Number(mInput.rbsB ?? 0),
+    rbsC: Number(mInput.rbsC ?? 0)
+  };
+}
+
+/**
+ * Registry mapping connection categories to their dedicated execution engine.
+ */
+export const CONNECTION_ENGINE_REGISTRY: Record<string, ConnectionEngineDescriptor> = {
+  shear: {
+    id: 'shear_engine',
+    category: 'shear',
+    nameEn: 'Shear Connection Engine (Double Angle, Fin Plate, End Plate, Seated)',
+    nameFa: 'موتور محاسبات اتصالات ساده برشی (نبشی دوطرفه، تک‌ورق، ورق انتهایی، نشیمن)',
+    governingCodes: ['AISC 360-16 Ch. J & Part 10', 'INBC Part 10 (1401)'],
+    referenceStandard: 'AISC 360-16 / INBC 10',
+    limitStatesEvaluated: [
+      'Bolt Shear',
+      'Bolt Bearing & Tearout (Plate & Beam Web)',
+      'Gross Shear Yielding',
+      'Net Shear Rupture',
+      'Block Shear Rupture',
+      'Fillet Weld Strength',
+      'Base Metal Shear Yielding',
+      'Coped Beam Web Local Buckling',
+      'Protrusion & Clearance'
+    ],
+    calculate: (input: CalcInput, lang: Language = 'fa'): CalcResult => {
+      const out = calculateBeamConnection(input, lang);
+      const isPass = out.isPass && out.maxDCR <= 1.0 && out.maxDCR > 0;
+      return {
+        isPass,
+        status: isPass ? 'PASS' : 'FAIL',
+        utilization: out.maxDCR,
+        maxDCR: out.maxDCR,
+        criticalFailureMode: out.governingLimitState,
+        limitStates: out.limitStates,
+        steps: out.steps,
+        messages: out.messages,
+        copedBeamResults: out.copedBeamResults,
+        boltShearCapacity: out.boltShearCapacity,
+        weldShearCapacity: out.weldShearCapacity,
+        angleBearingCapacity: out.angleBearingCapacity,
+        beamWebBearingCapacity: out.beamWebBearingCapacity,
+        blockShearCapacity: out.blockShearCapacity,
+        angleShearCapacity: out.angleShearCapacity
+      };
+    }
+  },
+
+  moment: {
+    id: 'moment_engine',
+    category: 'moment',
+    nameEn: 'Moment Connection Engine (BFP, 4E/8E End-Plate, WUF-W, RBS)',
+    nameFa: 'موتور محاسبات اتصالات گیردار خمشی (فلنجی 4E/8E، ورق زیر و رو BFP، مستقیم WUF-W، مقطع کاهش‌یافته RBS)',
+    governingCodes: ['AISC 358-16', 'AISC 360-16 Ch. J', 'INBC Part 10 Section 10-3'],
+    referenceStandard: 'AISC 358-16 / AISC 360-16',
+    limitStatesEvaluated: [
+      'Beam Seismic Compactness',
+      'Column Flange Local Bending (J10.1)',
+      'Column Web Local Yielding (J10.2)',
+      'Column Web Local Crippling (J10.3)',
+      'Panel Zone Web Shear (J10.6)',
+      'Beam Web Shear Capacity (G2.1)',
+      'CJP Groove / Fillet Weld Strength',
+      'Weld Access Hole Conformance',
+      'End-Plate Yield Line & Bolt Tension',
+      'Prying Action',
+      'Strong Column Weak Beam (SCWB)'
+    ],
+    calculate: (input: CalcInput, lang: Language = 'fa') => {
+      const normalized = normalizeMomentInput(input);
+      return calculateMomentConnection(normalized, lang);
+    }
+  },
+
+  base_plate: {
+    id: 'base_plate_engine',
+    category: 'base_plate',
+    nameEn: 'Base Plate Engine (Concentric, Moderate & Large Eccentricity)',
+    nameFa: 'موتور محاسبات صفحه ستون و میل‌مهار (خروج از مرکزیت کم، متوسط و زیاد)',
+    governingCodes: ['AISC Design Guide 1 (2nd Ed)', 'AISC 360-16', 'ACI 318-19 Ch. 17', 'INBC Part 10'],
+    referenceStandard: 'AISC DG1 / ACI 318 / INBC 10',
+    limitStatesEvaluated: [
+      'Concrete Bearing Pressure',
+      'Base Plate Flexural Yielding (m, n, lambda*n_prime cantilevers)',
+      'Anchor Bolt Tension (Yielding & Rupture)',
+      'Anchor Bolt Shear (Steel, Concrete Breakout & Pryout)',
+      'Tension-Shear Interaction',
+      'Grout Pad Crushing'
+    ],
+    calculate: (input: CalcInput, lang: Language = 'fa') => calculateBasePlateConnection(input, lang)
+  },
+
+  bracing_gusset: {
+    id: 'bracing_gusset_engine',
+    category: 'bracing_gusset',
+    nameEn: 'Gusset Plate Bracing Engine (Thornton Uniform Force Method - UFM)',
+    nameFa: 'موتور محاسبات ورق گاست مهاربند (روش نیروهای یکنواخت تورنتون UFM)',
+    governingCodes: ['AISC Design Guide 29', 'AISC 360-16 Ch. J', 'INBC Part 10'],
+    referenceStandard: 'AISC DG29 / AISC 360-16',
+    limitStatesEvaluated: [
+      'Brace Connection Fasteners / Welds',
+      'Whitmore Section Tension Yielding',
+      'Whitmore Section Compression Buckling',
+      'Block Shear Rupture of Gusset',
+      'Gusset-to-Beam Interface Stresses (UFM)',
+      'Gusset-to-Column Interface Stresses (UFM)',
+      'Free Edge Slenderness Limit'
+    ],
+    calculate: (input: CalcInput, lang: Language = 'fa') => calculateGussetPlateConnection(input, lang)
+  },
+
+  member_splice: {
+    id: 'member_splice_engine',
+    category: 'member_splice',
+    nameEn: 'Member Splice Engine (Beam & Column Splice)',
+    nameFa: 'موتور محاسبات وصله اعضای سازه‌ای (وصله تیر و وصله ستون)',
+    governingCodes: ['AISC Manual Part 14', 'AISC 360-16 Section J1.4 & Ch. J', 'INBC Part 10'],
+    referenceStandard: 'AISC Manual Part 14 / AISC 360-16',
+    limitStatesEvaluated: [
+      'Flange Splice Plate Tensile Yielding',
+      'Flange Splice Plate Tensile Rupture',
+      'Flange Bolt Shear & Bearing',
+      'Web Splice Plate Shear Yielding & Rupture',
+      'Web Bolt Shear & Bearing with Eccentricity',
+      'Block Shear Rupture of Splice Plates',
+      'Milled Surface Bearing Transmission'
+    ],
+    calculate: (input: CalcInput, lang: Language = 'fa') => calculateSpliceConnection(input, lang)
+  }
+};

@@ -3,10 +3,7 @@ import { persist } from 'zustand/middleware';
 import { CalcInput, ConnectionCategory, Language, ProjectMetadata } from '../../types';
 import { useAppStore, defaultProjectMetadata } from '../../store';
 import { columnProfiles, beamProfiles, angleProfiles, plateProfiles, materials, bolts } from '../../data';
-import { calculateConnection } from '../../calculator';
-import { calculateMomentConnection } from '../../calculator_moment';
-import { calculateBasePlateConnection } from '../calculations/basePlateEngine';
-import { calculateGussetPlateConnection } from '../calculations/gussetPlateEngine';
+import { calculateConnectionUnified } from '../calculations/connectionEngineFacade';
 import { calculateConnectionSurfaceArea } from '../calculations/surfaceAreaCalculator';
 
 export type ConnectionTopology = 
@@ -1493,35 +1490,10 @@ export function applyUpdatesAndRecalculate(connectionId: string, rawUpdates: Rec
   if (updates.angleProfileId) app.setAngleProfileId?.(updates.angleProfileId);
   if (updates.plateProfileId) app.setPlateProfileId?.(updates.plateProfileId);
 
-  // 4. Run calculation engine for the connection
-  const category = mergedInputs.connectionCategory || conn?.category;
+  // 4. Run unified calculation engine for the connection
   let newResult: any = null;
   try {
-    if (category === 'base_plate') {
-      newResult = calculateBasePlateConnection(mergedInputs, 'fa');
-    } else if (category === 'bracing_gusset') {
-      newResult = calculateGussetPlateConnection(mergedInputs, 'fa');
-    } else if (category === 'moment') {
-      const momInp: any = {
-        ...mergedInputs,
-        connectionType: mergedInputs.momentConnectionType || 'EndPlate',
-        moment: mergedInputs.momentForce || 150,
-        shear: mergedInputs.shearForce || 80,
-        axial: mergedInputs.axialForce || 0,
-        materialYield: mergedInputs.material?.fy || 345,
-        materialUltimate: mergedInputs.material?.fu || 450,
-        boltDiameter: mergedInputs.bolt?.diameter,
-        boltGrade: mergedInputs.bolt?.grade,
-        boltRows: mergedInputs.boltRows,
-        boltCols: mergedInputs.boltCols,
-        plateThickness: mergedInputs.plateProfile?.t,
-        plateWidth: mergedInputs.plateProfile?.w,
-        weldSize: mergedInputs.weldSize,
-      };
-      newResult = calculateMomentConnection(momInp, 'fa');
-    } else {
-      newResult = calculateConnection(mergedInputs, 'fa');
-    }
+    newResult = calculateConnectionUnified(mergedInputs, 'fa');
   } catch (err) {
     console.warn('Calculation error in applyUpdatesAndRecalculate:', err);
   }
