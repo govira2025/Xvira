@@ -534,7 +534,7 @@ export default {
   'scbf': 'विशेष संकेंद्री ब्रेस फ्रेम (SCBF)',
   'scheduleAndMtoDesc': 'मल्टी-जॉइंट शेड्यूल और एमटीओ',
   'seatedAngleSimple': 'साधारण सीटेड एंगल',
-  'seatedAngleSimpleDesc': 'बीम फ्लैंज के नीचे एंगल जो गुरुत्वाकर्षण भार वहن करता है',
+  'seatedAngleSimpleDesc': 'बीम फ्लैंज के नीचे एंगल जो गुरुत्वाकर्षण भार वहन करता है',
   'seatedConnection': 'सीटेड कनेक्शन',
   'seatedDesc': '3. सीटेड कनेक्शन (कठोर / गैर-कठोर)',
   'seatedOpt': '3. सीटेड कनेक्शन',
