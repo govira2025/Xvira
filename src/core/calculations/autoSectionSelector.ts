@@ -32,6 +32,9 @@ export interface RecommendedPlateResult {
   pitch: number;
   edge: number;
   T: number;
+  isWelded?: boolean;
+  weldSize?: number;
+  weldLength?: number;
 }
 
 export interface RecommendedBasePlateResult {
@@ -538,6 +541,43 @@ export function getRecommendedPlate(
     isGolden: boolean;
   }
 
+  const isWelded = String(options?.connectionMethod || options?.fasteningMethod || '').toUpperCase() === 'WELDED';
+
+  if (isWelded) {
+    const targetWeldLen = Math.min(T - 10, Math.max(80, Math.round(d * 0.65 / 10) * 10));
+    const thickness = d <= 200 ? 8 : (d <= 360 ? 10 : 12);
+    const a_min = getAiscMinWeldLegSize(Math.min(tw, 10));
+    const weldSize = Math.max(a_min, Math.min(12, Math.floor(thickness - 1.5)));
+    const profileName = `PL ${targetWeldLen}x${width}x${thickness}`;
+    const matched = plateProfiles.find(
+      p => p.tw === thickness && p.h >= targetWeldLen
+    ) || {
+      id: `PL_${targetWeldLen}x${width}x${thickness}`,
+      name: profileName,
+      type: 'Plate' as const,
+      h: targetWeldLen,
+      b: width,
+      tw: thickness,
+      tf: thickness
+    };
+
+    return {
+      profileName,
+      thickness,
+      width,
+      length: targetWeldLen,
+      maxRows: 0,
+      recommendedRows: 0,
+      matchedProfile: matched,
+      pitch,
+      edge,
+      T,
+      isWelded: true,
+      weldSize,
+      weldLength: targetWeldLen
+    };
+  }
+
   const candidates: PlateCandidate[] = [];
   const Ab = (Math.PI * boltDiameter * boltDiameter) / 4;
   const phiRvSingle = 0.75 * 372 * Ab * 1e-3; // تک برشه تقریبی گرید 8.8
@@ -610,7 +650,8 @@ export function getRecommendedPlate(
     matchedProfile: matched,
     pitch,
     edge,
-    T
+    T,
+    isWelded: false
   };
 }
 

@@ -13,6 +13,7 @@ import { Layers, Plus, Trash2, AlertCircle, Sparkles, Zap } from 'lucide-react';
 import { DESIGN_CODES } from '../core/database/ConnectionDesignCodes';
 import { DesignCodeInfoButton } from './common/DesignCodeInfoButton';
 import { getRecommendedAngle, getRecommendedPlate } from '../core/calculations/autoSectionSelector';
+import { AutoSelectionStatusBanner } from './common/AutoSelectionStatusBanner';
 
 const Accordion = ({ title, defaultOpen, children }: any) => {
   return (
@@ -50,7 +51,8 @@ export const Sidebar = () => {
     electrodeId, setElectrodeId,
     useLoadCombinations, setUseLoadCombinations,
     loadCombinations, setLoadCombinations,
-    addLoadCombination, removeLoadCombination
+    addLoadCombination, removeLoadCombination,
+    isAutoSelecting, autoSelectSummary, autoConfigureConnectingElement
   } = useAppStore();
 
   const [newComboName, setNewComboName] = useState('');
@@ -123,6 +125,15 @@ export const Sidebar = () => {
             {t('design', lang)}
           </button>
         </div>
+      </div>
+
+      {/* Live Auto Selection Status Notification */}
+      <div className="px-1 mb-2">
+        <AutoSelectionStatusBanner
+          isConfiguring={isAutoSelecting}
+          selectedSummary={autoSelectSummary}
+          lang={lang}
+        />
       </div>
 
       <Accordion title={t('generalSettingsAccordion', lang)} defaultOpen={true}>
@@ -346,14 +357,12 @@ export const Sidebar = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setAngleCategory('standard');
-                      setAngleProfileId(recAngle.matchedProfile.id);
-                      setBoltRows(recAngle.recommendedRows);
+                      autoConfigureConnectingElement();
                     }}
                     className="w-full mt-1.5 py-1.5 px-2 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-md text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3 text-amber-500" />
-                    <span>{lang === 'fa' ? `انتخاب خودکار AISC: ${recAngle.profileName}` : `AISC Auto-Select: ${recAngle.profileName}`}</span>
+                    <span>{lang === 'fa' ? `انتخاب و تطبیق خودکار: ${recAngle.profileName}` : `AISC Auto-Configure: ${recAngle.profileName}`}</span>
                   </button>
                 );
               })()}

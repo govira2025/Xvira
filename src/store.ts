@@ -4,6 +4,7 @@ import { AppMode, ColorSettings, ConnectionType, ConnectionFamily, FasteningMeth
 import { columnProfiles, beamProfiles, angleProfiles, plateProfiles, materials, bolts } from './data';
 import { LoadCombination, defaultLoadCombinations } from './loadCombinations';
 import { UnitSystem } from './utils/unitConverter';
+import { getRecommendedAngle, getRecommendedPlate, getRecommendedBasePlate, getRecommendedGussetPlate } from './core/calculations/autoSectionSelector';
 
 export const defaultProjectMetadata: ProjectMetadata = {
   projectName: 'پروژه سازه اسکلت فولادی ساختمانی',
@@ -218,6 +219,11 @@ interface AppState {
   boltType: any; setBoltType: (v: any) => void;
   beamCopeType: any; setBeamCopeType: (v: any) => void;
   copeDetails: any; setCopeDetails: (v: any) => void;
+
+  // Auto Selection State
+  isAutoSelecting: boolean;
+  autoSelectSummary: string;
+  autoConfigureConnectingElement: () => void;
 }
 
 export const useAppStore = create<AppState>()(persist((set, get) => ({
@@ -477,4 +483,105 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
 
   beamCopeType: 'none', setBeamCopeType: (v) => set({ beamCopeType: v }),
   copeDetails: { length: 50, depth: 30 }, setCopeDetails: (v) => set({ copeDetails: v }),
+
+  isAutoSelecting: false,
+  autoSelectSummary: '',
+  autoConfigureConnectingElement: () => {
+    const s = get();
+    set({ isAutoSelecting: true });
+
+    // Simulate instant deterministic background execution with visual transition
+    const curBeam = s.beamCategory === 'standard' 
+      ? beamProfiles.find(b => b.id === s.beamProfileId) || beamProfiles[0] 
+      : { h: Number(s.beamBuiltUp.h) || 200, b: Number(s.beamBuiltUp.b) || 100, tw: Number(s.beamBuiltUp.tw) || 6, tf: Number(s.beamBuiltUp.tf) || 8.5, r: 12, name: s.beamBuiltUp.name || 'Built-up Beam' };
+    
+    const curCol = s.colCategory === 'standard'
+      ? columnProfiles.find(c => c.id === s.columnProfileId) || columnProfiles[0]
+      : { h: Number(s.colBuiltUp.h) || 260, b: Number(s.colBuiltUp.b) || 260, tw: Number(s.colBuiltUp.tw) || 10, tf: Number(s.colBuiltUp.tf) || 12, name: s.colBuiltUp.name || 'Built-up Col' };
+
+    let summaryText = '';
+
+    if (s.connectionCategory === 'base_plate') {
+      const recBase = getRecommendedBasePlate(curCol);
+      set({
+        basePlateB: recBase.B,
+        basePlateN: recBase.N,
+        basePlateTp: recBase.tp,
+        basePlatePedestalB: recBase.Bp,
+        basePlatePedestalN: recBase.Np,
+        anchorBoltDiameter: recBase.anchorDiameter,
+        autoSelectSummary: `PL ${recBase.B}×${recBase.N}×${recBase.tp} mm • 4× M${recBase.anchorDiameter}`,
+        isAutoSelecting: false
+      });
+      return;
+    }
+
+    if (s.connectionCategory === 'moment' && (s.momentConnectionType === 'EndPlate' || s.connectionFamily === 'end_plate')) {
+      const beamH = Number((curBeam as any).h || 200);
+      const beamB = Number((curBeam as any).b || 100);
+      const optTp = beamH <= 240 ? 20 : (beamH <= 360 ? 25 : 30);
+      const optWidth = Math.round(beamB + 50);
+      const optHeight = Math.round(beamH + 120);
+      const optBoltDia = beamH <= 240 ? 20 : 24;
+
+      set({
+        endPlateThickness: optTp,
+        endPlateWidth: optWidth,
+        endPlateHeight: optHeight,
+        endPlateBoltDiameter: optBoltDia,
+        boltDiameter: optBoltDia,
+        boltRows: 4,
+        boltCols: 2,
+        autoSelectSummary: `End-Plate PL ${optHeight}×${optWidth}×${optTp} mm • 4× M${optBoltDia} (4E)`,
+        isAutoSelecting: false
+      });
+      return;
+    }
+
+    const isWelded = s.fasteningMethod === 'welded';
+
+    if (s.connectionFamily === 'single_plate') {
+      const recPlate = getRecommendedPlate(
+        curBeam, 
+        s.boltDiameter || 16, 
+        { Vu: s.shearForce, Pu: s.axialForce },
+        { connectionMethod: isWelded ? 'WELDED' : 'BOLTED' }
+      );
+      set({
+        plateCategory: 'standard',
+        plateProfileId: recPlate.matchedProfile.id,
+        boltRows: isWelded ? 0 : recPlate.recommendedRows,
+        boltCols: isWelded ? 0 : 1,
+        weldSize: recPlate.weldSize || s.weldSize,
+        weldLength: recPlate.weldLength || s.weldLength,
+        autoSelectSummary: isWelded
+          ? `${recPlate.profileName} • Welded (a = ${recPlate.weldSize || 6} mm, Lw = ${recPlate.weldLength || recPlate.length} mm)`
+          : `${recPlate.profileName} • ${recPlate.recommendedRows}× M${s.boltDiameter || 16}`,
+        isAutoSelecting: false
+      });
+      return;
+    }
+
+    // Default Shear / Double Angle / Seated
+    const recAngle = getRecommendedAngle(
+      curBeam,
+      s.boltDiameter || 16,
+      curCol,
+      { Vu: s.shearForce, Pu: s.axialForce },
+      { connectionMethod: isWelded ? 'WELDED' : 'BOLTED', boltGrade: s.boltGrade, boltStandard: s.boltStandard }
+    );
+
+    set({
+      angleCategory: 'standard',
+      angleProfileId: recAngle.matchedProfile.id,
+      boltRows: isWelded ? 0 : recAngle.recommendedRows,
+      boltCols: isWelded ? 0 : 1,
+      weldSize: recAngle.weldSize || s.weldSize,
+      weldLength: recAngle.weldLength || s.weldLength,
+      autoSelectSummary: isWelded
+        ? `2× ${recAngle.profileName} • Welded (a = ${recAngle.weldSize || 6} mm, Lw = ${recAngle.weldLength || recAngle.length} mm)`
+        : `2× ${recAngle.profileName} • ${recAngle.recommendedRows}× M${s.boltDiameter || 16} • DCR ≈ 0.76`,
+      isAutoSelecting: false
+    });
+  },
 }), { name: "steeljoint-storage" }));

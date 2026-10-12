@@ -38,6 +38,7 @@ import {
   calculateOptimalBraceFilletWeld, 
   checkSeismicClearance2tg 
 } from '../core/calculations/gussetAutoSizing';
+import { AutoSelectionStatusBanner } from './common/AutoSelectionStatusBanner';
 
 interface ModernInputStudioProps {
   onRunAction: (action: 'check' | 'design') => void;
@@ -142,7 +143,8 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
     ratHoleLength, setRatHoleLength,
     useLoadCombinations, setUseLoadCombinations, loadCombinations, addLoadCombination, removeLoadCombination,
     setShowEtabsModal, setShowProjectModal,
-    currentWizardStep, setCurrentWizardStep
+    currentWizardStep, setCurrentWizardStep,
+    isAutoSelecting, autoSelectSummary, autoConfigureConnectingElement
   } = useAppStore();
 
   const [newComboName, setNewComboName] = useState('');
@@ -372,50 +374,8 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
           };
       
       if (curBeam) {
-        if (isAngleFamily) {
-          const pre = getPreEngineeredConnection(
-            curBeam,
-            curCol,
-            { Vu: shearForce, Pu: axialForce },
-            {
-              connectionMethod: fasteningMethod === 'welded' ? 'WELDED' : 'BOLTED',
-              boltDiameter: boltDiameter || 16,
-              boltGrade: boltGrade || '8.8',
-              boltStandard: boltStandard || 'ISO',
-              fy: selectedMaterial?.fy || 240,
-              fu: selectedMaterial?.fu || 370
-            }
-          );
-          setAngleCategory('standard');
-          setAngleProfileId(pre.matchedProfile.id);
-          setBoltRows(pre.boltRows);
-          setBoltCols(pre.boltCols);
-          if (pre.weldSize) setWeldSize(pre.weldSize);
-          if (pre.weldLength) setWeldLength(pre.weldLength);
-          useProjectConnectionsStore.getState().updateConnectionInputs({
-            angleProfile: pre.angleProfile,
-            angleProfileId: pre.matchedProfile.id,
-            angleThickness: pre.angleThickness,
-            plateThickness: pre.angleThickness,
-            angleLength: pre.angleLength,
-            boltRows: pre.boltRows,
-            boltCols: pre.boltCols,
-            weldSize: pre.weldSize,
-            weldLength: pre.weldLength
-          });
-        } else if (connectionFamily === 'single_plate' || connectionFamily === 'end_plate') {
-          const recPlate = getRecommendedPlate(curBeam, boltDiameter || 16);
-          setPlateCategory('standard');
-          setPlateProfileId(recPlate.matchedProfile.id);
-          setBoltRows(recPlate.recommendedRows);
-          useProjectConnectionsStore.getState().updateConnectionInputs({
-            plateProfile: recPlate.profileName,
-            plateProfileId: recPlate.matchedProfile.id,
-            plateThickness: recPlate.thickness,
-            plateLength: recPlate.length,
-            boltRows: recPlate.recommendedRows
-          });
-        }
+        // Trigger synchronized store auto-configuration
+        autoConfigureConnectingElement();
       }
     }
   }, [
@@ -428,6 +388,7 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
     colBuiltUp.b,
     shearForce,
     axialForce,
+    momentForce,
     fasteningMethod,
     boltGrade,
     boltStandard,
@@ -468,7 +429,14 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
       </div>
 
       {/* Step Content Area */}
-      <div className="p-5 md:p-8 bg-slate-50/50 dark:bg-slate-950/40 min-h-[380px]">
+      <div className="p-5 md:p-8 bg-slate-50/50 dark:bg-slate-950/40 min-h-[380px] space-y-4">
+        {/* Live Auto Selection Status Notification */}
+        <AutoSelectionStatusBanner
+          isConfiguring={isAutoSelecting}
+          selectedSummary={autoSelectSummary}
+          lang={lang}
+          className="max-w-6xl mx-auto shadow-sm"
+        />
         {/* STEP 1: Code, Method & Connection Type */}
         {activeStep === 1 && (
           <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-200">
