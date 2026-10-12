@@ -255,8 +255,11 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
   const isAngleFamily = connectionFamily === 'double_angle' || connectionFamily === 'top_seat_angle' || connectionFamily === 'seated' || !connectionFamily;
   const isSeatAngle = (connectionType as string) === 'seated' || (connectionFamily as string) === 'seated' || connectionFamily === 'top_seat_angle';
 
-  const boltGrades = Array.from(new Set(bolts.filter(b => b.standard === boltStandard).map(b => b.grade)));
-  const boltDiameters = Array.from(new Set(bolts.filter(b => b.standard === boltStandard && b.grade === boltGrade).map(b => b.diameter)));
+  const boltStandards = Array.from(new Set(bolts.map(b => b.standard)));
+  const activeStandard = boltStandards.includes(boltStandard) ? boltStandard : (boltStandards[0] || 'EN 14399-4');
+  const boltGrades = Array.from(new Set(bolts.filter(b => b.standard === activeStandard).map(b => b.grade)));
+  const activeGrade = boltGrades.includes(boltGrade) ? boltGrade : (boltGrades[0] || '10.9');
+  const boltDiameters = Array.from(new Set(bolts.filter(b => b.standard === activeStandard && b.grade === activeGrade).map(b => b.diameter)));
 
   const recAngle = getRecommendedAngle(
     currentBeam, 
@@ -815,20 +818,37 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
                   <div>
                     <label className={labelClass}>{t('boltStandard', lang)}</label>
                     <select
-                      value={boltStandard}
-                      onChange={e => setBoltStandard(e.target.value as any)}
+                      value={activeStandard}
+                      onChange={e => {
+                        const newStd = e.target.value;
+                        setBoltStandard(newStd);
+                        const availGrades = Array.from(new Set(bolts.filter(b => b.standard === newStd).map(b => b.grade)));
+                        const newGrade = availGrades[0] || '10.9';
+                        setBoltGrade(newGrade);
+                        const availDias = Array.from(new Set(bolts.filter(b => b.standard === newStd && b.grade === newGrade).map(b => b.diameter)));
+                        if (availDias.length > 0 && !availDias.includes(boltDiameter)) {
+                          setBoltDiameter(availDias[0]);
+                        }
+                      }}
                       className={inputClass}
                     >
-                      <option value="ISO">ISO (Metric)</option>
-                      <option value="ASTM">ASTM (Inch)</option>
-                      <option value="DIN">DIN</option>
+                      {boltStandards.map(s => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
                     </select>
                   </div>
                   <div>
                     <label className={labelClass}>{t('boltGrade', lang)}</label>
                     <select
-                      value={boltGrade}
-                      onChange={e => setBoltGrade(e.target.value as any)}
+                      value={activeGrade}
+                      onChange={e => {
+                        const newG = e.target.value;
+                        setBoltGrade(newG);
+                        const availDias = Array.from(new Set(bolts.filter(b => b.standard === activeStandard && b.grade === newG).map(b => b.diameter)));
+                        if (availDias.length > 0 && !availDias.includes(boltDiameter)) {
+                          setBoltDiameter(availDias[0]);
+                        }
+                      }}
                       className={inputClass}
                     >
                       {boltGrades.map(g => (
@@ -844,7 +864,9 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
                       className={inputClass}
                     >
                       {boltDiameters.map(d => (
-                        <option key={d} value={d}>M{d}</option>
+                        <option key={d} value={d}>
+                          {activeStandard.startsWith('ASTM') ? `${d} mm (nom)` : `M${d}`}
+                        </option>
                       ))}
                     </select>
                   </div>

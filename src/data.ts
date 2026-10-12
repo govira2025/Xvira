@@ -4,6 +4,7 @@ import { gostProfiles } from './core/database/profiles/gostProfiles';
 import { ismbProfiles } from './core/database/profiles/isProfiles';
 import { astmMaterials } from './core/database/materials/astmMaterials';
 import { gostMaterials } from './core/database/materials/gostMaterials';
+import { en14399Bolts, enIsoBolts, astmBolts } from './core/database/fasteners/boltDatabase';
 
 export const profiles: Profile[] = [
   { id: 'ipe120', name: 'IPE 120', type: 'IPE', h: 120, b: 64, tw: 4.4, tf: 6.3 },
@@ -284,36 +285,37 @@ export const angleProfiles: Profile[] = [
 
 
 export const plateProfiles: Profile[] = [
+  // 10 mm Plates
   { id: 'pl100x10', name: 'PL 100x10', type: 'Plate', h: 100, b: 10, tw: 10 },
   { id: 'pl120x10', name: 'PL 120x10', type: 'Plate', h: 120, b: 10, tw: 10 },
   { id: 'pl150x10', name: 'PL 150x10', type: 'Plate', h: 150, b: 10, tw: 10 },
   { id: 'pl180x10', name: 'PL 180x10', type: 'Plate', h: 180, b: 10, tw: 10 },
   { id: 'pl200x10', name: 'PL 200x10', type: 'Plate', h: 200, b: 10, tw: 10 },
 
-  { id: 'pl150x12', name: 'PL 150x12', type: 'Plate', h: 150, b: 12, tw: 12 },
-  { id: 'pl180x12', name: 'PL 180x12', type: 'Plate', h: 180, b: 12, tw: 12 },
-  { id: 'pl200x12', name: 'PL 200x12', type: 'Plate', h: 200, b: 12, tw: 12 },
-  { id: 'pl200x15', name: 'PL 200x15', type: 'Plate', h: 200, b: 15, tw: 15 },
-  { id: 'pl250x12', name: 'PL 250x12', type: 'Plate', h: 250, b: 12, tw: 12 },
-  { id: 'pl250x15', name: 'PL 250x15', type: 'Plate', h: 250, b: 15, tw: 15 },
-  { id: 'pl300x15', name: 'PL 300x15', type: 'Plate', h: 300, b: 15, tw: 15 },
-  { id: 'pl300x20', name: 'PL 300x20', type: 'Plate', h: 300, b: 20, tw: 20 },
-  { id: 'pl400x20', name: 'PL 400x20', type: 'Plate', h: 400, b: 20, tw: 20 },
-  { id: 'pl400x25', name: 'PL 400x25', type: 'Plate', h: 400, b: 25, tw: 25 },
-
+  // 12 mm Plates
   { id: 'pl100x12', name: 'PL 100x12', type: 'Plate', h: 100, b: 12, tw: 12 },
   { id: 'pl120x12', name: 'PL 120x12', type: 'Plate', h: 120, b: 12, tw: 12 },
   { id: 'pl150x12', name: 'PL 150x12', type: 'Plate', h: 150, b: 12, tw: 12 },
   { id: 'pl180x12', name: 'PL 180x12', type: 'Plate', h: 180, b: 12, tw: 12 },
   { id: 'pl200x12', name: 'PL 200x12', type: 'Plate', h: 200, b: 12, tw: 12 },
+  { id: 'pl250x12', name: 'PL 250x12', type: 'Plate', h: 250, b: 12, tw: 12 },
+
+  // 15 mm Plates
   { id: 'pl150x15', name: 'PL 150x15', type: 'Plate', h: 150, b: 15, tw: 15 },
   { id: 'pl180x15', name: 'PL 180x15', type: 'Plate', h: 180, b: 15, tw: 15 },
   { id: 'pl200x15', name: 'PL 200x15', type: 'Plate', h: 200, b: 15, tw: 15 },
   { id: 'pl250x15', name: 'PL 250x15', type: 'Plate', h: 250, b: 15, tw: 15 },
+  { id: 'pl300x15', name: 'PL 300x15', type: 'Plate', h: 300, b: 15, tw: 15 },
+
+  // 20 mm Plates
   { id: 'pl150x20', name: 'PL 150x20', type: 'Plate', h: 150, b: 20, tw: 20 },
   { id: 'pl200x20', name: 'PL 200x20', type: 'Plate', h: 200, b: 20, tw: 20 },
   { id: 'pl250x20', name: 'PL 250x20', type: 'Plate', h: 250, b: 20, tw: 20 },
   { id: 'pl300x20', name: 'PL 300x20', type: 'Plate', h: 300, b: 20, tw: 20 },
+  { id: 'pl400x20', name: 'PL 400x20', type: 'Plate', h: 400, b: 20, tw: 20 },
+
+  // 25 mm Plates
+  { id: 'pl400x25', name: 'PL 400x25', type: 'Plate', h: 400, b: 25, tw: 25 },
 ];
 
 export const materials: Material[] = [
@@ -333,46 +335,25 @@ export const materials: Material[] = [
 ];
 
 export const bolts: Bolt[] = [
-  { id: 'm12-8.8-EN24014', name: 'M12 - 8.8', standard: 'EN24014', diameter: 12, area: 113, grade: '8.8', fu: 800 },
-  { id: 'm16-8.8-EN24014', name: 'M16 - 8.8', standard: 'EN24014', diameter: 16, area: 201, grade: '8.8', fu: 800 },
-  { id: 'm20-8.8-EN24014', name: 'M20 - 8.8', standard: 'EN24014', diameter: 20, area: 314, grade: '8.8', fu: 800 },
-  { id: 'm22-8.8-EN24014', name: 'M22 - 8.8', standard: 'EN24014', diameter: 22, area: 380, grade: '8.8', fu: 800 },
-  { id: 'm24-8.8-EN24014', name: 'M24 - 8.8', standard: 'EN24014', diameter: 24, area: 452, grade: '8.8', fu: 800 },
-  { id: 'm27-8.8-EN24014', name: 'M27 - 8.8', standard: 'EN24014', diameter: 27, area: 573, grade: '8.8', fu: 800 },
-  { id: 'm30-8.8-EN24014', name: 'M30 - 8.8', standard: 'EN24014', diameter: 30, area: 707, grade: '8.8', fu: 800 },
-  { id: 'm36-8.8-EN24014', name: 'M36 - 8.8', standard: 'EN24014', diameter: 36, area: 1018, grade: '8.8', fu: 800 },
-  { id: 'm12-10.9-EN24014', name: 'M12 - 10.9', standard: 'EN24014', diameter: 12, area: 113, grade: '10.9', fu: 1000 },
-  { id: 'm16-10.9-EN24014', name: 'M16 - 10.9', standard: 'EN24014', diameter: 16, area: 201, grade: '10.9', fu: 1000 },
-  { id: 'm20-10.9-EN24014', name: 'M20 - 10.9', standard: 'EN24014', diameter: 20, area: 314, grade: '10.9', fu: 1000 },
-  { id: 'm22-10.9-EN24014', name: 'M22 - 10.9', standard: 'EN24014', diameter: 22, area: 380, grade: '10.9', fu: 1000 },
-  { id: 'm24-10.9-EN24014', name: 'M24 - 10.9', standard: 'EN24014', diameter: 24, area: 452, grade: '10.9', fu: 1000 },
-  { id: 'm27-10.9-EN24014', name: 'M27 - 10.9', standard: 'EN24014', diameter: 27, area: 573, grade: '10.9', fu: 1000 },
-  { id: 'm30-10.9-EN24014', name: 'M30 - 10.9', standard: 'EN24014', diameter: 30, area: 707, grade: '10.9', fu: 1000 },
-  { id: 'm36-10.9-EN24014', name: 'M36 - 10.9', standard: 'EN24014', diameter: 36, area: 1018, grade: '10.9', fu: 1000 },
-  { id: 'm12-8.8-EN24017', name: 'M12 - 8.8', standard: 'EN24017', diameter: 12, area: 113, grade: '8.8', fu: 800 },
-  { id: 'm16-8.8-EN24017', name: 'M16 - 8.8', standard: 'EN24017', diameter: 16, area: 201, grade: '8.8', fu: 800 },
-  { id: 'm20-8.8-EN24017', name: 'M20 - 8.8', standard: 'EN24017', diameter: 20, area: 314, grade: '8.8', fu: 800 },
-  { id: 'm22-8.8-EN24017', name: 'M22 - 8.8', standard: 'EN24017', diameter: 22, area: 380, grade: '8.8', fu: 800 },
-  { id: 'm24-8.8-EN24017', name: 'M24 - 8.8', standard: 'EN24017', diameter: 24, area: 452, grade: '8.8', fu: 800 },
-  { id: 'm27-8.8-EN24017', name: 'M27 - 8.8', standard: 'EN24017', diameter: 27, area: 573, grade: '8.8', fu: 800 },
-  { id: 'm30-8.8-EN24017', name: 'M30 - 8.8', standard: 'EN24017', diameter: 30, area: 707, grade: '8.8', fu: 800 },
-  { id: 'm36-8.8-EN24017', name: 'M36 - 8.8', standard: 'EN24017', diameter: 36, area: 1018, grade: '8.8', fu: 800 },
-  { id: 'm12-10.9-EN24017', name: 'M12 - 10.9', standard: 'EN24017', diameter: 12, area: 113, grade: '10.9', fu: 1000 },
-  { id: 'm16-10.9-EN24017', name: 'M16 - 10.9', standard: 'EN24017', diameter: 16, area: 201, grade: '10.9', fu: 1000 },
-  { id: 'm20-10.9-EN24017', name: 'M20 - 10.9', standard: 'EN24017', diameter: 20, area: 314, grade: '10.9', fu: 1000 },
-  { id: 'm22-10.9-EN24017', name: 'M22 - 10.9', standard: 'EN24017', diameter: 22, area: 380, grade: '10.9', fu: 1000 },
-  { id: 'm24-10.9-EN24017', name: 'M24 - 10.9', standard: 'EN24017', diameter: 24, area: 452, grade: '10.9', fu: 1000 },
-  { id: 'm27-10.9-EN24017', name: 'M27 - 10.9', standard: 'EN24017', diameter: 27, area: 573, grade: '10.9', fu: 1000 },
-  { id: 'm30-10.9-EN24017', name: 'M30 - 10.9', standard: 'EN24017', diameter: 30, area: 707, grade: '10.9', fu: 1000 },
-  { id: 'm36-10.9-EN24017', name: 'M36 - 10.9', standard: 'EN24017', diameter: 36, area: 1018, grade: '10.9', fu: 1000 },
-  { id: 'm12-10.9-EN14399-4', name: 'M12 - 10.9', standard: 'EN14399-4', diameter: 12, area: 113, grade: '10.9', fu: 1000 },
-  { id: 'm16-10.9-EN14399-4', name: 'M16 - 10.9', standard: 'EN14399-4', diameter: 16, area: 201, grade: '10.9', fu: 1000 },
-  { id: 'm20-10.9-EN14399-4', name: 'M20 - 10.9', standard: 'EN14399-4', diameter: 20, area: 314, grade: '10.9', fu: 1000 },
-  { id: 'm22-10.9-EN14399-4', name: 'M22 - 10.9', standard: 'EN14399-4', diameter: 22, area: 380, grade: '10.9', fu: 1000 },
-  { id: 'm24-10.9-EN14399-4', name: 'M24 - 10.9', standard: 'EN14399-4', diameter: 24, area: 452, grade: '10.9', fu: 1000 },
-  { id: 'm27-10.9-EN14399-4', name: 'M27 - 10.9', standard: 'EN14399-4', diameter: 27, area: 573, grade: '10.9', fu: 1000 },
-  { id: 'm30-10.9-EN14399-4', name: 'M30 - 10.9', standard: 'EN14399-4', diameter: 30, area: 707, grade: '10.9', fu: 1000 },
-  { id: 'm36-10.9-EN14399-4', name: 'M36 - 10.9', standard: 'EN14399-4', diameter: 36, area: 1018, grade: '10.9', fu: 1000 }
+  ...en14399Bolts,
+  ...enIsoBolts,
+  ...astmBolts,
+  // Maintain backward compatibility for existing saved projects referencing EN24014 & EN24017
+  ...enIsoBolts.filter(b => b.standard === 'EN ISO 4014').map(b => ({
+    ...b,
+    id: b.id.replace('iso4014', 'legacy-en24014'),
+    standard: 'EN24014'
+  })),
+  ...enIsoBolts.filter(b => b.standard === 'EN ISO 4017').map(b => ({
+    ...b,
+    id: b.id.replace('iso4017', 'legacy-en24017'),
+    standard: 'EN24017'
+  })),
+  ...en14399Bolts.map(b => ({
+    ...b,
+    id: b.id.replace('en14399', 'legacy-en14399-4'),
+    standard: 'EN14399-4'
+  }))
 ];
 
 export const electrodes: Electrode[] = [

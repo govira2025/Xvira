@@ -127,7 +127,7 @@ export interface Bolt {
   standard: string;
   diameter: number; // mm
   area: number; // mm2
-  grade: '8.8' | '10.9';
+  grade: string;
   fu: number; // MPa
 }
 

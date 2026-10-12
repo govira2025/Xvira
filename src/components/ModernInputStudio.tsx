@@ -166,8 +166,10 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
   const setActiveStep = (step: 1 | 2 | 3 | 4) => setCurrentWizardStep(step);
 
   const boltStandards = Array.from(new Set(bolts.map(b => b.standard)));
-  const boltGrades = Array.from(new Set(bolts.filter(b => b.standard === boltStandard).map(b => b.grade)));
-  const boltDiameters = Array.from(new Set(bolts.filter(b => b.standard === boltStandard && b.grade === boltGrade).map(b => b.diameter)));
+  const activeStandard = boltStandards.includes(boltStandard) ? boltStandard : (boltStandards[0] || 'EN 14399-4');
+  const boltGrades = Array.from(new Set(bolts.filter(b => b.standard === activeStandard).map(b => b.grade)));
+  const activeGrade = boltGrades.includes(boltGrade) ? boltGrade : (boltGrades[0] || '10.9');
+  const boltDiameters = Array.from(new Set(bolts.filter(b => b.standard === activeStandard && b.grade === activeGrade).map(b => b.diameter)));
 
   const selectedCol = columnProfiles.find(p => p.id === columnProfileId) || columnProfiles[0];
   const selectedBeam = beamProfiles.find(p => p.id === beamProfileId) || beamProfiles[0];
@@ -3181,20 +3183,49 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                     <div className="grid grid-cols-3 gap-2">
                       <div>
                         <label className={labelClass}>{t('standardLabel', lang)}</label>
-                        <select value={boltStandard} onChange={e => setBoltStandard(e.target.value)} className={inputClass}>
+                        <select 
+                          value={activeStandard} 
+                          onChange={e => {
+                            const newStd = e.target.value;
+                            setBoltStandard(newStd);
+                            const availGrades = Array.from(new Set(bolts.filter(b => b.standard === newStd).map(b => b.grade)));
+                            const newGrade = availGrades[0] || '10.9';
+                            setBoltGrade(newGrade);
+                            const availDias = Array.from(new Set(bolts.filter(b => b.standard === newStd && b.grade === newGrade).map(b => b.diameter)));
+                            if (availDias.length > 0 && !availDias.includes(boltDiameter)) {
+                              setBoltDiameter(availDias[0]);
+                            }
+                          }} 
+                          className={inputClass}
+                        >
                           {boltStandards.map(s => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </div>
                       <div>
                         <label className={labelClass}>{t('gradeLabel', lang)}</label>
-                        <select value={boltGrade} onChange={e => setBoltGrade(e.target.value)} className={inputClass}>
+                        <select 
+                          value={activeGrade} 
+                          onChange={e => {
+                            const newG = e.target.value;
+                            setBoltGrade(newG);
+                            const availDias = Array.from(new Set(bolts.filter(b => b.standard === activeStandard && b.grade === newG).map(b => b.diameter)));
+                            if (availDias.length > 0 && !availDias.includes(boltDiameter)) {
+                              setBoltDiameter(availDias[0]);
+                            }
+                          }} 
+                          className={inputClass}
+                        >
                           {boltGrades.map((g: any) => <option key={g} value={g}>{g}</option>)}
                         </select>
                       </div>
                       <div>
                         <label className={labelClass}>{t('diameterLabel', lang)}</label>
                         <select value={boltDiameter} onChange={e => setBoltDiameter(Number(e.target.value))} className={inputClass}>
-                          {boltDiameters.map(d => <option key={d} value={d}>M{d}</option>)}
+                          {boltDiameters.map(d => (
+                            <option key={d} value={d}>
+                              {activeStandard.startsWith('ASTM') ? `${d} mm (nom)` : `M${d}`}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
