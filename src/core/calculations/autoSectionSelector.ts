@@ -238,10 +238,10 @@ export function getPreEngineeredConnection(
   const Pu = Math.abs(Number(loads?.Pu || 0));
   const Ru = Math.max(25, Math.sqrt(Vu * Vu + Pu * Pu));
 
-  // گام و فاصله لبه متناسب با آیین‌نامه AISC
-  const pitch = db <= 16 ? 55 : (db <= 20 ? 65 : 75);
-  const edge = db <= 16 ? 28 : (db <= 20 ? 32 : 38);
-  const maxRowsInT = Math.max(2, Math.floor((L_max - 2 * edge) / pitch) + 1);
+  // گام و فاصله لبه: در اتصال جوشی پیچ وجود ندارد (pitch = 0, edge = 0)
+  const pitch = method === 'WELDED' ? 0 : (db <= 16 ? 55 : (db <= 20 ? 65 : 75));
+  const edge = method === 'WELDED' ? 0 : (db <= 16 ? 28 : (db <= 20 ? 32 : 38));
+  const maxRowsInT = method === 'WELDED' ? 0 : Math.max(2, Math.floor((L_max - 2 * edge) / Math.max(1, pitch)) + 1);
 
   interface AngleCandidateEval {
     profile: Profile;
@@ -518,9 +518,7 @@ export function getRecommendedPlate(
   const tw = Number(beam?.webThickness || beam?.tw || 6.0);
 
   const T = Math.max(80, d - 2 * (tf + r));
-  const pitch = boltDiameter <= 16 ? 60 : (boltDiameter <= 20 ? 70 : 80);
-  const edge = boltDiameter <= 16 ? 30 : (boltDiameter <= 20 ? 35 : 40);
-  const maxRowsInT = Math.max(2, Math.floor((T - 2 * edge) / pitch) + 1);
+  const isWelded = String(options?.connectionMethod || options?.fasteningMethod || '').toUpperCase() === 'WELDED';
 
   const Fy = Number(options?.fy || 240);
   const Fu = Number(options?.fu || 370);
@@ -528,7 +526,11 @@ export function getRecommendedPlate(
   const defaultEstVu = Math.max(35, Math.round(0.40 * 1.00 * 0.60 * Fy * d * tw * 1e-3));
   const Vu = (rawVu && rawVu > 0) ? rawVu : defaultEstVu;
 
-  const width = boltDiameter <= 16 ? 100 : (boltDiameter <= 20 ? 110 : 120);
+  // در اتصال جوشی، پیچ وجود ندارد (فاقد pitch و edge) و عرض ورق براساس دسترسی جوش و ارتفاع تیر تعیین می‌شود
+  const pitch = isWelded ? 0 : (boltDiameter <= 16 ? 60 : (boltDiameter <= 20 ? 70 : 80));
+  const edge = isWelded ? 0 : (boltDiameter <= 16 ? 30 : (boltDiameter <= 20 ? 35 : 40));
+  const maxRowsInT = isWelded ? 0 : Math.max(2, Math.floor((T - 2 * edge) / Math.max(1, pitch)) + 1);
+  const width = isWelded ? (d <= 250 ? 90 : 100) : (boltDiameter <= 16 ? 100 : (boltDiameter <= 20 ? 110 : 120));
 
   // ضخامت‌های تجاری استاندارد ورق
   const commercialThicknesses = [8, 10, 12, 15, 20];
@@ -540,8 +542,6 @@ export function getRecommendedPlate(
     massKg: number;
     isGolden: boolean;
   }
-
-  const isWelded = String(options?.connectionMethod || options?.fasteningMethod || '').toUpperCase() === 'WELDED';
 
   if (isWelded) {
     const targetWeldLen = Math.min(T - 10, Math.max(80, Math.round(d * 0.65 / 10) * 10));
@@ -569,8 +569,8 @@ export function getRecommendedPlate(
       maxRows: 0,
       recommendedRows: 0,
       matchedProfile: matched,
-      pitch,
-      edge,
+      pitch: 0,
+      edge: 0,
       T,
       isWelded: true,
       weldSize,
@@ -663,25 +663,27 @@ export function autoSelectConnectingElement(
   boltDiameter: number = 16,
   connectionFamily: string = 'double_angle',
   column?: any,
-  loads?: { Vu: number; Pu?: number; Mu?: number }
+  loads?: { Vu: number; Pu?: number; Mu?: number },
+  options?: any
 ) {
+  const isWelded = String(options?.connectionMethod || options?.fasteningMethod || '').toUpperCase() === 'WELDED';
   if (connectionFamily === 'single_plate' || connectionFamily === 'end_plate') {
-    const plate = getRecommendedPlate(beam, boltDiameter);
+    const plate = getRecommendedPlate(beam, isWelded ? 0 : boltDiameter, loads, options);
     return {
       type: 'plate' as const,
       profile: plate.matchedProfile,
-      boltRows: plate.recommendedRows,
+      boltRows: isWelded ? 0 : plate.recommendedRows,
       length: plate.length,
       thickness: plate.thickness,
       details: plate
     };
   }
 
-  const angle = getRecommendedAngle(beam, boltDiameter, column, loads);
+  const angle = getRecommendedAngle(beam, isWelded ? 0 : boltDiameter, column, loads, options);
   return {
     type: 'angle' as const,
     profile: angle.matchedProfile,
-    boltRows: angle.recommendedRows,
+    boltRows: isWelded ? 0 : angle.recommendedRows,
     length: angle.length,
     thickness: angle.thickness,
     details: angle
@@ -698,7 +700,8 @@ export function healConnectionGeometry(input: CalcInput | any): CalcInput {
 
   const beam = input.beamProfile || input.beam || { h: 200, b: 100, tw: 5.6, tf: 8.5, r: 12 };
   const col = input.columnProfile || input.column || { h: 260, b: 260, tw: 10, tf: 17.5 };
-  const boltDia = Number(input.bolt?.diameter || input.boltDiameter || 16);
+  const isWelded = String(input.fasteningMethod || '').toLowerCase() === 'welded';
+  const boltDia = isWelded ? 0 : Number(input.bolt?.diameter || input.boltDiameter || 16);
 
   // 1. Heal Base Plate Connections
   if (input.connectionCategory === 'base_plate' || input.connectionType === 'column-base' || input.type === 'BASE_PLATE') {
@@ -739,14 +742,25 @@ export function healConnectionGeometry(input: CalcInput | any): CalcInput {
   if (input.connectionFamily === 'double_angle' || !input.connectionFamily) {
     const currentThk = Number(input.angleProfile?.tw ?? input.angleProfile?.t ?? input.angleProfile?.tf ?? 0);
     if (!input.angleProfile || currentThk <= 0 || isNaN(currentThk)) {
-      const rec = getRecommendedAngle(beam, boltDia, col, { Vu: Number(input.shearForce || 0), Pu: Number(input.axialForce || 0) });
+      const rec = getRecommendedAngle(
+        beam, 
+        boltDia, 
+        col, 
+        { Vu: Number(input.shearForce || 0), Pu: Number(input.axialForce || 0) },
+        { connectionMethod: isWelded ? 'WELDED' : 'BOLTED', fasteningMethod: input.fasteningMethod }
+      );
       input.angleProfile = {
         ...rec.matchedProfile,
         t: rec.thickness,
         tw: rec.thickness,
         tf: rec.thickness
       };
-      if (input.boltRows === undefined || input.boltRows <= 0) {
+      if (isWelded) {
+        input.boltRows = 0;
+        input.boltCols = 0;
+        if (!input.weldSize) input.weldSize = rec.weldSize || 6;
+        if (!input.weldLength) input.weldLength = rec.weldLength || rec.length;
+      } else if (input.boltRows === undefined || input.boltRows <= 0) {
         input.boltRows = rec.recommendedRows;
       }
     } else {
@@ -760,14 +774,24 @@ export function healConnectionGeometry(input: CalcInput | any): CalcInput {
   if (input.connectionFamily === 'single_plate' || input.connectionFamily === 'end_plate') {
     const currentPlateThk = Number(input.plateProfile?.tw ?? input.plateProfile?.t ?? input.plateProfile?.tf ?? 0);
     if (!input.plateProfile || currentPlateThk <= 0 || isNaN(currentPlateThk)) {
-      const rec = getRecommendedPlate(beam, boltDia);
+      const rec = getRecommendedPlate(
+        beam, 
+        boltDia,
+        { Vu: Number(input.shearForce || 0), Pu: Number(input.axialForce || 0) },
+        { connectionMethod: isWelded ? 'WELDED' : 'BOLTED', fasteningMethod: input.fasteningMethod }
+      );
       input.plateProfile = {
         ...rec.matchedProfile,
         t: rec.thickness,
         tw: rec.thickness,
         tf: rec.thickness
       };
-      if (input.boltRows === undefined || input.boltRows <= 0) {
+      if (isWelded) {
+        input.boltRows = 0;
+        input.boltCols = 0;
+        if (!input.weldSize) input.weldSize = rec.weldSize || 6;
+        if (!input.weldLength) input.weldLength = rec.weldLength || rec.length;
+      } else if (input.boltRows === undefined || input.boltRows <= 0) {
         input.boltRows = rec.recommendedRows;
       }
     } else {

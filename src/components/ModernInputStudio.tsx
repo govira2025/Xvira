@@ -3311,11 +3311,12 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                         : { h: Number(colBuiltUp.h) || 260, b: Number(colBuiltUp.b) || 260, tw: Number(colBuiltUp.tw) || 10, tf: Number(colBuiltUp.tf) || 12 };
                       const recAngle = getRecommendedAngle(
                         curBeam, 
-                        boltDiameter || 16, 
+                        fasteningMethod === 'welded' ? 0 : (boltDiameter || 16), 
                         curCol,
                         { Vu: shearForce, Pu: axialForce },
                         {
                           connectionMethod: fasteningMethod === 'welded' ? 'WELDED' : 'BOLTED',
+                          fasteningMethod,
                           boltGrade: boltGrade || '8.8',
                           boltStandard: boltStandard || 'ISO',
                           fy: selectedMaterial?.fy || 240,
@@ -3324,9 +3325,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                       );
                       const recPlate = getRecommendedPlate(
                         curBeam, 
-                        boltDiameter || 16,
+                        fasteningMethod === 'welded' ? 0 : (boltDiameter || 16),
                         { Vu: shearForce, Pu: axialForce },
                         {
+                          connectionMethod: fasteningMethod === 'welded' ? 'WELDED' : 'BOLTED',
+                          fasteningMethod,
                           fy: selectedMaterial?.fy || 240,
                           fu: selectedMaterial?.fu || 370
                         }
@@ -3343,7 +3346,7 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                               {fasteningMethod === 'welded' ? (
                                 isAngleFamily 
                                   ? `${recAngle.profileName} | ${lang === 'fa' ? 'اتصال جوشی کارگاهی' : 'Welded Joint'} (a = ${recAngle.weldSize || 6}mm, L = ${recAngle.weldLength || recAngle.length}mm - ${lang === 'fa' ? 'فاقد پیچ' : 'No Bolts'})`
-                                  : `${recPlate.profileName} | ${lang === 'fa' ? 'اتصال جوشی کارگاهی' : 'Welded Joint'} (L = ${recPlate.length}mm - ${lang === 'fa' ? 'فاقد پیچ' : 'No Bolts'})`
+                                  : `${recPlate.profileName} | ${lang === 'fa' ? 'اتصال جوشی کارگاهی' : 'Welded Joint'} (a = ${recPlate.weldSize || 6}mm, L = ${recPlate.weldLength || recPlate.length}mm - ${lang === 'fa' ? 'فاقد پیچ' : 'No Bolts'})`
                               ) : (
                                 isAngleFamily 
                                   ? `${recAngle.profileName} | ${recAngle.recommendedRows} ${lang === 'fa' ? 'ردیف پیچ' : 'bolt rows'} (T = ${recAngle.T.toFixed(0)}mm, L = ${recAngle.length}mm)`
@@ -3374,6 +3377,8 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                                   if (fasteningMethod === 'welded') {
                                     if (recAngle.weldSize) setWeldSize(recAngle.weldSize);
                                     if (recAngle.weldLength) setWeldLength(recAngle.weldLength);
+                                    setBoltRows(0);
+                                    setBoltCols(0);
                                   } else {
                                     setBoltRows(recAngle.recommendedRows);
                                   }
@@ -3383,13 +3388,19 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                                     angleThickness: recAngle.thickness,
                                     angleLength: recAngle.length,
                                     boltRows: fasteningMethod === 'welded' ? 0 : recAngle.recommendedRows,
+                                    boltCols: fasteningMethod === 'welded' ? 0 : 1,
                                     weldSize: recAngle.weldSize,
                                     weldLength: recAngle.weldLength
                                   });
                                 } else {
                                   setPlateCategory('standard');
                                   setPlateProfileId(recPlate.matchedProfile.id);
-                                  if (fasteningMethod !== 'welded') {
+                                  if (fasteningMethod === 'welded') {
+                                    if (recPlate.weldSize) setWeldSize(recPlate.weldSize);
+                                    if (recPlate.weldLength) setWeldLength(recPlate.weldLength);
+                                    setBoltRows(0);
+                                    setBoltCols(0);
+                                  } else {
                                     setBoltRows(recPlate.recommendedRows);
                                   }
                                   useProjectConnectionsStore.getState().updateConnectionInputs({
@@ -3397,7 +3408,10 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                                     plateProfileId: recPlate.matchedProfile.id,
                                     plateThickness: recPlate.thickness,
                                     plateLength: recPlate.length,
-                                    boltRows: fasteningMethod === 'welded' ? 0 : recPlate.recommendedRows
+                                    boltRows: fasteningMethod === 'welded' ? 0 : recPlate.recommendedRows,
+                                    boltCols: fasteningMethod === 'welded' ? 0 : 1,
+                                    weldSize: recPlate.weldSize,
+                                    weldLength: recPlate.weldLength
                                   });
                                 }
                               }}

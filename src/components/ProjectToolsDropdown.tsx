@@ -140,7 +140,7 @@ export function ProjectToolsDropdown({
       {isOpen && (
         <div 
           className={`absolute top-full mt-2 w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-[100] animate-in fade-in slide-in-from-top-2 duration-150 text-slate-800 dark:text-slate-100 ${
-            isRTL ? 'start-0' : 'end-0'
+            isRTL ? 'left-0 sm:left-0 right-auto' : 'right-0 sm:right-0 left-auto'
           }`}
           dir={isRTL ? 'rtl' : 'ltr'}
         >

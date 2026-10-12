@@ -220,7 +220,7 @@ export const PDFReportView: React.FC<Props> = ({ result, input, lang }) => {
             {/* Dropdown Floating Menu */}
             {dropdownOpen && (
               <div className={`absolute top-full mt-2 w-80 sm:w-96 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
-                isRTL ? 'start-0' : 'end-0'
+                isRTL ? 'right-0 sm:right-0 left-auto' : 'left-0 sm:left-0 right-auto'
               }`}>
                 <div className="px-3 py-1.5 text-[11px] font-bold text-amber-400 flex items-center justify-between border-b border-slate-800 mb-1">
                   <span>{lang === 'fa' ? 'انتخاب اتصال جهت تولید دفترچه محاسبات' : 'Select Connection to Generate Report'}</span>

@@ -1406,7 +1406,7 @@ export const ModernResultsStudio: React.FC<ModernResultsStudioProps> = ({
 
         {/* TAB 6: CALCULATION REPORT */}
         {activeTab === 'report' && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible">
             <PDFReportView input={input} result={result} lang={lang} />
           </div>
         )}

@@ -543,19 +543,19 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
     if (s.connectionFamily === 'single_plate') {
       const recPlate = getRecommendedPlate(
         curBeam, 
-        s.boltDiameter || 16, 
+        isWelded ? 0 : (s.boltDiameter || 16), 
         { Vu: s.shearForce, Pu: s.axialForce },
-        { connectionMethod: isWelded ? 'WELDED' : 'BOLTED' }
+        { connectionMethod: isWelded ? 'WELDED' : 'BOLTED', fasteningMethod: s.fasteningMethod }
       );
       set({
         plateCategory: 'standard',
         plateProfileId: recPlate.matchedProfile.id,
         boltRows: isWelded ? 0 : recPlate.recommendedRows,
         boltCols: isWelded ? 0 : 1,
-        weldSize: recPlate.weldSize || s.weldSize,
-        weldLength: recPlate.weldLength || s.weldLength,
+        weldSize: isWelded ? (recPlate.weldSize || s.weldSize || 6) : s.weldSize,
+        weldLength: isWelded ? (recPlate.weldLength || s.weldLength || recPlate.length) : s.weldLength,
         autoSelectSummary: isWelded
-          ? `${recPlate.profileName} • Welded (a = ${recPlate.weldSize || 6} mm, Lw = ${recPlate.weldLength || recPlate.length} mm)`
+          ? `${recPlate.profileName} • Welded (a = ${recPlate.weldSize || 6} mm, Lw = ${recPlate.weldLength || recPlate.length} mm) • No Bolts`
           : `${recPlate.profileName} • ${recPlate.recommendedRows}× M${s.boltDiameter || 16}`,
         isAutoSelecting: false
       });
@@ -565,10 +565,10 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
     // Default Shear / Double Angle / Seated
     const recAngle = getRecommendedAngle(
       curBeam,
-      s.boltDiameter || 16,
+      isWelded ? 0 : (s.boltDiameter || 16),
       curCol,
       { Vu: s.shearForce, Pu: s.axialForce },
-      { connectionMethod: isWelded ? 'WELDED' : 'BOLTED', boltGrade: s.boltGrade, boltStandard: s.boltStandard }
+      { connectionMethod: isWelded ? 'WELDED' : 'BOLTED', fasteningMethod: s.fasteningMethod, boltGrade: s.boltGrade, boltStandard: s.boltStandard }
     );
 
     set({
@@ -576,10 +576,10 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
       angleProfileId: recAngle.matchedProfile.id,
       boltRows: isWelded ? 0 : recAngle.recommendedRows,
       boltCols: isWelded ? 0 : 1,
-      weldSize: recAngle.weldSize || s.weldSize,
-      weldLength: recAngle.weldLength || s.weldLength,
+      weldSize: isWelded ? (recAngle.weldSize || s.weldSize || 6) : s.weldSize,
+      weldLength: isWelded ? (recAngle.weldLength || s.weldLength || recAngle.length) : s.weldLength,
       autoSelectSummary: isWelded
-        ? `2× ${recAngle.profileName} • Welded (a = ${recAngle.weldSize || 6} mm, Lw = ${recAngle.weldLength || recAngle.length} mm)`
+        ? `2× ${recAngle.profileName} • Welded (a = ${recAngle.weldSize || 6} mm, Lw = ${recAngle.weldLength || recAngle.length} mm) • No Bolts`
         : `2× ${recAngle.profileName} • ${recAngle.recommendedRows}× M${s.boltDiameter || 16} • DCR ≈ 0.76`,
       isAutoSelecting: false
     });

@@ -179,7 +179,7 @@ export const NewConnectionDropdown: React.FC<NewConnectionDropdownProps> = ({
       {isOpen && (
         <div 
           className={`absolute top-full mt-2 w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-[100] animate-in fade-in zoom-in-95 duration-150 ${
-            isRTL ? 'start-0' : 'end-0'
+            isRTL ? 'right-0 sm:right-0 left-auto' : 'left-0 sm:left-0 right-auto'
           }`}
           dir={isRTL ? 'rtl' : 'ltr'}
         >

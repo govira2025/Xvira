@@ -348,10 +348,10 @@ export const Sidebar = () => {
                   : { h: Number(colBuiltUp.h) || 260, b: Number(colBuiltUp.b) || 260, tw: Number(colBuiltUp.tw) || 10, tf: Number(colBuiltUp.tf) || 12 };
                 const recAngle = getRecommendedAngle(
                   curBeam, 
-                  boltDiameter, 
+                  fasteningMethod === 'welded' ? 0 : boltDiameter, 
                   curCol,
                   { Vu: shearForce, Pu: axialForce },
-                  { connectionMethod: fasteningMethod === 'welded' ? 'WELDED' : 'BOLTED', boltGrade, boltStandard }
+                  { connectionMethod: fasteningMethod === 'welded' ? 'WELDED' : 'BOLTED', fasteningMethod, boltGrade, boltStandard }
                 );
                 return (
                   <button
@@ -393,14 +393,25 @@ export const Sidebar = () => {
                 const curBeam = beamCategory === 'standard' 
                   ? beamProfiles.find(b => b.id === beamProfileId) || beamProfiles[0] 
                   : { h: Number(beamBuiltUp.h) || 200, b: Number(beamBuiltUp.b) || 100, tw: Number(beamBuiltUp.tw) || 6, tf: Number(beamBuiltUp.tf) || 8.5, r: 12 };
-                const recPlate = getRecommendedPlate(curBeam, boltDiameter);
+                const recPlate = getRecommendedPlate(
+                  curBeam, 
+                  fasteningMethod === 'welded' ? 0 : boltDiameter,
+                  { Vu: shearForce, Pu: axialForce },
+                  { connectionMethod: fasteningMethod === 'welded' ? 'WELDED' : 'BOLTED', fasteningMethod }
+                );
                 return (
                   <button
                     type="button"
                     onClick={() => {
                       setPlateCategory('standard');
                       setPlateProfileId(recPlate.matchedProfile.id);
-                      setBoltRows(recPlate.recommendedRows);
+                      if (fasteningMethod === 'welded') {
+                        setBoltRows(0);
+                        if (recPlate.weldSize) setWeldSize(recPlate.weldSize);
+                        if (recPlate.weldLength) setWeldLength(recPlate.weldLength);
+                      } else {
+                        setBoltRows(recPlate.recommendedRows);
+                      }
                     }}
                     className="w-full mt-1.5 py-1.5 px-2 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-md text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >

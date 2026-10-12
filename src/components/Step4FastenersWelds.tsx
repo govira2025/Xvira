@@ -214,8 +214,14 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
         boltStandard: inputs.boltStandard || boltStandard
       };
 
+      const isWeldedFastening = (inputs.fasteningMethod || fasteningMethod) === 'welded';
+      const effectiveBoltDia = isWeldedFastening ? 0 : boltDia;
+
       if (isAngle) {
-        const recommended = getRecommendedAngle(currentBeam, boltDia, currentCol, loads, loadOptions);
+        const recommended = getRecommendedAngle(currentBeam, effectiveBoltDia, currentCol, loads, {
+          ...loadOptions,
+          connectionMethod: isWeldedFastening ? 'WELDED' : 'BOLTED'
+        });
         // به‌روزرسانی آنی استیت با مقادیر متناسب با تیر و ستون جدید و بارهای طراحی
         updateConnectionInputs({
           angleProfile: recommended.profileName,
@@ -223,16 +229,24 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
           angleThickness: recommended.thickness,
           plateThickness: recommended.thickness,
           angleLength: recommended.length,
-          boltRows: recommended.recommendedRows
+          boltRows: isWeldedFastening ? 0 : recommended.recommendedRows,
+          boltCols: isWeldedFastening ? 0 : 1,
+          weldSize: recommended.weldSize,
+          weldLength: recommended.weldLength
         });
       } else if (connectionFamily === 'single_plate' || connectionFamily === 'end_plate') {
-        const recPlate = getRecommendedPlate(currentBeam, boltDia);
+        const recPlate = getRecommendedPlate(currentBeam, effectiveBoltDia, loads, {
+          connectionMethod: isWeldedFastening ? 'WELDED' : 'BOLTED'
+        });
         updateConnectionInputs({
           plateProfile: recPlate.profileName,
           plateProfileId: recPlate.matchedProfile.id,
           plateThickness: recPlate.thickness,
           plateLength: recPlate.length,
-          boltRows: recPlate.recommendedRows
+          boltRows: isWeldedFastening ? 0 : recPlate.recommendedRows,
+          boltCols: isWeldedFastening ? 0 : 1,
+          weldSize: recPlate.weldSize,
+          weldLength: recPlate.weldLength
         });
       }
     }
@@ -246,6 +260,8 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
     shearForce,
     inputs.axialForce,
     axialForce,
+    inputs.fasteningMethod,
+    fasteningMethod,
     isAutoSelectEnabled
   ]);
 
@@ -261,14 +277,21 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
   const activeGrade = boltGrades.includes(boltGrade) ? boltGrade : (boltGrades[0] || '10.9');
   const boltDiameters = Array.from(new Set(bolts.filter(b => b.standard === activeStandard && b.grade === activeGrade).map(b => b.diameter)));
 
+  const isWeldedActive = (inputs.fasteningMethod || fasteningMethod) === 'welded';
+
   const recAngle = getRecommendedAngle(
     currentBeam, 
-    boltDiameter || 16, 
+    isWeldedActive ? 0 : (boltDiameter || 16), 
     currentCol,
     { Vu: Number(inputs.shearForce ?? shearForce ?? 0), Pu: Number(inputs.axialForce ?? axialForce ?? 0) },
-    { connectionMethod: (inputs.fasteningMethod || fasteningMethod) === 'welded' ? 'WELDED' : 'BOLTED', boltGrade, boltStandard }
+    { connectionMethod: isWeldedActive ? 'WELDED' : 'BOLTED', boltGrade, boltStandard }
   );
-  const recPlate = getRecommendedPlate(currentBeam, boltDiameter || 16);
+  const recPlate = getRecommendedPlate(
+    currentBeam, 
+    isWeldedActive ? 0 : (boltDiameter || 16),
+    { Vu: Number(inputs.shearForce ?? shearForce ?? 0), Pu: Number(inputs.axialForce ?? axialForce ?? 0) },
+    { connectionMethod: isWeldedActive ? 'WELDED' : 'BOLTED' }
+  );
 
   const isBoltedEndPlate = (connectionCategory === 'moment' && momentConnectionType === 'EndPlate') || connectionFamily === 'end_plate';
 
