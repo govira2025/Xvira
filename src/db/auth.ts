@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { eq, lt } from 'drizzle-orm';
-import { getDb, ensureDatabaseSchema } from './index';
-import { users, accounts, sessions, tenants, tenantMembers } from './schema';
+import { getDb, ensureDatabaseSchema } from './index.ts';
+import { users, accounts, sessions, tenants, tenantMembers } from './schema.ts';
 
 /**
  * Hash session token with SHA-256 before saving to database.

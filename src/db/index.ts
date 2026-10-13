@@ -1,6 +1,6 @@
 import { neon, NeonQueryFunction } from '@neondatabase/serverless';
 import { drizzle, NeonHttpDatabase } from 'drizzle-orm/neon-http';
-import * as schema from './schema';
+import * as schema from './schema.ts';
 
 let currentUrl: string | null = null;
 let sqlClient: NeonQueryFunction<false, false> | null = null;
