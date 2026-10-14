@@ -224,6 +224,47 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
     });
   }
 
+  // 9. Mandatory Loads & Fail-Closed Validation (Audit Findings C-01 & C-02)
+  {
+    let missingLoadCaught = false;
+    let negativeLoadCaught = false;
+
+    // Case 1: Moment connection without moment load
+    const noMomentInput = {
+      connectionCategory: 'moment',
+      momentConnectionType: 'EndPlate',
+      beamProfile: { d: 400, bf: 180, tf: 14, tw: 8.6, fy: 355, fu: 490 },
+      columnProfile: { d: 300, bf: 300, tf: 19, tw: 11, fy: 355, fu: 490 },
+      material: { fy: 355, fu: 490 },
+      shearForce: 100,
+      // momentForce missing!
+    } as any;
+
+    const noMomentRes = calculateConnectionUnified(noMomentInput, 'fa');
+    if (!noMomentRes.isPass && noMomentRes.status === 'INVALID_INPUT') {
+      missingLoadCaught = true;
+    }
+
+    // Case 2: Negative moment load
+    const negMomentInput = {
+      ...noMomentInput,
+      momentForce: -250,
+    };
+    const negMomentRes = calculateConnectionUnified(negMomentInput, 'fa');
+    if (!negMomentRes.isPass && negMomentRes.status === 'INVALID_INPUT') {
+      negativeLoadCaught = true;
+    }
+
+    const c01Passed = missingLoadCaught && negativeLoadCaught;
+
+    results.push({
+      id: 'unit-mandatory-loads-c01-c02',
+      name: 'Stage 10 Audit C-01 & C-02: Enforce mandatory loads, reject negative demand, avoid silent defaulting',
+      passed: c01Passed,
+      evidence: `MissingLoadCaught=${missingLoadCaught}, NegativeLoadCaught=${negativeLoadCaught}`
+    });
+  }
+
   let passed = 0;
   for (const r of results) {
     if (r.passed) passed++;

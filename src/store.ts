@@ -4,6 +4,7 @@ import { AppMode, ColorSettings, ConnectionType, ConnectionFamily, FasteningMeth
 import { columnProfiles, beamProfiles, angleProfiles, plateProfiles, materials, bolts } from './data';
 import { LoadCombination, defaultLoadCombinations } from './loadCombinations';
 import { UnitSystem } from './utils/unitConverter';
+import { ForceUnit, MomentUnit, StressUnit, LengthUnit } from './utils/engineeringUnits';
 import { getRecommendedAngle, getRecommendedPlate, getRecommendedBasePlate, getRecommendedGussetPlate } from './core/calculations/autoSectionSelector';
 
 export const defaultProjectMetadata: ProjectMetadata = {
@@ -162,6 +163,10 @@ interface AppState {
   designCode: DesignCode; setDesignCode: (v: DesignCode) => void;
   designMethod: DesignMethod; setDesignMethod: (v: DesignMethod) => void;
   unitSystem: UnitSystem; setUnitSystem: (v: UnitSystem) => void;
+  forceUnit: ForceUnit; setForceUnit: (v: ForceUnit) => void;
+  momentUnit: MomentUnit; setMomentUnit: (v: MomentUnit) => void;
+  stressUnit: StressUnit; setStressUnit: (v: StressUnit) => void;
+  lengthUnit: LengthUnit; setLengthUnit: (v: LengthUnit) => void;
   
   shearForceMode: 'manual' | 'max_capacity'; setShearForceMode: (v: 'manual' | 'max_capacity') => void;
   shearForce: number; setShearForce: (v: number) => void;
@@ -378,6 +383,14 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
       console.warn(e);
     }
   },
+  forceUnit: 'kN',
+  setForceUnit: (v) => set({ forceUnit: v }),
+  momentUnit: 'kNm',
+  setMomentUnit: (v) => set({ momentUnit: v }),
+  stressUnit: 'MPa',
+  setStressUnit: (v) => set({ stressUnit: v }),
+  lengthUnit: 'mm',
+  setLengthUnit: (v) => set({ lengthUnit: v }),
   
   shearForceMode: 'manual', setShearForceMode: (v) => set({ shearForceMode: v }),
   shearForce: 100, setShearForce: (v) => set({ shearForce: v }),

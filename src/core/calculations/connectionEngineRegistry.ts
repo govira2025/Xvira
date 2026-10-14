@@ -45,16 +45,51 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     mInput.connectionType ||
     (input.connectionFamily === 'end_plate' ? 'EndPlate' : 'BFP');
 
-  const rawMoment = Number(input.momentForce ?? mInput.moment ?? mInput.Mu ?? 0);
-  const rawShear = Number(input.shearForce ?? mInput.shear ?? mInput.Vu ?? 0);
+  // C-01 & C-02: Mandatory Load Validation for Moment Connections
+  const hasMoment = input.momentForce !== undefined || mInput.moment !== undefined || mInput.Mu !== undefined;
+  const hasShear = input.shearForce !== undefined || mInput.shear !== undefined || mInput.Vu !== undefined;
+
+  if (!hasMoment) {
+    throw new Error('لنگر خمشی طراحی (Mu / Moment) برای اتصال گیردار تعریف نشده است.');
+  }
+  if (!hasShear) {
+    throw new Error('نیروی برشی طراحی (Vu / Shear) برای اتصال گیردار تعریف نشده است.');
+  }
+
+  const rawMoment = Number(input.momentForce ?? mInput.moment ?? mInput.Mu);
+  const rawShear = Number(input.shearForce ?? mInput.shear ?? mInput.Vu);
   const rawAxial = Number(input.axialForce ?? mInput.axial ?? mInput.Pu ?? 0);
+
+  if (isNaN(rawMoment) || rawMoment < 0) {
+    throw new Error('مقدار لنگر خمشی طراحی (Mu) نامعتبر یا منفی است (مقدار ≥ 0 الزامی است).');
+  }
+  if (isNaN(rawShear) || rawShear < 0) {
+    throw new Error('مقدار نیروی برشی طراحی (Vu) نامعتبر یا منفی است (مقدار ≥ 0 الزامی است).');
+  }
+  if (isNaN(rawAxial)) {
+    throw new Error('مقدار نیروی محوری طراحی (Pu) نامعتبر است.');
+  }
+
+  // Material validation
+  const matFy = Number(input.material?.fy ?? mInput.materialYield ?? mInput.fy);
+  const matFu = Number(input.material?.fu ?? mInput.materialUltimate ?? mInput.fu);
+  if (!matFy || isNaN(matFy) || matFy <= 0) {
+    throw new Error('مشخصات مصالح فولادی (تنش تسلیم Fy) برای اتصال تعریف نشده یا نامعتبر است.');
+  }
+
+  // Bolt validation for bolted moment connections
+  const isBoltedMoment = momentConnectionType === 'EndPlate' || momentConnectionType === 'BFP' || input.connectionFamily === 'end_plate';
+  const boltDia = Number(input.bolt?.diameter ?? mInput.boltDiameter ?? mInput.endPlateBoltDiameter);
+  if (isBoltedMoment && (!boltDia || isNaN(boltDia) || boltDia <= 0)) {
+    throw new Error('قطر پیچ اتصال برای اتصال گیردار پیچی الزامی است.');
+  }
 
   return {
     connectionType: momentConnectionType,
     columnProfile,
     beamProfile,
-    moment: Math.abs(rawMoment),
-    shear: Math.abs(rawShear),
+    moment: rawMoment,
+    shear: rawShear,
     axial: rawAxial,
     designCode: input.designCode || 'AISC',
     designMethod: input.designMethod || 'LRFD',
@@ -63,11 +98,11 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     beamSpan: Number(mInput.beamSpan || 6000),
     gravityLoadW: Number(mInput.gravityLoadW ?? 25),
     ryFactor: Number(mInput.ryFactor ?? 1.1),
-    materialYield: Number(input.material?.fy ?? mInput.materialYield ?? 345),
-    materialUltimate: Number(input.material?.fu ?? mInput.materialUltimate ?? 450),
+    materialYield: matFy,
+    materialUltimate: matFu || Math.round(matFy * 1.3),
 
     // Bolts
-    boltDiameter: Number(input.bolt?.diameter ?? mInput.boltDiameter ?? mInput.endPlateBoltDiameter ?? 20),
+    boltDiameter: boltDia || 20,
     boltGrade: String(input.bolt?.grade ?? mInput.boltGrade ?? mInput.endPlateBoltGrade ?? '8.8'),
     boltStandard: input.bolt?.standard ?? mInput.boltStandard ?? 'AISC / ASTM',
     boltRows: Number(input.boltRows ?? mInput.boltRows ?? 4),
@@ -116,7 +151,7 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     endPlateHeight: Number(input.endPlateHeight ?? mInput.endPlateHeight ?? 500),
     endPlateExtension: Number(input.endPlateExtension ?? mInput.endPlateExtension ?? 75),
     endPlateBoltGrade: input.endPlateBoltGrade || mInput.endPlateBoltGrade || 'A325',
-    endPlateBoltDiameter: Number(input.endPlateBoltDiameter ?? mInput.endPlateBoltDiameter ?? 20),
+    endPlateBoltDiameter: Number(input.endPlateBoltDiameter ?? mInput.endPlateBoltDiameter ?? boltDia ?? 20),
     boltPitchPf: Number(input.boltPitchPf ?? mInput.boltPitchPf ?? 50),
     boltGaugeG: Number(input.boltGaugeG ?? mInput.boltGaugeG ?? 100),
     boltPitchPb: Number(input.boltPitchPb ?? mInput.boltPitchPb ?? 75),
