@@ -51,6 +51,7 @@ export const ProjectMetadataModal: React.FC<ProjectMetadataModalProps> = ({ isOp
         checkerName: lang === 'fa' ? 'مهندس علی کمالی (ناظر هماهنگ‌کننده)' : 'A. Kamali, P.E. (Peer Reviewer)',
         managerName: lang === 'fa' ? 'مهندسین مشاور سازه پایدار پارس' : 'Pars Structural Consulting Engineers',
         licenseNumber: 'نظام مهندسی: ۴۳۲۸-۱۰-۹',
+        checkerLicense: 'نظام مهندسی: ۶۷۱۲-۱۰-۴',
         date: today,
         notes: lang === 'fa' ? 'طراحی اتصالات گیردار فلنجی و برشی طبق مبحث دهم ویرایش جدید' : 'Moment & shear connection design per AISC 360-16',
         showStampAndSignature: true,
@@ -64,6 +65,7 @@ export const ProjectMetadataModal: React.FC<ProjectMetadataModalProps> = ({ isOp
         checkerName: lang === 'fa' ? 'مهندس مهدی صالحی' : 'M. Salehi',
         managerName: lang === 'fa' ? 'مدیریت فنی هلدینگ کاوه' : 'Kaveh Technical Directorate',
         licenseNumber: 'نظام مهندسی: ۸۱۹۰-۱۲-۳',
+        checkerLicense: 'نظام مهندسی: ۵۴۳۱-۱۲-۱',
         date: today,
         notes: lang === 'fa' ? 'طراحی اتصال تیر به ستون زیر بار جرثقیل سقفی ۱۰ تن' : 'Crane girder to column connection design',
         showStampAndSignature: true,
@@ -77,6 +79,7 @@ export const ProjectMetadataModal: React.FC<ProjectMetadataModalProps> = ({ isOp
         checkerName: lang === 'fa' ? 'مهندس بهزاد نادری' : 'B. Naderi',
         managerName: lang === 'fa' ? 'شرکت سرمایه‌گذاری سپهر' : 'Sepehr Investment Engineering',
         licenseNumber: 'نظام مهندسی: ۵۱۴۲-۱۰-۱',
+        checkerLicense: 'نظام مهندسی: ۷۲۹۵-۱۰-۲',
         date: today,
         notes: lang === 'fa' ? 'سیستم قاب خمشی ویژه با اتصال WUF-W و ورق‌های پیوستگی' : 'SMF Moment Frames with WUF-W Connections',
         showStampAndSignature: true,
@@ -272,12 +275,12 @@ export const ProjectMetadataModal: React.FC<ProjectMetadataModalProps> = ({ isOp
               />
             </div>
 
-            {/* License / PE Number */}
-            <div className="md:col-span-2">
+            {/* Designer License / PE Number */}
+            <div>
               <label className={labelClass}>
                 <span className="flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-[#d6b659]" />
-                  <span>{lang === 'fa' ? 'شماره نظام مهندسی / پروانه اشتغال:' : 'PE License / Professional Reg. No.:'}</span>
+                  <span>{lang === 'fa' ? 'شماره پروانه مهندس طراح / محاسب:' : 'Designer PE License No.:'}</span>
                 </span>
               </label>
               <input
@@ -285,6 +288,23 @@ export const ProjectMetadataModal: React.FC<ProjectMetadataModalProps> = ({ isOp
                 value={formData.licenseNumber || ''}
                 onChange={(e) => handleChange('licenseNumber', e.target.value)}
                 placeholder="نظام مهندسی: ۴۳۲۸-۱۰-۹"
+                className={inputClass}
+              />
+            </div>
+
+            {/* Checker License / Peer Reviewer PE Number */}
+            <div>
+              <label className={labelClass}>
+                <span className="flex items-center gap-1.5">
+                  <Stamp className="w-3.5 h-3.5 text-amber-500" />
+                  <span>{lang === 'fa' ? 'شماره پروانه مهندس بازبین مستقل:' : 'Peer Reviewer PE License No.:'}</span>
+                </span>
+              </label>
+              <input
+                type="text"
+                value={formData.checkerLicense || ''}
+                onChange={(e) => handleChange('checkerLicense', e.target.value)}
+                placeholder="نظام مهندسی: ۶۷۱۲-۱۰-۴"
                 className={inputClass}
               />
             </div>

@@ -153,7 +153,7 @@ async function startServer() {
     }
   });
 
-  // 3. Multi-Tenancy Routes (سازمان‌ها و دفاتر فنی)
+  // 3. Multi-Tenancy Routes (سازمان‌ها و مدیریت دفاتر فنی و کاربران زیرمجموعه)
   app.get('/api/tenants', async (req, res) => {
     const authData = await resolveAuthUser(req);
     if (!authData) return res.status(401).json({ error: 'Unauthorized' });
@@ -171,6 +171,253 @@ async function startServer() {
       res.json(memberships.map(m => ({ ...m.tenant, role: m.role })));
     } catch (err) {
       res.status(500).json({ error: 'Failed to fetch organizations' });
+    }
+  });
+
+  // Create new technical office / organization
+  app.post('/api/tenants', async (req, res) => {
+    const authData = await resolveAuthUser(req);
+    if (!authData) return res.status(401).json({ error: 'Unauthorized' });
+
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const { name, plan } = req.body;
+      if (!name || typeof name !== 'string') {
+        return res.status(400).json({ error: 'Organization name is required' });
+      }
+
+      const slug = name.trim().toLowerCase().replace(/[^a-z0-9]/g, '-') + '-' + Math.floor(1000 + Math.random() * 9000);
+      const [newTenant] = await db.insert(schema.tenants).values({
+        name: name.trim(),
+        slug,
+        plan: plan || 'free',
+        ownerId: authData.userId,
+      }).returning();
+
+      // Owner membership
+      await db.insert(schema.tenantMembers).values({
+        tenantId: newTenant.id,
+        userId: authData.userId,
+        role: 'owner',
+      });
+
+      res.status(201).json({ success: true, tenant: newTenant });
+    } catch (err) {
+      console.error('Failed to create tenant:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  // List members of a specific technical office
+  app.get('/api/tenants/:id/members', async (req, res) => {
+    const authData = await resolveAuthUser(req);
+    if (!authData) return res.status(401).json({ error: 'Unauthorized' });
+
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const tenantId = parseInt(req.params.id);
+      if (isNaN(tenantId)) return res.status(400).json({ error: 'Invalid tenant ID' });
+
+      // Verify caller is a member of this tenant
+      const userMembership = await db.query.tenantMembers.findFirst({
+        where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, authData.userId)),
+      });
+      if (!userMembership) {
+        return res.status(403).json({ error: 'Forbidden: Access denied to this organization' });
+      }
+
+      const members = await db.query.tenantMembers.findMany({
+        where: eq(schema.tenantMembers.tenantId, tenantId),
+        with: {
+          user: true,
+        },
+      });
+
+      res.json(members.map(m => ({
+        id: m.id,
+        tenantId: m.tenantId,
+        userId: m.userId,
+        role: m.role,
+        joinedAt: m.joinedAt,
+        name: m.user?.name,
+        email: m.user?.email,
+        title: m.user?.title,
+      })));
+    } catch (err) {
+      console.error('Failed to list tenant members:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  // Add/invite subordinate member to technical office (admin or owner only)
+  app.post('/api/tenants/:id/members', async (req, res) => {
+    const authData = await resolveAuthUser(req);
+    if (!authData) return res.status(401).json({ error: 'Unauthorized' });
+
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const tenantId = parseInt(req.params.id);
+      if (isNaN(tenantId)) return res.status(400).json({ error: 'Invalid tenant ID' });
+
+      // Verify caller has administrative privileges in this tenant
+      const callerMembership = await db.query.tenantMembers.findFirst({
+        where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, authData.userId)),
+      });
+      if (!callerMembership || (callerMembership.role !== 'owner' && callerMembership.role !== 'admin')) {
+        return res.status(403).json({ error: 'Forbidden: Only office Owner or Admin can manage team members' });
+      }
+
+      const { email, role, name, title } = req.body;
+      if (!email || typeof email !== 'string') {
+        return res.status(400).json({ error: 'Email is required' });
+      }
+
+      const validRoles = ['admin', 'engineer', 'reviewer', 'viewer'];
+      const memberRole = validRoles.includes(role) ? role : 'engineer';
+      const normalizedEmail = email.trim().toLowerCase();
+
+      // Find or create user
+      let targetUser = await db.query.users.findFirst({
+        where: eq(schema.users.email, normalizedEmail),
+      });
+
+      if (!targetUser) {
+        const newUserId = `usr_${crypto.randomUUID()}`;
+        const [createdUser] = await db.insert(schema.users).values({
+          id: newUserId,
+          name: name?.trim() || normalizedEmail.split('@')[0],
+          email: normalizedEmail,
+          role: memberRole,
+          title: title?.trim() || (memberRole === 'reviewer' ? 'مهندس کنترل مضاعف' : 'مهندس محاسب سازه'),
+        }).returning();
+        targetUser = createdUser;
+      }
+
+      // Check if already a member of this tenant
+      const existingMember = await db.query.tenantMembers.findFirst({
+        where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUser.id)),
+      });
+      if (existingMember) {
+        return res.status(409).json({ error: 'کاربر در حال حاضر عضو این دفتر فنی / شرکت می‌باشد.' });
+      }
+
+      const [newMember] = await db.insert(schema.tenantMembers).values({
+        tenantId,
+        userId: targetUser.id,
+        role: memberRole,
+      }).returning();
+
+      res.status(201).json({
+        success: true,
+        member: {
+          id: newMember.id,
+          userId: targetUser.id,
+          name: targetUser.name,
+          email: targetUser.email,
+          role: newMember.role,
+          title: targetUser.title,
+          joinedAt: newMember.joinedAt,
+        },
+        message: 'کاربر با موفقیت به سازمان اضافه شد.'
+      });
+    } catch (err) {
+      console.error('Failed to add tenant member:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  // Update subordinate member's role
+  app.patch('/api/tenants/:id/members/:userId', async (req, res) => {
+    const authData = await resolveAuthUser(req);
+    if (!authData) return res.status(401).json({ error: 'Unauthorized' });
+
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const tenantId = parseInt(req.params.id);
+      const targetUserId = req.params.userId;
+      if (isNaN(tenantId)) return res.status(400).json({ error: 'Invalid tenant ID' });
+
+      // Verify caller is owner or admin
+      const callerMembership = await db.query.tenantMembers.findFirst({
+        where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, authData.userId)),
+      });
+      if (!callerMembership || (callerMembership.role !== 'owner' && callerMembership.role !== 'admin')) {
+        return res.status(403).json({ error: 'Forbidden: Insufficient permissions to change member roles' });
+      }
+
+      const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId) });
+      if (tenant?.ownerId === targetUserId && callerMembership.role !== 'owner') {
+        return res.status(403).json({ error: 'Forbidden: Cannot change role of organization owner' });
+      }
+
+      const { role } = req.body;
+      const validRoles = ['admin', 'engineer', 'reviewer', 'viewer', 'owner'];
+      if (!role || !validRoles.includes(role)) {
+        return res.status(400).json({ error: `Invalid role. Must be one of: ${validRoles.join(', ')}` });
+      }
+
+      const updated = await db.update(schema.tenantMembers)
+        .set({ role })
+        .where(and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId)))
+        .returning();
+
+      if (!updated || updated.length === 0) {
+        return res.status(404).json({ error: 'Member not found in organization' });
+      }
+
+      res.json({ success: true, member: updated[0], message: 'نقش عضو سازمانی با موفقیت به‌روزرسانی شد.' });
+    } catch (err) {
+      console.error('Failed to update member role:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  // Remove member from technical office
+  app.delete('/api/tenants/:id/members/:userId', async (req, res) => {
+    const authData = await resolveAuthUser(req);
+    if (!authData) return res.status(401).json({ error: 'Unauthorized' });
+
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const tenantId = parseInt(req.params.id);
+      const targetUserId = req.params.userId;
+      if (isNaN(tenantId)) return res.status(400).json({ error: 'Invalid tenant ID' });
+
+      // Verify caller is owner or admin
+      const callerMembership = await db.query.tenantMembers.findFirst({
+        where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, authData.userId)),
+      });
+      if (!callerMembership || (callerMembership.role !== 'owner' && callerMembership.role !== 'admin')) {
+        return res.status(403).json({ error: 'Forbidden: Insufficient permissions to remove member' });
+      }
+
+      const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId) });
+      if (tenant?.ownerId === targetUserId) {
+        return res.status(403).json({ error: 'Forbidden: Cannot remove the organization owner' });
+      }
+
+      const deleted = await db.delete(schema.tenantMembers)
+        .where(and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId)))
+        .returning();
+
+      if (!deleted || deleted.length === 0) {
+        return res.status(404).json({ error: 'Member not found' });
+      }
+
+      res.json({ success: true, message: 'کاربر از سازمان حذف شد.' });
+    } catch (err) {
+      console.error('Failed to remove member:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
     }
   });
 
@@ -247,6 +494,142 @@ async function startServer() {
     }
   });
 
+  // Formal Engineering Review Workflow Transition Endpoint (W-03 Implementation)
+  app.put('/api/projects/:id/review', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not configured. Please provide DATABASE_URL.' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) {
+        return res.status(401).json({ error: 'Authentication required. Please log in.' });
+      }
+
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) {
+        return res.status(400).json({ error: 'Invalid project ID' });
+      }
+
+      const existingProject = await db.query.projects.findFirst({
+        where: eq(schema.projects.id, projectId),
+      });
+
+      if (!existingProject) {
+        return res.status(404).json({ error: 'Project not found' });
+      }
+
+      if (authData.tenantId && existingProject.tenantId && authData.tenantId !== existingProject.tenantId) {
+        return res.status(403).json({ error: 'Forbidden: Access denied to other organization resources' });
+      }
+
+      const { workflowState, reviewNotes, licenseNumber } = req.body;
+      const validStates = ['DRAFT', 'CALCULATED', 'QA_REVIEW', 'PEER_REVIEW', 'APPROVED', 'REJECTED'];
+      if (!workflowState || !validStates.includes(workflowState)) {
+        return res.status(400).json({ error: `Invalid workflowState. Must be one of: ${validStates.join(', ')}` });
+      }
+
+      // RBAC Permission Gates:
+      // - 'APPROVED' or 'REJECTED' requires 'owner', 'admin', or 'reviewer'
+      // - Viewers have read-only access and cannot review
+      if ((workflowState === 'APPROVED' || workflowState === 'REJECTED') &&
+          authData.role !== 'owner' && authData.role !== 'admin' && authData.role !== 'reviewer') {
+        return res.status(403).json({ error: 'Forbidden: Only designated Peer Reviewers or Admins can grant APPROVED/REJECTED state' });
+      }
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'Forbidden: Viewers cannot alter project verification lifecycle' });
+      }
+
+      // Update project input data with auditable review log
+      const updatedInputData = {
+        ...(typeof existingProject.inputData === 'object' && existingProject.inputData !== null ? existingProject.inputData : {}),
+        workflowState,
+        reviewNotes: reviewNotes || null,
+        reviewedBy: {
+          userId: authData.userId,
+          email: authData.user?.email || authData.userId,
+          role: authData.role,
+          licenseNumber: licenseNumber || null,
+          reviewedAt: new Date().toISOString()
+        }
+      };
+
+      const updated = await db.update(schema.projects)
+        .set({
+          status: workflowState.toLowerCase(),
+          inputData: updatedInputData,
+          updatedAt: new Date()
+        })
+        .where(eq(schema.projects.id, projectId))
+        .returning();
+
+      // If workflowState is APPROVED, issue and persist official verification record (Audit C-04, C-05, C-06)
+      let digitalStampData: any = null;
+      if (workflowState === 'APPROVED') {
+        const metadata = (existingProject.inputData as any)?.metadata || {
+          projectName: existingProject.name,
+          engineerName: authData.user?.name || 'Engineer',
+          dossierNumber: 'ENG-2024',
+          checkerName: authData.user?.name || 'Reviewer',
+          checkerLicense: licenseNumber || 'REV-2024'
+        };
+
+        const stamp = generateDigitalVerificationStamp(
+          metadata,
+          (existingProject.inputData as any)?.calculationResult || null,
+          new Date().toISOString().slice(0, 10),
+          'APPROVED'
+        );
+        digitalStampData = stamp;
+
+        // Register in active in-memory registry
+        registerVerificationRecord({
+          verificationHash: stamp.verificationHash,
+          fullDigest: stamp.fullDigest,
+          projectId,
+          workflowState: 'APPROVED',
+          isSafe: stamp.isSafe,
+          maxDCR: stamp.maxDCR,
+          issuedAt: stamp.timestamp,
+          isRevoked: false,
+          designerName: stamp.designer.name,
+          designerLicense: stamp.designer.license,
+          checkerName: stamp.checker.name,
+          checkerLicense: stamp.checker.license
+        });
+
+        // Persist to Neon PostgreSQL database for permanent verification
+        try {
+          await db.insert(schema.verificationRecords).values({
+            verificationHash: stamp.verificationHash,
+            fullDigest: stamp.fullDigest,
+            projectId,
+            tenantId: existingProject.tenantId || null,
+            workflowState: 'APPROVED',
+            isSafe: stamp.isSafe,
+            maxDcr: String(stamp.maxDCR),
+            designerName: stamp.designer.name,
+            designerLicense: stamp.designer.license,
+            checkerName: stamp.checker.name,
+            checkerLicense: stamp.checker.license,
+            isRevoked: false,
+          }).onConflictDoNothing();
+        } catch (dbErr) {
+          console.warn('Failed to insert verificationRecord in DB table:', dbErr);
+        }
+      }
+
+      res.json({
+        success: true,
+        project: updated[0],
+        stamp: digitalStampData,
+        message: `Project status successfully updated to ${workflowState}`
+      });
+    } catch (error) {
+      console.error('Failed to update project review workflow:', error);
+      res.status(500).json({ error: sanitizeClientError(error) });
+    }
+  });
+
   app.delete('/api/projects/:id', async (req: any, res: any) => {
     const db = getDb();
     if (!db) return res.status(503).json({ error: 'Database not configured. Please provide DATABASE_URL.' });
@@ -301,7 +684,7 @@ async function startServer() {
     }
   });
 
-  // 5. Digital Verification Record & Revocation Routes
+  // 5. Digital Verification Record & Revocation Routes (Persistent & In-Memory - C-04 & C-05)
   app.get('/api/verify', async (req: any, res: any) => {
     try {
       const hash = req.query.hash as string;
@@ -309,7 +692,42 @@ async function startServer() {
         return res.status(400).json({ error: 'Missing verification hash parameter' });
       }
 
-      const record = lookupVerificationRecord(hash);
+      let record: any = null;
+
+      // 1. Query persistent PostgreSQL DB first
+      const db = getDb();
+      if (db) {
+        try {
+          const dbRecord = await db.query.verificationRecords.findFirst({
+            where: eq(schema.verificationRecords.verificationHash, hash),
+          });
+          if (dbRecord) {
+            record = {
+              verificationHash: dbRecord.verificationHash,
+              fullDigest: dbRecord.fullDigest,
+              projectId: dbRecord.projectId,
+              workflowState: dbRecord.workflowState as any,
+              isSafe: dbRecord.isSafe,
+              maxDCR: parseFloat(dbRecord.maxDcr) || 0,
+              issuedAt: dbRecord.issuedAt?.toISOString() || new Date().toISOString(),
+              isRevoked: dbRecord.isRevoked,
+              revocationReason: dbRecord.revocationReason || undefined,
+              designerName: dbRecord.designerName,
+              designerLicense: dbRecord.designerLicense || undefined,
+              checkerName: dbRecord.checkerName || undefined,
+              checkerLicense: dbRecord.checkerLicense || undefined,
+            };
+          }
+        } catch (dbErr) {
+          console.warn('DB query error in /api/verify:', dbErr);
+        }
+      }
+
+      // 2. Fallback to server in-memory registry
+      if (!record) {
+        record = lookupVerificationRecord(hash);
+      }
+
       if (!record) {
         return res.status(404).json({
           status: 'NOT_FOUND',
@@ -328,13 +746,15 @@ async function startServer() {
       }
 
       res.json({
-        status: record.workflowState === 'APPROVED' ? 'APPROVED & SAFE' : 'REVIEW REQUIRED',
+        status: record.workflowState === 'APPROVED' && record.isSafe ? 'APPROVED & SAFE' : 'REVIEW REQUIRED',
         isVerified: record.workflowState === 'APPROVED' && record.isSafe,
         workflowState: record.workflowState,
         maxDCR: record.maxDCR,
         issuedAt: record.issuedAt,
         designer: record.designerName,
+        designerLicense: record.designerLicense,
         checker: record.checkerName,
+        checkerLicense: record.checkerLicense,
         verificationHash: record.verificationHash
       });
     } catch (err) {
@@ -359,8 +779,27 @@ async function startServer() {
         return res.status(400).json({ error: 'Verification hash and revocation reason are required' });
       }
 
-      const success = revokeVerificationRecord(hash, reason);
-      if (!success) {
+      const db = getDb();
+      let dbUpdated = false;
+      if (db) {
+        try {
+          const resRows = await db.update(schema.verificationRecords)
+            .set({
+              isRevoked: true,
+              revocationReason: reason,
+              revokedAt: new Date(),
+              workflowState: 'REJECTED'
+            })
+            .where(eq(schema.verificationRecords.verificationHash, hash))
+            .returning();
+          if (resRows && resRows.length > 0) dbUpdated = true;
+        } catch (dbErr) {
+          console.warn('DB update failed for revocation:', dbErr);
+        }
+      }
+
+      const memUpdated = revokeVerificationRecord(hash, reason);
+      if (!dbUpdated && !memUpdated) {
         return res.status(404).json({ error: 'Record not found to revoke' });
       }
 

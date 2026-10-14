@@ -146,6 +146,30 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
     await sql`CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_projects_created_at ON projects(created_at);`;
 
+    // 7. Verification Records table (Persistent Digital Verification Stamps - C-04 & C-05)
+    await sql`
+      CREATE TABLE IF NOT EXISTS verification_records (
+        id serial PRIMARY KEY,
+        verification_hash varchar(128) NOT NULL UNIQUE,
+        full_digest varchar(128) NOT NULL,
+        project_id integer REFERENCES projects(id) ON DELETE CASCADE,
+        tenant_id integer REFERENCES tenants(id) ON DELETE SET NULL,
+        workflow_state varchar(50) NOT NULL,
+        is_safe boolean DEFAULT false NOT NULL,
+        max_dcr varchar(50) NOT NULL,
+        designer_name varchar(255) NOT NULL,
+        designer_license varchar(100),
+        checker_name varchar(255),
+        checker_license varchar(100),
+        is_revoked boolean DEFAULT false NOT NULL,
+        revocation_reason text,
+        revoked_at timestamp,
+        issued_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_verif_hash ON verification_records(verification_hash);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_verif_proj ON verification_records(project_id);`;
+
     return { success: true };
   } catch (err: any) {
     console.error('Failed to initialize database schema:', err);

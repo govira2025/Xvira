@@ -65,7 +65,10 @@ export interface VerificationRecord {
   isRevoked: boolean;
   revocationReason?: string;
   designerName: string;
+  designerLicense?: string;
   checkerName?: string;
+  checkerLicense?: string;
+  approvalConditionNote?: string;
 }
 
 /**
@@ -118,22 +121,29 @@ export function generateDigitalVerificationStamp(
   const designerName = (metadata.engineerName || '').trim();
   const designerLicense = (metadata.dossierNumber || metadata.licenseNumber || '').trim();
   const checkerName = (metadata.checkerName || '').trim();
-  const checkerLicense = ((metadata as any).checkerLicense || '').trim();
+  const checkerLicense = ((metadata as any).checkerLicense || (metadata as any).reviewerLicense || '').trim();
   const managerName = (metadata.managerName || metadata.clientName || '').trim();
   const firmName = (metadata.projectName || '').trim();
 
   const isDesignerSpecified = designerName.length > 0;
+  const hasDesignerLicense = designerLicense.length > 0;
   const isCheckerSpecified = checkerName.length > 0;
+  const hasCheckerLicense = checkerLicense.length > 0;
   const isManagerSpecified = managerName.length > 0;
 
-  // 3. Strict Approval Rule:
-  // ONLY if:
-  // - Result exists and is PASS (DCR <= 1.0)
-  // - WorkflowState is explicitly 'APPROVED'
-  // - Designer name and license are specified
+  // 3. Strict Dual-Signoff Rule (Audit Finding C-06):
+  // Official 'APPROVED & SAFE' CANNOT be granted without independent peer review.
+  // Requires:
+  // - Calculation passed (DCR <= 1.0)
+  // - Explicit 'APPROVED' workflow state
+  // - Structural Designer name and license
+  // - Independent Peer Reviewer / Checker name and license
+  const isPeerReviewComplete = isCheckerSpecified && hasCheckerLicense;
   const isLegitimateApproval = calculationPassed &&
     workflowState === 'APPROVED' &&
-    isDesignerSpecified;
+    isDesignerSpecified &&
+    hasDesignerLicense &&
+    isPeerReviewComplete;
 
   const status: DigitalStampStatus = isLegitimateApproval ? 'APPROVED & SAFE' : 'REVIEW REQUIRED';
   const isSafe = isLegitimateApproval;

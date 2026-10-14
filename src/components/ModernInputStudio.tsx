@@ -34,11 +34,17 @@ import {
   getRecommendedGussetPlate,
   getPreEngineeredConnection 
 } from '../core/calculations/autoSectionSelector';
-import { 
-  calculateOptimalBraceFilletWeld, 
-  checkSeismicClearance2tg 
-} from '../core/calculations/gussetAutoSizing';
+import { calculateOptimalBraceFilletWeld, checkSeismicClearance2tg } from '../core/calculations/gussetAutoSizing';
 import { AutoSelectionStatusBanner } from './common/AutoSelectionStatusBanner';
+import { UnitSelectorField } from './common/UnitSelectorField';
+import { 
+  ForceUnit, 
+  MomentUnit, 
+  toCanonicalForce, 
+  fromCanonicalForce, 
+  toCanonicalMoment, 
+  fromCanonicalMoment 
+} from '../utils/engineeringUnits';
 
 interface ModernInputStudioProps {
   onRunAction: (action: 'check' | 'design') => void;
@@ -187,6 +193,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
   const isAngleFamily = connectionFamily === 'double_angle' || connectionFamily === 'seated' || connectionFamily === 'top_seat_angle' || !connectionFamily;
 
   const [isAutoSelectEnabled, setIsAutoSelectEnabled] = useState(true);
+
+  // Selected Unit State for User-Friendly Multi-Unit Conversion
+  const [forceUnit, setForceUnit] = useState<ForceUnit>('kN');
+  const [momentUnit, setMomentUnit] = useState<MomentUnit>('kNm');
+  const [axialUnit, setAxialUnit] = useState<ForceUnit>('kN');
 
   // -------------------------------------------------------------------------
   // Bracing Bay Geometry Helper & Gusset Auto-Sizing States
@@ -2095,105 +2106,124 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {/* Shear Force */}
+                  {/* Shear Force with Multi-Unit Selector */}
                   <div className={`bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border transition-colors ${
                     shearForce < 0 ? 'border-rose-400 dark:border-rose-600 bg-rose-50/20' : 'border-slate-200 dark:border-slate-700'
                   }`}>
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                      {t('shearDemandVu', lang)}
-                    </label>
-                    <div className="relative mt-2">
-                      <input
-                        type="number"
-                        min="0"
-                        value={shearForce}
-                        onChange={(e) => setShearForce(Number(e.target.value))}
-                        className={`w-full text-base font-bold p-2.5 pe-10 bg-white dark:bg-slate-900 border rounded-lg text-slate-900 dark:text-white transition-all ${
-                          shearForce < 0 ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 dark:border-slate-700'
-                        }`}
-                      />
-                      <span className="absolute end-3 top-3 text-xs font-bold text-slate-400">kN</span>
-                    </div>
+                    <UnitSelectorField
+                      label={t('shearDemandVu', lang)}
+                      value={Number(fromCanonicalForce(shearForce, forceUnit).toFixed(2))}
+                      selectedUnit={forceUnit}
+                      onValueChange={(val) => {
+                        const canonical = toCanonicalForce(val, forceUnit);
+                        setShearForce(Number(canonical.toFixed(2)));
+                      }}
+                      onUnitChange={(unit) => setForceUnit(unit as ForceUnit)}
+                      type="force"
+                      lang={lang}
+                    />
                     {shearForce < 0 ? (
                       <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold mt-1 block">
                         {lang === 'fa' ? 'نیروی برشی نباید منفی باشد (مقدار ≥ 0)' : 'Shear force cannot be negative'}
                       </span>
                     ) : (
-                      <span className="text-[10px] text-slate-500 mt-1 block">
-                        {t('verticalShearSub', lang)}
-                      </span>
+                      <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                        <span>{t('verticalShearSub', lang)}</span>
+                        {forceUnit !== 'kN' && (
+                          <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                            ≈ {shearForce} kN
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
-                  {/* Moment Force */}
+                  {/* Moment Force with Multi-Unit Selector */}
                   <div className={`bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border transition-colors ${
                     !isShear && momentForce < 0 ? 'border-rose-400 dark:border-rose-600 bg-rose-50/20' : 'border-slate-200 dark:border-slate-700'
                   }`}>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                        {connectionCategory === 'base_plate' 
-                          ? (lang === 'fa' ? 'لنگر خمشی محور قوی Mux' : 'Major Moment Mux') 
-                          : t('momentDemandMu', lang)}
-                      </label>
-                      {isShear && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
-                          {lang === 'fa' ? 'غیرفعال (Mu = 0)' : 'Locked (Mu = 0)'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="relative mt-2">
-                      <input
-                        type="number"
-                        min="0"
-                        value={isShear ? 0 : momentForce}
-                        disabled={isShear}
-                        onChange={(e) => setMomentForce(Number(e.target.value))}
-                        className={`w-full text-base font-bold p-2.5 pe-14 border rounded-lg transition-all ${
-                          isShear
-                            ? 'opacity-50 cursor-not-allowed bg-slate-150 dark:bg-slate-800/60 border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400'
-                            : momentForce < 0
-                              ? 'border-rose-500 ring-2 ring-rose-500/20 bg-white dark:bg-slate-900 text-slate-900 dark:text-white'
-                              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
-                        }`}
-                      />
-                      <span className="absolute end-3 top-3 text-xs font-bold text-slate-400">kN.m</span>
-                    </div>
                     {isShear ? (
-                      <span className="text-[10px] text-slate-600 dark:text-slate-300 font-medium mt-1 block">
-                        {lang === 'fa' ? 'در اتصال مفصلی/برشی، لنگر خمشی صفر (غیرفعال) است.' : 'In shear/simple connections, bending moment is 0 (disabled).'}
-                      </span>
-                    ) : momentForce < 0 ? (
-                      <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold mt-1 block">
-                        {lang === 'fa' ? 'لنگر خمشی نباید منفی باشد' : 'Moment cannot be negative'}
-                      </span>
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                            {t('momentDemandMu', lang)}
+                          </label>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
+                            {lang === 'fa' ? 'غیرفعال (Mu = 0)' : 'Locked (Mu = 0)'}
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          disabled
+                          value="0 kN·m"
+                          className="w-full text-base font-bold p-2.5 bg-slate-150 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-400 cursor-not-allowed"
+                        />
+                        <span className="text-[10px] text-slate-500 mt-1 block">
+                          {lang === 'fa' ? 'در اتصال مفصلی/برشی، لنگر خمشی صفر است.' : 'In shear/simple connections, moment is 0.'}
+                        </span>
+                      </div>
                     ) : (
-                      <span className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 block">
-                        {t('momentAtColFace', lang)}
-                      </span>
+                      <>
+                        <UnitSelectorField
+                          label={connectionCategory === 'base_plate' 
+                            ? (lang === 'fa' ? 'لنگر خمشی محور قوی Mux' : 'Major Moment Mux') 
+                            : t('momentDemandMu', lang)}
+                          value={Number(fromCanonicalMoment(momentForce, momentUnit).toFixed(2))}
+                          selectedUnit={momentUnit}
+                          onValueChange={(val) => {
+                            const canonical = toCanonicalMoment(val, momentUnit);
+                            setMomentForce(Number(canonical.toFixed(2)));
+                          }}
+                          onUnitChange={(unit) => setMomentUnit(unit as MomentUnit)}
+                          type="moment"
+                          lang={lang}
+                        />
+                        {momentForce < 0 ? (
+                          <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold mt-1 block">
+                            {lang === 'fa' ? 'لنگر خمشی نباید منفی باشد' : 'Moment cannot be negative'}
+                          </span>
+                        ) : (
+                          <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                            <span>{t('momentAtColFace', lang)}</span>
+                            {momentUnit !== 'kNm' && (
+                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                                ≈ {momentForce} kN·m
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 
-                  {/* Axial Force */}
+                  {/* Axial Force with Multi-Unit Selector */}
                   <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                      {connectionCategory === 'base_plate'
+                    <UnitSelectorField
+                      label={connectionCategory === 'base_plate'
                         ? (lang === 'fa' ? 'نیروی محوری طراحی Pu (+ فشار / - کشش)' : 'Axial Demand Pu (+Comp / -Tension)')
                         : t('axialDemandPu', lang)}
-                    </label>
-                    <div className="relative mt-2">
-                      <input
-                        type="number"
-                        value={axialForce}
-                        onChange={(e) => setAxialForce(Number(e.target.value))}
-                        className="w-full text-base font-bold p-2.5 pe-10 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                      />
-                      <span className="absolute end-3 top-3 text-xs font-bold text-slate-400">kN</span>
+                      value={Number(fromCanonicalForce(axialForce, axialUnit).toFixed(2))}
+                      selectedUnit={axialUnit}
+                      onValueChange={(val) => {
+                        const canonical = toCanonicalForce(val, axialUnit);
+                        setAxialForce(Number(canonical.toFixed(2)));
+                      }}
+                      onUnitChange={(unit) => setAxialUnit(unit as ForceUnit)}
+                      type="force"
+                      lang={lang}
+                    />
+                    <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                      <span>
+                        {connectionCategory === 'base_plate'
+                          ? (lang === 'fa' ? 'بار فشاری یا آپلیفت وارده از ستون' : 'Axial column load or uplift')
+                          : t('axialSub', lang)}
+                      </span>
+                      {axialUnit !== 'kN' && (
+                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                          ≈ {axialForce} kN
+                        </span>
+                      )}
                     </div>
-                    <span className="text-[10px] text-slate-500 mt-1 block">
-                      {connectionCategory === 'base_plate'
-                        ? (lang === 'fa' ? 'بار فشاری یا آپلیفت وارده از ستون' : 'Axial column load or uplift')
-                        : t('axialSub', lang)}
-                    </span>
                   </div>
 
                   {/* Minor Axis Moment for Base Plate */}

@@ -96,6 +96,31 @@ export const projects = pgTable('projects', {
   index('idx_projects_created_at').on(table.createdAt),
 ]);
 
+/**
+ * 7. Verification Records Table (ثبت دائم مهرهای دیجیتال و راستی‌آزمایی محاسبات مهندسی - رفع ممیزی C-04 و C-05)
+ */
+export const verificationRecords = pgTable('verification_records', {
+  id: serial('id').primaryKey(),
+  verificationHash: varchar('verification_hash', { length: 128 }).notNull().unique(),
+  fullDigest: varchar('full_digest', { length: 128 }).notNull(),
+  projectId: integer('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
+  workflowState: varchar('workflow_state', { length: 50 }).notNull(),
+  isSafe: boolean('is_safe').default(false).notNull(),
+  maxDcr: varchar('max_dcr', { length: 50 }).notNull(),
+  designerName: varchar('designer_name', { length: 255 }).notNull(),
+  designerLicense: varchar('designer_license', { length: 100 }),
+  checkerName: varchar('checker_name', { length: 255 }),
+  checkerLicense: varchar('checker_license', { length: 100 }),
+  isRevoked: boolean('is_revoked').default(false).notNull(),
+  revocationReason: text('revocation_reason'),
+  revokedAt: timestamp('revoked_at'),
+  issuedAt: timestamp('issued_at').defaultNow().notNull(),
+}, (table) => [
+  index('idx_verif_hash').on(table.verificationHash),
+  index('idx_verif_proj').on(table.projectId),
+]);
+
 // ==========================================
 // Drizzle Relations Definitions
 // ==========================================

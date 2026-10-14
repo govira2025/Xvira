@@ -548,8 +548,9 @@ export interface ProjectMetadata {
   clientName: string; // نام کارفرما / مالک
   engineerName: string; // نام مهندس محاسب / طراح
   checkerName?: string; // نام مهندس بازبین / کنترلر
+  checkerLicense?: string; // شماره پروانه اشتغال مهندس بازبین (Peer Reviewer)
   managerName?: string; // ناظر عالیه یا مدیر پروژه مهندسی
-  licenseNumber?: string; // شماره نظام مهندسی / پروانه اشتغال
+  licenseNumber?: string; // شماره نظام مهندسی / پروانه اشتغال طراح
   verificationHash?: string; // کد هش امنیتی تأییدیه دیجیتال
   date: string; // تاریخ طراحی
   notes?: string; // توضیحات فنی

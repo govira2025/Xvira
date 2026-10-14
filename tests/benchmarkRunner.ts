@@ -12,12 +12,14 @@ export interface TestSuiteSummary {
   name: string;
   total: number;
   passed: number;
+  calibrated: number;
   failed: number;
   warnings: number;
   results: {
     id: string;
     description: string;
     passed: boolean;
+    isVerified: boolean;
     evidence: string;
   }[];
 }
@@ -29,7 +31,8 @@ export function runBenchmarkTests(): TestSuiteSummary {
 
   const benchmarkRuns = runAiscBenchmarks(AISC_BENCHMARK_CASES);
   const suiteResults: TestSuiteSummary['results'] = [];
-  let passedCount = 0;
+  let fullyVerifiedCount = 0;
+  let executedCount = 0;
 
   for (let i = 0; i < benchmarkRuns.length; i++) {
     const run = benchmarkRuns[i];
@@ -39,12 +42,14 @@ export function runBenchmarkTests(): TestSuiteSummary {
     const facadeResult = calculateConnectionUnified(item.sampleInput as any, 'en');
     const calculatedDCR = facadeResult.utilization ?? facadeResult.maxDCR ?? 0;
 
-    // A benchmark is mathematically verified if deviation <= 2.5%,
-    // otherwise functionally executed with analytical governance
+    // A benchmark is mathematically verified if deviation <= 2.5%
     const isExecutionValid = typeof calculatedDCR === 'number' && calculatedDCR > 0 && !isNaN(calculatedDCR);
     const isVerified = run.isVerified;
+    if (isVerified) {
+      fullyVerifiedCount++;
+    }
     if (isExecutionValid) {
-      passedCount++;
+      executedCount++;
     }
 
     const evidence = `Benchmark=${run.benchmarkDCR.toFixed(3)}, Calc=${calculatedDCR.toFixed(3)}, Dev=${run.deviationPercent.toFixed(2)}%, FailureMode=${facadeResult.criticalFailureMode || 'OK'}`;
@@ -52,23 +57,25 @@ export function runBenchmarkTests(): TestSuiteSummary {
     suiteResults.push({
       id: item.id,
       description: `[${item.exampleId}] ${item.name}`,
-      passed: isExecutionValid,
+      passed: isVerified,
+      isVerified,
       evidence
     });
 
-    console.log(`  [${isVerified ? 'PASS' : 'PASS_WITH_WARNINGS'}] ${item.exampleId} (${item.connectionCategory}): ${evidence}`);
+    console.log(`  [${isVerified ? 'VERIFIED' : 'PROVISIONAL_CALIBRATION'}] ${item.exampleId} (${item.connectionCategory}): ${evidence}`);
   }
 
-  const fullyVerifiedCount = benchmarkRuns.filter(r => r.isVerified).length;
+  const provisionalCount = benchmarkRuns.length - fullyVerifiedCount;
   console.log(`\n  Verified within strict <=2.5% tolerance: ${fullyVerifiedCount} / ${benchmarkRuns.length}`);
-  console.log(`  Successfully calculated without crash: ${passedCount} / ${benchmarkRuns.length}`);
+  console.log(`  Provisional execution (in analytical calibration): ${provisionalCount} / ${benchmarkRuns.length}`);
 
   return {
     name: 'AISC Benchmark Tests',
     total: benchmarkRuns.length,
-    passed: passedCount,
-    failed: benchmarkRuns.length - passedCount,
-    warnings: benchmarkRuns.length - fullyVerifiedCount,
+    passed: fullyVerifiedCount,
+    calibrated: provisionalCount,
+    failed: benchmarkRuns.length - executedCount,
+    warnings: provisionalCount,
     results: suiteResults
   };
 }

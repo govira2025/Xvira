@@ -12,6 +12,9 @@
 import { createCheck, aggregateChecks, Units } from '../src/core/contracts/limitState';
 import { generateCalculationProvenance } from '../src/core/calculations/provenanceGenerator';
 import { sha256Hex } from '../src/utils/cryptoHash';
+import { convertForce, convertStress, convertMoment } from '../src/utils/engineeringUnits';
+import { generateDigitalVerificationStamp } from '../src/core/security/digitalStamp';
+import { calculateConnectionUnified } from '../src/core/calculations/connectionEngineFacade';
 
 export interface UnitTestResult {
   id: string;
@@ -130,6 +133,94 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       name: 'Stage 6 Cryptography: Deterministic 256-bit SHA-256 provenance stamp',
       passed: cryptoPassed,
       evidence: `PayloadHash=${hash.substring(0, 16)}..., Engine=${prov.engineVersion}, InputHash=${prov.inputHash.substring(0, 16)}...`
+    });
+  }
+
+  // 6. Comprehensive Structural Multi-Unit Conversions (User Request & Audit)
+  {
+    const tonToKn = convertForce(1, 'tonf', 'kN'); // 1 tonf = 9.80665 kN
+    const kgToKn = convertForce(1000, 'kgf', 'kN'); // 1000 kgf = 9.80665 kN
+    const kgcm2ToMpa = convertStress(100, 'kg/cm²', 'MPa'); // 100 kg/cm² = 9.80665 MPa
+    const toncm2ToMpa = convertStress(1, 'ton/cm²', 'MPa'); // 1 ton/cm² = 98.0665 MPa
+    const tonmToKnm = convertMoment(10, 'tonf.m', 'kN.m'); // 10 tonf.m = 98.0665 kN.m
+
+    const unitPassed =
+      Math.abs(tonToKn - 9.80665) < 1e-4 &&
+      Math.abs(kgToKn - 9.80665) < 1e-4 &&
+      Math.abs(kgcm2ToMpa - 9.80665) < 1e-4 &&
+      Math.abs(toncm2ToMpa - 98.0665) < 1e-4 &&
+      Math.abs(tonmToKnm - 98.0665) < 1e-4;
+
+    results.push({
+      id: 'unit-multi-engineering-units',
+      name: 'Stage 7 Multi-Unit: Strict Parity for tonf, kgf, kg/cm², ton/cm², and tonf.m',
+      passed: unitPassed,
+      evidence: `1tonf=${tonToKn.toFixed(4)}kN, 1000kgf=${kgToKn.toFixed(4)}kN, 100kg/cm²=${kgcm2ToMpa.toFixed(4)}MPa, 1ton/cm²=${toncm2ToMpa.toFixed(4)}MPa, 10tonf.m=${tonmToKnm.toFixed(4)}kN.m`
+    });
+  }
+
+  // 7. Dual-Signoff Peer Review Enforcement (Audit Finding C-06)
+  {
+    const mockCalcResult = {
+      isPass: true,
+      utilization: 0.85,
+      checks: []
+    } as any;
+
+    // Case A: Designer present, but Checker missing -> MUST be 'REVIEW REQUIRED'
+    const stampWithoutChecker = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس رضایی',
+        licenseNumber: 'ENG-12345',
+        checkerName: '',
+        reviewerLicense: ''
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // Case B: Both Designer and Checker present with licenses -> 'APPROVED & SAFE'
+    const stampWithBoth = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس رضایی',
+        licenseNumber: 'ENG-12345',
+        checkerName: 'مهندس کریمی',
+        reviewerLicense: 'REV-98765'
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    const dualSignoffPassed =
+      stampWithoutChecker.status === 'REVIEW REQUIRED' &&
+      stampWithoutChecker.isSafe === false &&
+      stampWithBoth.status === 'APPROVED & SAFE' &&
+      stampWithBoth.isSafe === true;
+
+    results.push({
+      id: 'unit-dual-signoff-c06',
+      name: 'Stage 8 Audit C-06: 4-Eyes Principle mandates independent licensed checker for APPROVED & SAFE',
+      passed: dualSignoffPassed,
+      evidence: `WithoutCheckerStatus=${stampWithoutChecker.status}, WithCheckerStatus=${stampWithBoth.status}`
+    });
+  }
+
+  // 8. Fail-Closed Unknown Category (Audit Finding C-03)
+  {
+    const unknownInput = {
+      connectionCategory: 'non_existent_category_xyz'
+    } as any;
+
+    const facadeResult = calculateConnectionUnified(unknownInput, 'fa');
+    const failClosedPassed = facadeResult.isPass === false && facadeResult.status === 'INVALID_INPUT';
+
+    results.push({
+      id: 'unit-fail-closed-category-c03',
+      name: 'Stage 9 Audit C-03: Unknown Connection Category fails closed with structured invalid result',
+      passed: failClosedPassed,
+      evidence: `Status=${facadeResult.status}, isPass=${facadeResult.isPass}, Error=${(facadeResult as any).summaryFa || (facadeResult as any).notes?.[0] || (facadeResult as any).criticalFailureMode || 'OK'}`
     });
   }
 

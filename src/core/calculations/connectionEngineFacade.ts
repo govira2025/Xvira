@@ -71,7 +71,16 @@ export function calculateConnectionUnified(
 
   // 2. Resolve Connection Category & Find Handler
   const category = resolveConnectionCategory(input);
-  const engine = CONNECTION_ENGINE_REGISTRY[category] || CONNECTION_ENGINE_REGISTRY.shear;
+  const engine = CONNECTION_ENGINE_REGISTRY[category];
+  if (!engine) {
+    return createInvalidCalcResult(
+      isFa
+        ? `نوع اتصال '${category || 'ناشناخته'}' توسط سامانه پشتیبانی نمی‌شود یا ماژول محاسباتی آن یافت نشد.`
+        : `Connection category '${category || 'unknown'}' is unsupported or missing its calculation engine.`,
+      { connectionCategory: 'Unsupported or unregistered category' },
+      language
+    );
+  }
 
   // 3. Execute Engine
   let result: CalcResult;

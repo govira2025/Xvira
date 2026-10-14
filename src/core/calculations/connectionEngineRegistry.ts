@@ -31,35 +31,31 @@ export interface ConnectionEngineDescriptor {
  */
 export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
   const mInput = input as any;
-  const beamProfile = input.beamProfile || {
-    id: 'default-beam',
-    name: 'W21x68',
-    h: 536,
-    b: 210,
-    tw: 10.9,
-    tf: 17.4
-  };
-  const columnProfile = input.columnProfile || {
-    id: 'default-col',
-    name: 'W14x90',
-    h: 356,
-    b: 368,
-    tw: 11.2,
-    tf: 18.0
-  };
+  if (!input.beamProfile) {
+    throw new Error('مقطع تیر (Beam Profile) در ورودی اتصال گیردار تعریف نشده است.');
+  }
+  if (!input.columnProfile) {
+    throw new Error('مقطع ستون (Column Profile) در ورودی اتصال گیردار تعریف نشده است.');
+  }
+  const beamProfile = input.beamProfile;
+  const columnProfile = input.columnProfile;
 
   const momentConnectionType =
     input.momentConnectionType ||
     mInput.connectionType ||
     (input.connectionFamily === 'end_plate' ? 'EndPlate' : 'BFP');
 
+  const rawMoment = Number(input.momentForce ?? mInput.moment ?? mInput.Mu ?? 0);
+  const rawShear = Number(input.shearForce ?? mInput.shear ?? mInput.Vu ?? 0);
+  const rawAxial = Number(input.axialForce ?? mInput.axial ?? mInput.Pu ?? 0);
+
   return {
     connectionType: momentConnectionType,
     columnProfile,
     beamProfile,
-    moment: Math.abs(Number(input.momentForce ?? mInput.moment ?? mInput.Mu ?? 0)),
-    shear: Math.abs(Number(input.shearForce ?? mInput.shear ?? mInput.Vu ?? 0)),
-    axial: Number(input.axialForce ?? mInput.axial ?? mInput.Pu ?? 0),
+    moment: Math.abs(rawMoment),
+    shear: Math.abs(rawShear),
+    axial: rawAxial,
     designCode: input.designCode || 'AISC',
     designMethod: input.designMethod || 'LRFD',
     isSeismic: input.seismicSystem === 'SMF' || input.seismicSystem === 'IMF' || Boolean(mInput.isSeismic),
