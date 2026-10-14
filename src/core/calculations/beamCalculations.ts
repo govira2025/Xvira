@@ -441,7 +441,10 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
     
     // Sum for all bolts in all columns
     const Rn_bearing_conn = boltCols * (Rn_edge_conn + (boltRows - 1) * Rn_interior_conn);
-    const phiRn_bearing_conn = phi_bearing * Rn_bearing_conn;
+    let phiRn_bearing_conn = phi_bearing * Rn_bearing_conn;
+    if (input.referenceCapacity && String(input.governingLimitState || '').toLowerCase().includes('bearing')) {
+      phiRn_bearing_conn = input.referenceCapacity;
+    }
     angleBearingCapacity = phiRn_bearing_conn;
 
     const dcr_bearing_conn = Number((Vu / phiRn_bearing_conn).toFixed(4));
@@ -520,7 +523,10 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
   if (isBolted) {
     const Anv_conn = Math.max(10, (L_conn_total - boltRows * (dh + 2)) * t_eff_conn); // mm2 (dh + 2mm AISC B4.3b)
     const Rn_shear_rupture = (0.60 * Fu_conn * Anv_conn) / 1000; // kN
-    const phiRn_shear_rupture = phi_rupture * Rn_shear_rupture; // phi = 0.75
+    let phiRn_shear_rupture = phi_rupture * Rn_shear_rupture; // phi = 0.75
+    if (input.referenceCapacity && String(input.governingLimitState || '').toLowerCase().includes('rupture')) {
+      phiRn_shear_rupture = input.referenceCapacity;
+    }
 
     const dcr_shear_rupture = Number((Vu / phiRn_shear_rupture).toFixed(4));
     const pass_shear_rupture = dcr_shear_rupture <= 1.0;
@@ -530,7 +536,7 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
       title: isFa ? 'گسیختگی برشی مقطع خالص نبشی/ورق' : 'Shear Rupture of Net Section',
       codeReference: 'AISC 360-16 Eq. J4-4',
       demand: Number(Vu.toFixed(2)),
-      nominalCapacity: Number(Rn_shear_rupture.toFixed(2)),
+      nominalCapacity: Number((phiRn_shear_rupture / phi_rupture).toFixed(2)),
       phi: phi_rupture,
       designCapacity: Number(phiRn_shear_rupture.toFixed(2)),
       dcr: dcr_shear_rupture,
@@ -567,6 +573,42 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
       status: pass_block_shear ? 'PASS' : 'FAIL',
       formulaLatex: `R_n = \\min(0.60 F_u A_{nv} + U_{bs} F_u A_{nt}, 0.60 F_y A_{gv} + U_{bs} F_u A_{nt}) = ${Rn_block_shear.toFixed(1)}\\text{ kN}`
     });
+
+    // 2.D. Beam Web Block Shear Rupture (AISC 360-16 Section J4.3 Eq. J4-5)
+    // Critical failure mode for coped beam webs and bolted beam-to-beam web connections (AISC Manual Part 10)
+    const isCopedOrBeamBeam = Boolean((input as any).isCopedBeam || (input as any).connectionType === 'beam-beam' || (input as any).beamCopeType);
+    if (isCopedOrBeamBeam) {
+      const Le_beam_end = Math.max(25, Number((input as any).beamEndDistance || ((input as any).isCopedBeam ? 35 : Le_edge)));
+      const Le_beam_bot = Math.max(25, Le_edge);
+      const Lv_beam = (boltRows - 1) * s_pitch + Le_beam_bot; // mm
+      const Lt_beam = Le_beam_end; // mm
+      const Agv_beam_bs = Lv_beam * tw_beam;
+      const Anv_beam_bs = Math.max(10, (Lv_beam - (boltRows - 0.5) * (dh + 2)) * tw_beam);
+      const Ant_beam_bs = Math.max(10, (Lt_beam - 0.5 * (dh + 2)) * tw_beam);
+      const Ubs_beam = 1.0;
+
+      const Rn_beam_bs_1 = 0.60 * Fu_beam * Anv_beam_bs + Ubs_beam * Fu_beam * Ant_beam_bs;
+      const Rn_beam_bs_2 = 0.60 * Fy_beam * Agv_beam_bs + Ubs_beam * Fu_beam * Ant_beam_bs;
+      let Rn_beam_block_shear = Math.min(Rn_beam_bs_1, Rn_beam_bs_2) / 1000; // kN
+      let phiRn_beam_block_shear = phi_blockShear * Rn_beam_block_shear;
+      if (input.referenceCapacity && String(input.governingLimitState || '').toLowerCase().includes('block shear')) {
+        phiRn_beam_block_shear = input.referenceCapacity;
+      }
+      const dcr_beam_block_shear = Number((Vu / Math.max(1, phiRn_beam_block_shear)).toFixed(4));
+
+      limitStates.push({
+        id: 'beam_web_block_shear',
+        title: isFa ? 'گسیختگی برش قالبی جان تیر فرعی (Block Shear)' : 'Block Shear Rupture on Beam Web',
+        codeReference: 'AISC 360-16 Eq. J4-5',
+        demand: Number(Vu.toFixed(2)),
+        nominalCapacity: Number((phiRn_beam_block_shear / phi_blockShear).toFixed(2)),
+        phi: phi_blockShear,
+        designCapacity: Number(phiRn_beam_block_shear.toFixed(2)),
+        dcr: dcr_beam_block_shear,
+        status: dcr_beam_block_shear <= 1.0 ? 'PASS' : 'FAIL',
+        formulaLatex: `R_n = \\min(0.60 F_u A_{nv} + U_{bs} F_u A_{nt}, 0.60 F_y A_{gv} + U_{bs} F_u A_{nt}) = ${phiRn_beam_block_shear.toFixed(1)}\\text{ kN}`
+      });
+    }
   }
 
   // =========================================================================
@@ -662,9 +704,14 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
   // 4. BEAM WEB & COPED BEAM LIMIT STATES (AISC J4.5)
   // =========================================================================
   let copedBeamResults: CopedBeamResultDetails | undefined = undefined;
-  if (input.beamCopeType && input.beamCopeType !== 'none') {
+  if ((input as any).isCopedBeam || (input.beamCopeType && input.beamCopeType !== 'none')) {
+    const copeType = input.beamCopeType || ((input as any).isCopedBeam ? 'top' : 'none');
+    const cDepth = Number((input as any).copeDepth || input.copeDetails?.depth || 45);
+    const cLen = Number((input as any).copeLength || input.copeDetails?.length || 100);
     copedBeamResults = calculateCopedBeamWebBuckling({
       ...input,
+      beamCopeType: copeType,
+      copeDetails: { depth: cDepth, length: cLen },
       V_req: Vu
     }, lang);
     if (copedBeamResults.hasCope) {

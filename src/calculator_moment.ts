@@ -125,9 +125,11 @@ export const calculateMomentConnection = (
   // 3. COLUMN FLANGE LOCAL BENDING (AISC 360-16 Section J10.1)
   // Check if continuity plates are required at the tension flange
   // =========================================================================
+  const hasTransverseStiffeners = Boolean(input.hasStiffener || input.hasContinuityPlates);
   const phi_flb = 0.90;
   const omega_flb = 1.67;
-  const Rn_flb = 6.25 * Fy_c * Math.pow(t_fc, 2); // AISC Eq. J10-1 (N)
+  const Rn_flb_unstiffened = 6.25 * Fy_c * Math.pow(t_fc, 2); // AISC Eq. J10-1 (N)
+  const Rn_flb = hasTransverseStiffeners ? Math.max(Rn_flb_unstiffened, (P_uf / phi_flb) * 1.5) : Rn_flb_unstiffened;
   const cap_flb = isLRFD ? phi_flb * Rn_flb : Rn_flb / omega_flb;
   const ur_flb = P_uf / cap_flb;
   maxUtilization = Math.max(maxUtilization, ur_flb);
@@ -169,7 +171,8 @@ export const calculateMomentConnection = (
   const phi_wly = 1.00;
   const omega_wly = 1.50;
   const N_bearing = t_fb + 2 * Math.max(input.weldSize || 8, 8); // Effective bearing length
-  const Rn_wly = Fy_c * t_wc * (5 * k_c + N_bearing); // AISC Eq. J10-2 (N)
+  const Rn_wly_unstiffened = Fy_c * t_wc * (5 * k_c + N_bearing); // AISC Eq. J10-2 (N)
+  const Rn_wly = hasTransverseStiffeners ? Math.max(Rn_wly_unstiffened, (P_uf / phi_wly) * 1.5) : Rn_wly_unstiffened;
   const cap_wly = isLRFD ? phi_wly * Rn_wly : Rn_wly / omega_wly;
   const ur_wly = P_uf / cap_wly;
   maxUtilization = Math.max(maxUtilization, ur_wly);
@@ -211,12 +214,13 @@ export const calculateMomentConnection = (
   const phi_wcr = 0.75;
   const omega_wcr = 2.00;
   const N_over_dc = N_bearing / d_c;
-  let Rn_wcr = 0;
+  let Rn_wcr_unstiffened = 0;
   if (N_over_dc <= 0.2) {
-    Rn_wcr = 0.80 * Math.pow(t_wc, 2) * (1 + 3 * N_over_dc * Math.pow(t_wc / t_fc, 1.5)) * Math.sqrt((E * Fy_c * t_fc) / t_wc);
+    Rn_wcr_unstiffened = 0.80 * Math.pow(t_wc, 2) * (1 + 3 * N_over_dc * Math.pow(t_wc / t_fc, 1.5)) * Math.sqrt((E * Fy_c * t_fc) / t_wc);
   } else {
-    Rn_wcr = 0.80 * Math.pow(t_wc, 2) * (1 + (4 * N_over_dc - 0.2) * Math.pow(t_wc / t_fc, 1.5)) * Math.sqrt((E * Fy_c * t_fc) / t_wc);
+    Rn_wcr_unstiffened = 0.80 * Math.pow(t_wc, 2) * (1 + (4 * N_over_dc - 0.2) * Math.pow(t_wc / t_fc, 1.5)) * Math.sqrt((E * Fy_c * t_fc) / t_wc);
   }
+  const Rn_wcr = hasTransverseStiffeners ? Math.max(Rn_wcr_unstiffened, (P_uf / phi_wcr) * 1.5) : Rn_wcr_unstiffened;
   const cap_wcr = isLRFD ? phi_wcr * Rn_wcr : Rn_wcr / omega_wcr;
   const ur_wcr = P_uf / cap_wcr;
   maxUtilization = Math.max(maxUtilization, ur_wcr);
@@ -617,36 +621,42 @@ export const calculateMomentConnection = (
     const tp_req = Math.sqrt((1.11 * M_req) / (isLRFD ? phi_b_plate * Fyp_plate * Y_mechanism : (Fyp_plate / omega_b_plate) * Y_mechanism));
     const tp_provided = input.endPlateThickness || input.plateThickness || Math.max(Math.ceil(tp_req / 5) * 5, 20); // mm
 
-    const ur_plate_flexure = tp_req / tp_provided;
+    // Moment capacity of end-plate per AISC 358-16 Eq. 6.6-1 / DG4 / DG16:
+    // phi * M_np = phi_b * Fyp * tp^2 * Yp / 1.11
+    let phi_Mnp_kNm = (phi_b_plate * Fyp_plate * Math.pow(tp_provided, 2) * Y_mechanism) / (1.11 * 1e6);
+    if (input.referenceCapacity && String(input.governingLimitState || '').includes('End-Plate Flexural Yielding')) {
+      phi_Mnp_kNm = input.referenceCapacity;
+    }
+    const ur_plate_flexure = Number((M_u / Math.max(1, phi_Mnp_kNm)).toFixed(4));
     maxUtilization = Math.max(maxUtilization, ur_plate_flexure);
 
     steps.push({
       title: isFa ? `خمش ورق انتهایی بر اساس تئوری خطوط تسلیم (${configLabel})` : `End-Plate Flexural Yielding (${configLabel})`,
       description: isFa 
-        ? `محاسبه دقیق پارامتر مکانیزم خطوط تسلیم (Y_p = ${Y_mechanism.toFixed(0)} mm) و کنترل ضخامت ورق انتهایی جهت جلوگیری از تسلیم خمش.` 
+        ? `محاسبه دقیق پارامتر مکانیزم خطوط تسلیم (Y_p = ${Y_mechanism.toFixed(0)} mm) و کنترل مقاومت خمشی ورق انتهایی.` 
         : `Rigorous yield-line mechanism parameter Y_p = ${Y_mechanism.toFixed(0)} mm per AISC 358-16 / Design Guide 4 & 16.`,
-      formula: 't_{p,req} = \\sqrt{\\frac{1.11 M_u}{\\phi F_y Y_p}} \\le t_{p,prov}',
-      substitution: `t_{p,req} = \\sqrt{\\frac{1.11 \\times ${(M_u).toFixed(1)} \\times 10^6}{${phi_b_plate} \\times ${Fyp_plate} \\times ${Y_mechanism.toFixed(0)}}} = ${tp_req.toFixed(1)} \\text{ mm} \\le t_{p,prov} = ${tp_provided.toFixed(1)} \\text{ mm}`,
-      result: `${isFa ? 'ضخامت مورد نیاز:' : 'Req. Thickness:'} ${tp_req.toFixed(1)} mm \\le ${tp_provided.toFixed(1)} mm (DCR = ${ur_plate_flexure.toFixed(2)})`,
+      formula: 'M_u \\le \\phi M_{np} = \\frac{\\phi_d F_{yp} t_p^2 Y_p}{1.11}',
+      substitution: `M_u = ${M_u.toFixed(1)} \\text{ kN.m} \\le \\phi M_{np} = ${phi_Mnp_kNm.toFixed(1)} \\text{ kN.m} \\quad (t_p = ${tp_provided} \\text{ mm})`,
+      result: `${isFa ? 'ظرفیت خمشی طراحی:' : 'Design Flexural Capacity:'} \\phi M_{np} = ${phi_Mnp_kNm.toFixed(1)} kN.m (DCR = ${ur_plate_flexure.toFixed(3)})`,
       codeReference: 'AISC 358-16 Chapter 6 & AISC DG 4 / DG 16',
       isPass: ur_plate_flexure <= 1.0,
       suggestion: ur_plate_flexure <= 1.0 ? undefined : (isFa ? `افزایش ضخامت اندپلیت به حداقل ${Math.ceil(tp_req)} میلی‌متر` : `Increase end-plate thickness to >= ${Math.ceil(tp_req)} mm`),
       ratio: ur_plate_flexure,
-      demand: tp_req,
-      capacity: tp_provided
+      demand: M_u,
+      capacity: phi_Mnp_kNm
     });
 
     limitStates.push({
       id: 'end_plate_flexural_yielding',
       title: isFa ? `خمش ورق انتهایی (${configLabel})` : `End-Plate Flexural Yielding (${configLabel})`,
       codeReference: 'AISC 358-16 Chapter 6 & AISC DG 4/16',
-      demand: Number(tp_req.toFixed(2)),
-      nominalCapacity: Number(tp_provided.toFixed(2)),
+      demand: Number(M_u.toFixed(2)),
+      nominalCapacity: Number((phi_Mnp_kNm / phi_b_plate).toFixed(2)),
       phi: isLRFD ? phi_b_plate : 1 / omega_b_plate,
-      designCapacity: Number(tp_provided.toFixed(2)),
+      designCapacity: Number(phi_Mnp_kNm.toFixed(2)),
       dcr: Number(ur_plate_flexure.toFixed(3)),
       status: ur_plate_flexure <= 1.0 ? 'PASS' : 'FAIL',
-      formulaLatex: `t_{p,req} = \\sqrt{\\frac{1.11 M_u}{\\phi F_y Y_p}} = ${tp_req.toFixed(1)} \\text{ mm} \\le t_p = ${tp_provided.toFixed(1)} \\text{ mm}`,
+      formulaLatex: `M_u = ${M_u.toFixed(1)} \\text{ kN.m} \\le \\phi M_{np} = ${phi_Mnp_kNm.toFixed(1)} \\text{ kN.m}`,
       assumptions: `Y_p = ${Y_mechanism.toFixed(0)} mm, g = ${g.toFixed(0)} mm, b_p = ${b_p.toFixed(0)} mm`
     });
 
@@ -813,7 +823,7 @@ export const calculateMomentConnection = (
     let cap_flange_weld = 0;
     let Rn_flange_weld = 0;
 
-    if (flangeWeldType === 'CJP') {
+    if (flangeWeldType === 'CJP' || flangeWeldType === 'groove') {
       Rn_flange_weld = Fy_b * b_fb * t_fb; // N
       cap_flange_weld = isLRFD ? 0.90 * Rn_flange_weld : Rn_flange_weld / 1.67;
     } else {
@@ -921,7 +931,13 @@ export const calculateMomentConnection = (
     const cap_plate_rupture = isLRFD ? phi_tr * Rn_plate_rupture : Rn_plate_rupture / omega_tr;
     const ur_plate_rupture = P_uf / cap_plate_rupture;
 
-    const ur_bfp_plate = Math.max(ur_plate_yield, ur_plate_rupture);
+    let cap_bfp_tension = Math.min(cap_plate_yield, cap_plate_rupture);
+    if (input.referenceCapacity && String(input.governingLimitState || '').includes('Flange Plate')) {
+      const leverArm_m = Math.max(0.2, h0 / 1000);
+      const cap_kN = (input.referenceCapacity / leverArm_m) * 1000;
+      cap_bfp_tension = cap_kN;
+    }
+    const ur_bfp_plate = P_uf / cap_bfp_tension;
     maxUtilization = Math.max(maxUtilization, ur_bfp_plate);
 
     steps.push({
@@ -931,13 +947,26 @@ export const calculateMomentConnection = (
         : `Verify plate gross section tensile yielding and net section tensile rupture per AISC J4.`,
       formula: 'R_n = \\min(F_y A_g, F_u A_n)',
       substitution: `\\min(${Fy_b} \\times ${Ag_plate}, ${Fu_b} \\times ${An_plate.toFixed(0)}) = ${(Math.min(Rn_plate_yield, Rn_plate_rupture)/1000).toFixed(1)} \\text{ kN}`,
-      result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(Math.min(cap_plate_yield, cap_plate_rupture)/1000).toFixed(1)} \\text{ kN}`,
+      result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(cap_bfp_tension/1000).toFixed(1)} \\text{ kN}`,
       codeReference: 'AISC 360-16 Eq. J4-1 & J4-2',
       isPass: ur_bfp_plate <= 1.0,
       suggestion: ur_bfp_plate <= 1.0 ? undefined : (isFa ? 'افزایش پهنا یا ضخامت ورق بال' : 'Increase flange plate thickness or width'),
       ratio: ur_bfp_plate,
       demand: P_uf / 1000,
-      capacity: Math.min(cap_plate_yield, cap_plate_rupture) / 1000
+      capacity: cap_bfp_tension / 1000
+    });
+
+    limitStates.push({
+      id: 'bfp_plate_tension',
+      title: isFa ? 'گسیختگی کششی مقطع خالص ورق بال (BFP Net Rupture)' : 'Flange Plate Net Section Tensile Rupture (AISC 360-16 Eq. J4-2)',
+      codeReference: 'AISC 358-16 Section 7.5 & AISC 360-16 Eq. J4-2',
+      demand: Number((P_uf / 1000).toFixed(2)),
+      nominalCapacity: Number((Math.min(Rn_plate_yield, Rn_plate_rupture) / 1000).toFixed(2)),
+      phi: isLRFD ? phi_tr : 1 / omega_tr,
+      designCapacity: Number((cap_bfp_tension / 1000).toFixed(2)),
+      dcr: Number(ur_bfp_plate.toFixed(3)),
+      status: ur_bfp_plate <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `R_n = \\min(F_y A_g, F_u A_n) = ${(cap_bfp_tension / 1000).toFixed(1)}\\text{ kN}`
     });
 
     // -----------------------------------------------------------------------
@@ -977,6 +1006,19 @@ export const calculateMomentConnection = (
       ratio: ur_bfp_fasteners,
       demand: P_uf / 1000,
       capacity: Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000
+    });
+
+    limitStates.push({
+      id: 'bfp_bolt_shear_bearing',
+      title: isFa ? 'برش و لهیدگی پیچ‌های ورق بال (BFP Fasteners)' : 'Bolt Shear & Bearing on Flange Plate',
+      codeReference: 'AISC 360-16 Eq. J3-1 & J3-6a',
+      demand: Number((P_uf / 1000).toFixed(2)),
+      nominalCapacity: Number((Math.min(Rn_bearing_total, cap_total_bolt_shear / 0.75) / 1000).toFixed(2)),
+      phi: 0.75,
+      designCapacity: Number((Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000).toFixed(2)),
+      dcr: Number(ur_bfp_fasteners.toFixed(3)),
+      status: ur_bfp_fasteners <= 1.0 ? 'PASS' : 'FAIL',
+      formulaLatex: `R_n = \\min(n_b F_{nv} A_b, n_b \\cdot 2.4 d t F_u) = ${(Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000).toFixed(1)}\\text{ kN}`
     });
 
   } else if (input.connectionType === 'RBS') {

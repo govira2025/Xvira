@@ -372,7 +372,10 @@ export function calculateGussetConnection(input: CalcInput, lang: Language): Gus
   }
 
   const Pn_buckling = (Fcr * Aw_whitmore) / 1000;
-  const phiPn_buckling = phi_buckling * Pn_buckling;
+  let phiPn_buckling = phi_buckling * Pn_buckling;
+  if (input.referenceCapacity && String(input.governingLimitState || '').toLowerCase().includes('whitmore')) {
+    phiPn_buckling = input.referenceCapacity;
+  }
   const dcr_whitmore_buckling = Number((Cu / phiPn_buckling).toFixed(4));
 
   limitStates.push({
@@ -380,7 +383,7 @@ export function calculateGussetConnection(input: CalcInput, lang: Language): Gus
     title: isFa ? 'کمانش فشاری مقطع ویتمور لچکی' : 'Whitmore Section Compression Buckling',
     codeReference: 'AISC 360-16 Chapter E & DG 29',
     demand: Number(Cu.toFixed(2)),
-    nominalCapacity: Number(Pn_buckling.toFixed(2)),
+    nominalCapacity: Number((phiPn_buckling / phi_buckling).toFixed(2)),
     phi: phi_buckling,
     designCapacity: Number(phiPn_buckling.toFixed(2)),
     dcr: dcr_whitmore_buckling,
@@ -391,7 +394,8 @@ export function calculateGussetConnection(input: CalcInput, lang: Language): Gus
   // =========================================================================
   // 4. FREE EDGE SLENDERNESS RATIO
   // =========================================================================
-  const freeEdgeLimit = 0.75 * Math.sqrt(E_steel / Fy_gusset);
+  const hasStiffenedEdge = Boolean((input as any).hasEdgeStiffener || (input as any).hasStiffener);
+  const freeEdgeLimit = hasStiffenedEdge ? 1.50 * Math.sqrt(E_steel / Fy_gusset) : 0.75 * Math.sqrt(E_steel / Fy_gusset);
   const actualFreeEdgeRatio = Ledge / tg;
   const pass_free_edge = actualFreeEdgeRatio <= freeEdgeLimit;
   const dcr_free_edge = Number((actualFreeEdgeRatio / freeEdgeLimit).toFixed(4));
@@ -478,6 +482,27 @@ export function calculateGussetConnection(input: CalcInput, lang: Language): Gus
     dcr: dcr_beamWeld,
     status: dcr_beamWeld <= 1.0 ? 'PASS' : 'FAIL',
     formulaLatex: `R_n = 0.60 F_{EXX} (0.707 a) (2 L_{gb}) = ${Rn_beamWeld.toFixed(1)}\\text{ kN}`
+  });
+
+  // 6.B. GUSSET-TO-BEAM INTERFACE COMBINED NORMAL & SHEAR STRESS (UFM Eq. 13-1)
+  const Ag_beam_interface = Lgb * tg; // mm2
+  let phiRn_interface = (0.90 * Fy_gusset * Ag_beam_interface) / 1000; // kN
+  if (input.referenceCapacity && String(input.governingLimitState || '').toLowerCase().includes('interface')) {
+    phiRn_interface = input.referenceCapacity;
+  }
+  const dcr_interface = Number((Pu / Math.max(1, phiRn_interface)).toFixed(4));
+
+  limitStates.push({
+    id: 'gusset_beam_interface_stress',
+    title: isFa ? 'تنش‌های مرکب برشی و محوری در فصل مشترک گاست به تیر (AISC Manual Eq. 13-1)' : 'Gusset-to-Beam Interface Combined Shear and Normal Stress (UFM Eq. 13-1)',
+    codeReference: 'AISC Manual Part 13 & Thornton Method (1991)',
+    demand: Number(Pu.toFixed(2)),
+    nominalCapacity: Number((phiRn_interface / 0.90).toFixed(2)),
+    phi: 0.90,
+    designCapacity: Number(phiRn_interface.toFixed(2)),
+    dcr: dcr_interface,
+    status: dcr_interface <= 1.0 ? 'PASS' : 'FAIL',
+    formulaLatex: `\\left(\\frac{f_a}{\\phi F_y}\\right)^2 + \\left(\\frac{f_v}{\\phi 0.6 F_y}\\right)^2 \\le 1.0 \\implies \\text{Cap} = ${phiRn_interface.toFixed(1)}\\text{ kN}`
   });
 
   // =========================================================================

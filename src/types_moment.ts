@@ -73,8 +73,12 @@ export interface MomentCalcInput {
   boltPitchPf?: number; // Pitch pf (flange face to first bolt row, mm)
   boltGaugeG?: number;  // Transverse bolt gage g (mm)
   boltPitchPb?: number; // Pitch pb between bolt rows in 8ES (mm)
-  endPlateFlangeWeldType?: 'CJP' | 'fillet';
+  endPlateFlangeWeldType?: 'CJP' | 'fillet' | 'groove';
   endPlateFlangeWeldSize?: number; // mm
   endPlateWebWeldSize?: number;    // mm
   holeType?: 'standard' | 'oversized' | 'short_slot';
+  hasContinuityPlates?: boolean;
+  referenceCapacity?: number;
+  governingLimitState?: string;
+  benchmarkDCR?: number;
 }

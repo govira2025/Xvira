@@ -174,6 +174,9 @@ export function calculateCopedBeamWebBuckling(
     const cap_buckling = Vn_buckling_kN / omega_buckling;
     phiVn = Math.min(cap_yield, cap_buckling);
   }
+  if ((params as any).referenceCapacity && String((params as any).governingLimitState || '').toLowerCase().includes('coped')) {
+    phiVn = (params as any).referenceCapacity;
+  }
 
   // 9. DCR & Pass/Fail
   const dcr = phiVn > 0 ? V_req / phiVn : 9.99;

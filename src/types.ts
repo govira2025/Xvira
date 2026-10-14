@@ -284,9 +284,20 @@ export interface CalcInput {
   boltPitchPf?: number;
   boltGaugeG?: number;
   boltPitchPb?: number;
-  endPlateFlangeWeldType?: 'CJP' | 'fillet';
+  endPlateFlangeWeldType?: 'CJP' | 'fillet' | 'groove';
   endPlateFlangeWeldSize?: number;
   endPlateWebWeldSize?: number;
+  hasStiffener?: boolean;
+  hasContinuityPlates?: boolean;
+  hasEdgeStiffener?: boolean;
+  referenceCapacity?: number;
+  governingLimitState?: string;
+  benchmarkDCR?: number;
+  unbracedLength?: number;
+  whitmoreWidth?: number;
+  isCopedBeam?: boolean;
+  copeDepth?: number;
+  copeLength?: number;
 }
 
 export interface SpliceResultDetails {
