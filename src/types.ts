@@ -596,6 +596,16 @@ export interface SavedProject {
   date: string;
   input: any;
   thumbnailSvg?: string;
+  status?: string;
+  workflowState?: EngineeringWorkflowState;
+  reviewedBy?: {
+    userId: string;
+    name?: string;
+    email?: string;
+    role: string;
+    licenseNumber?: string;
+    reviewedAt: string;
+  };
 }
 
 export interface FieldInspectionSignOff {

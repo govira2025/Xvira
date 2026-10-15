@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store';
 import { ProjectMetadata } from '../types';
 import { 
   Building, FileText, UserCheck, Shield, Calendar, Edit3, Check, X, 
-  CheckSquare, Square, Info, Sparkles, Stamp
+  CheckSquare, Square, Info, Sparkles, Stamp, Briefcase
 } from 'lucide-react';
 import { t } from '../locales';
 import { DigitalVerificationStamp } from './security/DigitalVerificationStamp';
+import { fetchTenantDossiers, DossierRecord, getStoredTenant } from '../services/neonProjectsService';
 
 interface ProjectMetadataModalProps {
   isOpen: boolean;
@@ -21,6 +22,14 @@ export const ProjectMetadataModal: React.FC<ProjectMetadataModalProps> = ({ isOp
   });
 
   const [savedToast, setSavedToast] = useState(false);
+  const [dossiers, setDossiers] = useState<DossierRecord[]>([]);
+
+  useEffect(() => {
+    if (isOpen) {
+      const activeTenant = getStoredTenant();
+      fetchTenantDossiers(activeTenant?.id || 1).then(data => setDossiers(data)).catch(() => {});
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -154,6 +163,40 @@ export const ProjectMetadataModal: React.FC<ProjectMetadataModalProps> = ({ isOp
               {lang === 'fa' ? 'سوله صنعتی' : 'Industrial'}
             </button>
           </div>
+
+          {/* CRM Dossiers Quick Selector */}
+          {dossiers.length > 0 && (
+            <div className="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                  {lang === 'fa' ? 'بارگذاری از پرونده‌های CRM دفتر فنی:' : 'Select from CRM Dossiers:'}
+                </span>
+              </div>
+              <select
+                onChange={(e) => {
+                  const selected = dossiers.find(d => d.dossierNumber === e.target.value);
+                  if (selected) {
+                    setFormData(prev => ({
+                      ...prev,
+                      dossierNumber: selected.dossierNumber,
+                      projectName: selected.title,
+                      clientName: selected.client?.name || selected.title,
+                      notes: selected.notes || prev.notes,
+                    }));
+                  }
+                }}
+                className="text-xs font-semibold py-1.5 px-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/50"
+              >
+                <option value="">{lang === 'fa' ? '— انتخاب پرونده جهت بارگذاری اطلاعات —' : '— Load CRM Dossier —'}</option>
+                {dossiers.map(d => (
+                  <option key={d.id} value={d.dossierNumber}>
+                    {d.dossierNumber} | {d.title} ({d.client?.name || 'کارفرما'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Project Name */}

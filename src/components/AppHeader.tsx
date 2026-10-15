@@ -6,7 +6,7 @@ import {
   Menu, X, FileSpreadsheet, FileText, QrCode,
   Save, FolderOpen, ChevronRight, ChevronLeft, ShieldCheck, Layers,
   FolderPlus, Calculator, Undo2, Redo2, Download, Upload, Building2, MoreHorizontal,
-  CloudUpload, CloudDownload
+  CloudUpload, CloudDownload, Users, Briefcase, Boxes
 } from 'lucide-react';
 import { UserProfile, TenantInfo } from '../services/neonProjectsService';
 import { Language } from '../types';
@@ -32,6 +32,9 @@ export interface AppHeaderProps {
   isSignedIn: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
+  onOpenTeamModal?: () => void;
+  onOpenCrmModal?: () => void;
+  onOpenInventoryModal?: () => void;
   onOpenEtabsModal: () => void;
   onOpenProjectModal: () => void;
   onOpenInspectionMode: () => void;
@@ -58,6 +61,9 @@ export function AppHeader({
   isSignedIn,
   onSignIn,
   onSignOut,
+  onOpenTeamModal,
+  onOpenCrmModal,
+  onOpenInventoryModal,
   onOpenEtabsModal,
   onOpenProjectModal,
   onOpenInspectionMode,
@@ -424,6 +430,51 @@ export function AppHeader({
                     </div>
                   </div>
 
+                  {/* Team & Subordinates Management Button */}
+                  <div className="py-2 border-b border-slate-800 space-y-1.5">
+                    <button
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onOpenTeamModal?.();
+                      }}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Users className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{lang === 'fa' ? 'اعضای دفتر فنی و همکاران' : 'Team & Subordinates'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">RBAC</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onOpenCrmModal?.();
+                      }}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Briefcase className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>{lang === 'fa' ? 'کارفرمایان و پرونده‌ها (CRM)' : 'CRM & Dossiers'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono">ERP</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onOpenInventoryModal?.();
+                      }}
+                      className="w-full mt-1.5 py-1.5 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Boxes className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{lang === 'fa' ? 'انبار کارگاهی و مصالح فولادی' : 'Workshop Inventory'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">MTO</span>
+                    </button>
+                  </div>
+
                   {/* Sign Out Button */}
                   <div className="pt-2">
                     <button
@@ -581,25 +632,69 @@ export function AppHeader({
                     <span>{lang === 'fa' ? 'ورود / عضویت مهندسان' : 'Sign In'}</span>
                   </button>
                 ) : (
-                  <div className="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 border border-slate-750">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-[10px] font-bold">
-                        {(user?.name || 'U').charAt(0).toUpperCase()}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between p-1.5 rounded-lg bg-slate-800/60 border border-slate-750">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-[10px] font-bold">
+                          {(user?.name || 'U').charAt(0).toUpperCase()}
+                        </div>
+                        <span className="text-xs font-bold text-slate-200 truncate max-w-[120px]">
+                          {user?.name || user?.email?.split('@')[0]}
+                        </span>
                       </div>
-                      <span className="text-xs font-bold text-slate-200 truncate max-w-[120px]">
-                        {user?.name || user?.email?.split('@')[0]}
-                      </span>
+
+                      <button
+                        onClick={() => {
+                          setOverflowMenuOpen(false);
+                          onSignOut();
+                        }}
+                        className="px-2 py-1 rounded bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <LogOut className="w-3 h-3" />
+                        <span>{t('signOut', lang)}</span>
+                      </button>
                     </div>
 
                     <button
                       onClick={() => {
                         setOverflowMenuOpen(false);
-                        onSignOut();
+                        onOpenTeamModal?.();
                       }}
-                      className="px-2 py-1 rounded bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                      className="w-full py-1.5 px-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
                     >
-                      <LogOut className="w-3 h-3" />
-                      <span>{t('signOut', lang)}</span>
+                      <div className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{lang === 'fa' ? 'اعضای دفتر فنی' : 'Team Members'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">RBAC</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setOverflowMenuOpen(false);
+                        onOpenCrmModal?.();
+                      }}
+                      className="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>{lang === 'fa' ? 'کارفرمایان و پرونده‌ها' : 'CRM & Dossiers'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono">ERP</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setOverflowMenuOpen(false);
+                        onOpenInventoryModal?.();
+                      }}
+                      className="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Boxes className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{lang === 'fa' ? 'انبار کارگاهی و مصالح' : 'Workshop Inventory'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">MTO</span>
                     </button>
                   </div>
                 )}
@@ -1135,6 +1230,39 @@ export function AppHeader({
                           Neon DB
                         </span>
                       </div>
+
+                      <button
+                        onClick={() => handleDrawerAction(onOpenTeamModal || (() => {}))}
+                        className="w-full p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-amber-400" />
+                          <span>{lang === 'fa' ? 'مدیریت اعضای دفتر فنی' : 'Manage Team & Subordinates'}</span>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">RBAC</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleDrawerAction(onOpenCrmModal || (() => {}))}
+                        className="w-full mt-2 p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Briefcase className="w-4 h-4 text-indigo-400" />
+                          <span>{lang === 'fa' ? 'کارفرمایان و پرونده‌ها (CRM)' : 'CRM & Technical Dossiers'}</span>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">ERP</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleDrawerAction(onOpenInventoryModal || (() => {}))}
+                        className="w-full mt-2 p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Boxes className="w-4 h-4 text-amber-400" />
+                          <span>{lang === 'fa' ? 'انبار کارگاهی و مصالح فولادی' : 'Steel Workshop Inventory'}</span>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">MTO</span>
+                      </button>
                     </div>
                   )}
                 </div>

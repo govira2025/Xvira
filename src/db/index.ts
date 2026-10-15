@@ -170,6 +170,103 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
     await sql`CREATE INDEX IF NOT EXISTS idx_verif_hash ON verification_records(verification_hash);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_verif_proj ON verification_records(project_id);`;
 
+    // 8. Clients table (CRM)
+    await sql`
+      CREATE TABLE IF NOT EXISTS clients (
+        id serial PRIMARY KEY,
+        tenant_id integer NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name varchar(255) NOT NULL,
+        company varchar(255),
+        national_id varchar(50),
+        contact_person varchar(150),
+        phone varchar(50),
+        email varchar(255),
+        address text,
+        category varchar(50) DEFAULT 'developer' NOT NULL,
+        status varchar(50) DEFAULT 'active' NOT NULL,
+        notes text,
+        created_at timestamp DEFAULT now() NOT NULL,
+        updated_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_clients_tenant_id ON clients(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_clients_name ON clients(name);`;
+
+    // 9. Dossiers table (CRM Engineering Dossiers)
+    await sql`
+      CREATE TABLE IF NOT EXISTS dossiers (
+        id serial PRIMARY KEY,
+        tenant_id integer NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        client_id integer REFERENCES clients(id) ON DELETE SET NULL,
+        dossier_number varchar(100) NOT NULL,
+        title varchar(255) NOT NULL,
+        structural_system varchar(150) DEFAULT 'قاب خمشی ویژه + مهاربند همگرا',
+        location varchar(255),
+        stories_count integer DEFAULT 1,
+        total_area_sqm integer,
+        estimated_tonnage integer,
+        contract_value varchar(100),
+        currency varchar(20) DEFAULT 'IRR',
+        status varchar(50) DEFAULT 'in_progress' NOT NULL,
+        assigned_engineer_id varchar(128) REFERENCES users(id) ON DELETE SET NULL,
+        assigned_reviewer_id varchar(128) REFERENCES users(id) ON DELETE SET NULL,
+        deadline timestamp,
+        notes text,
+        created_at timestamp DEFAULT now() NOT NULL,
+        updated_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS uq_dossier_number_tenant ON dossiers(tenant_id, dossier_number);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_dossiers_tenant_id ON dossiers(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_dossiers_client_id ON dossiers(client_id);`;
+
+    // 10. Inventory Items table (انبار مقاطع، ورق‌ها، پیچ‌ها و الکترودها)
+    await sql`
+      CREATE TABLE IF NOT EXISTS inventory_items (
+        id serial PRIMARY KEY,
+        tenant_id integer NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        category varchar(50) NOT NULL,
+        item_code varchar(100) NOT NULL,
+        name varchar(255) NOT NULL,
+        specification varchar(255),
+        unit varchar(50) DEFAULT 'kg' NOT NULL,
+        quantity integer DEFAULT 0 NOT NULL,
+        reserved_quantity integer DEFAULT 0 NOT NULL,
+        min_stock_level integer DEFAULT 10 NOT NULL,
+        unit_cost varchar(100),
+        heat_number varchar(100),
+        mill_certificate_no varchar(100),
+        location varchar(100),
+        supplier varchar(255),
+        status varchar(50) DEFAULT 'in_stock' NOT NULL,
+        notes text,
+        created_at timestamp DEFAULT now() NOT NULL,
+        updated_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS uq_item_code_tenant ON inventory_items(tenant_id, item_code);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inventory_items_tenant_id ON inventory_items(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inventory_items_category ON inventory_items(category);`;
+
+    // 11. Inventory Transactions table (حواله‌ها، ورود و خروج به خط تولید)
+    await sql`
+      CREATE TABLE IF NOT EXISTS inventory_transactions (
+        id serial PRIMARY KEY,
+        tenant_id integer NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        item_id integer NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+        dossier_id integer REFERENCES dossiers(id) ON DELETE SET NULL,
+        type varchar(50) NOT NULL,
+        quantity integer NOT NULL,
+        reference_no varchar(100),
+        performed_by varchar(128) REFERENCES users(id) ON DELETE SET NULL,
+        notes text,
+        created_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inv_trans_tenant_id ON inventory_transactions(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inv_trans_item_id ON inventory_transactions(item_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inv_trans_dossier_id ON inventory_transactions(dossier_id);`;
+
     return { success: true };
   } catch (err: any) {
     console.error('Failed to initialize database schema:', err);

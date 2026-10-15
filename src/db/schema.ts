@@ -121,6 +121,107 @@ export const verificationRecords = pgTable('verification_records', {
   index('idx_verif_proj').on(table.projectId),
 ]);
 
+/**
+ * 8. Clients Table (بانک کارفرمایان، کارخانجات اسکلت و طرف‌های قرارداد CRM)
+ */
+export const clients = pgTable('clients', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
+  name: varchar('name', { length: 255 }).notNull(),
+  company: varchar('company', { length: 255 }),
+  nationalId: varchar('national_id', { length: 50 }),
+  contactPerson: varchar('contact_person', { length: 150 }),
+  phone: varchar('phone', { length: 50 }),
+  email: varchar('email', { length: 255 }),
+  address: text('address'),
+  category: varchar('category', { length: 50 }).default('developer').notNull(), // 'developer' | 'contractor' | 'fabricator' | 'individual'
+  status: varchar('status', { length: 50 }).default('active').notNull(), // 'active' | 'lead' | 'archived'
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  index('idx_clients_tenant_id').on(table.tenantId),
+  index('idx_clients_name').on(table.name),
+]);
+
+/**
+ * 9. Dossiers Table (پرونده‌های فنی محاسبات سازه، دستور کارها و قراردادها)
+ */
+export const dossiers = pgTable('dossiers', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
+  clientId: integer('client_id').references(() => clients.id, { onDelete: 'set null' }),
+  dossierNumber: varchar('dossier_number', { length: 100 }).notNull(), // e.g. "ENG-1403-8542"
+  title: varchar('title', { length: 255 }).notNull(),
+  structuralSystem: varchar('structural_system', { length: 150 }).default('قاب خمشی ویژه + مهاربند همگرا'),
+  location: varchar('location', { length: 255 }),
+  storiesCount: integer('stories_count').default(1),
+  totalAreaSqm: integer('total_area_sqm'),
+  estimatedTonnage: integer('estimated_tonnage'),
+  contractValue: varchar('contract_value', { length: 100 }),
+  currency: varchar('currency', { length: 20 }).default('IRR'),
+  status: varchar('status', { length: 50 }).default('in_progress').notNull(), // 'in_progress' | 'under_review' | 'approved' | 'completed' | 'on_hold'
+  assignedEngineerId: varchar('assigned_engineer_id', { length: 128 }).references(() => users.id, { onDelete: 'set null' }),
+  assignedReviewerId: varchar('assigned_reviewer_id', { length: 128 }).references(() => users.id, { onDelete: 'set null' }),
+  deadline: timestamp('deadline'),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('uq_dossier_number_tenant').on(table.tenantId, table.dossierNumber),
+  index('idx_dossiers_tenant_id').on(table.tenantId),
+  index('idx_dossiers_client_id').on(table.clientId),
+]);
+
+/**
+ * 10. Inventory Items Table (انبار مصالح و قطعات اسکلت فولادی: مقاطع، ورق‌ها، پیچ و مهره، الکترودها)
+ */
+export const inventoryItems = pgTable('inventory_items', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
+  category: varchar('category', { length: 50 }).notNull(), // 'profile' | 'plate' | 'fastener' | 'electrode' | 'consumable'
+  itemCode: varchar('item_code', { length: 100 }).notNull(), // e.g. "PL-20-ST52", "IPE-270-ST37", "BOLT-M24-10.9"
+  name: varchar('name', { length: 255 }).notNull(),
+  specification: varchar('specification', { length: 255 }), // dimensions, standard, steel grade
+  unit: varchar('unit', { length: 50 }).default('kg').notNull(), // 'kg' | 'ton' | 'pcs' | 'meter' | 'box'
+  quantity: integer('quantity').default(0).notNull(), // Available stock in unit
+  reservedQuantity: integer('reserved_quantity').default(0).notNull(), // Quantity allocated to projects
+  minStockLevel: integer('min_stock_level').default(10).notNull(), // Alert trigger threshold
+  unitCost: varchar('unit_cost', { length: 100 }), // Unit purchase cost
+  heatNumber: varchar('heat_number', { length: 100 }), // شماره ذوب جهت ردگیری MTR
+  millCertificateNo: varchar('mill_certificate_no', { length: 100 }), // شماره سرتیفیکیت کارخانه
+  location: varchar('location', { length: 100 }), // موقعیت انبار، سوله، یا دپوی باز
+  supplier: varchar('supplier', { length: 255 }), // فولاد مبارکه، ذوب‌آهن اصفهان و غیره
+  status: varchar('status', { length: 50 }).default('in_stock').notNull(), // 'in_stock' | 'low_stock' | 'out_of_stock' | 'quarantine'
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('uq_item_code_tenant').on(table.tenantId, table.itemCode),
+  index('idx_inventory_items_tenant_id').on(table.tenantId),
+  index('idx_inventory_items_category').on(table.category),
+]);
+
+/**
+ * 11. Inventory Transactions Table (تراکنش‌ها، ورود به انبار و حواله خروج به خط ساخت سازه)
+ */
+export const inventoryTransactions = pgTable('inventory_transactions', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
+  itemId: integer('item_id').references(() => inventoryItems.id, { onDelete: 'cascade' }).notNull(),
+  dossierId: integer('dossier_id').references(() => dossiers.id, { onDelete: 'set null' }),
+  type: varchar('type', { length: 50 }).notNull(), // 'receipt' | 'issue' | 'adjustment' | 'return'
+  quantity: integer('quantity').notNull(),
+  referenceNo: varchar('reference_no', { length: 100 }), // شماره حواله یا رسید ورود
+  performedBy: varchar('performed_by', { length: 128 }).references(() => users.id, { onDelete: 'set null' }),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  index('idx_inv_trans_tenant_id').on(table.tenantId),
+  index('idx_inv_trans_item_id').on(table.itemId),
+  index('idx_inv_trans_dossier_id').on(table.dossierId),
+]);
+
 // ==========================================
 // Drizzle Relations Definitions
 // ==========================================
@@ -131,6 +232,8 @@ export const usersRelations = relations(users, ({ many }) => ({
   memberships: many(tenantMembers),
   ownedTenants: many(tenants),
   projects: many(projects),
+  engineeredDossiers: many(dossiers, { relationName: 'engineer' }),
+  reviewedDossiers: many(dossiers, { relationName: 'reviewer' }),
 }));
 
 export const accountsRelations = relations(accounts, ({ one }) => ({
@@ -154,6 +257,10 @@ export const tenantsRelations = relations(tenants, ({ one, many }) => ({
   }),
   members: many(tenantMembers),
   projects: many(projects),
+  clients: many(clients),
+  dossiers: many(dossiers),
+  inventoryItems: many(inventoryItems),
+  inventoryTransactions: many(inventoryTransactions),
 }));
 
 export const tenantMembersRelations = relations(tenantMembers, ({ one }) => ({
@@ -177,3 +284,61 @@ export const projectsRelations = relations(projects, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+export const clientsRelations = relations(clients, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [clients.tenantId],
+    references: [tenants.id],
+  }),
+  dossiers: many(dossiers),
+}));
+
+export const dossiersRelations = relations(dossiers, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [dossiers.tenantId],
+    references: [tenants.id],
+  }),
+  client: one(clients, {
+    fields: [dossiers.clientId],
+    references: [clients.id],
+  }),
+  assignedEngineer: one(users, {
+    fields: [dossiers.assignedEngineerId],
+    references: [users.id],
+    relationName: 'engineer',
+  }),
+  assignedReviewer: one(users, {
+    fields: [dossiers.assignedReviewerId],
+    references: [users.id],
+    relationName: 'reviewer',
+  }),
+  inventoryAllocations: many(inventoryTransactions),
+}));
+
+export const inventoryItemsRelations = relations(inventoryItems, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [inventoryItems.tenantId],
+    references: [tenants.id],
+  }),
+  transactions: many(inventoryTransactions),
+}));
+
+export const inventoryTransactionsRelations = relations(inventoryTransactions, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [inventoryTransactions.tenantId],
+    references: [tenants.id],
+  }),
+  item: one(inventoryItems, {
+    fields: [inventoryTransactions.itemId],
+    references: [inventoryItems.id],
+  }),
+  dossier: one(dossiers, {
+    fields: [inventoryTransactions.dossierId],
+    references: [dossiers.id],
+  }),
+  operator: one(users, {
+    fields: [inventoryTransactions.performedBy],
+    references: [users.id],
+  }),
+}));
+

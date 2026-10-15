@@ -14,6 +14,10 @@ import {
   fetchCurrentAuth
 } from './services/neonProjectsService';
 import { NeonAuthModal } from './components/auth/NeonAuthModal';
+import { TeamManagementModal } from './components/team/TeamManagementModal';
+import { ProjectReviewModal } from './components/project/ProjectReviewModal';
+import { CrmDossierModal } from './components/crm/CrmDossierModal';
+import { InventoryManagementModal } from './components/inventory/InventoryManagementModal';
 import { useAppStore } from "./store";
 import { 
   Download, Settings, Save, FolderOpen, X, Check, Palette, Type, Trash2, 
@@ -270,6 +274,11 @@ export default function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authTriggerReason, setAuthTriggerReason] = useState<'save_project' | 'general'>('general');
   const [showDrivePickerModal, setShowDrivePickerModal] = useState(false);
+  const [showTeamModal, setShowTeamModal] = useState(false);
+  const [showCrmModal, setShowCrmModal] = useState(false);
+  const [showInventoryModal, setShowInventoryModal] = useState(false);
+  const [reviewingProject, setReviewingProject] = useState<SavedProject | null>(null);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   const [isSavingToDrive, setIsSavingToDrive] = useState(false);
 
   // Validate or restore Neon active session on boot
@@ -872,6 +881,9 @@ export default function App() {
         isSignedIn={isSignedIn}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
+        onOpenTeamModal={() => setShowTeamModal(true)}
+        onOpenCrmModal={() => setShowCrmModal(true)}
+        onOpenInventoryModal={() => setShowInventoryModal(true)}
         onOpenEtabsModal={() => setShowEtabsModal(true)}
         onOpenProjectModal={() => setShowProjectModal(true)}
         onOpenInspectionMode={() => setIsInspectionMode(true)}
@@ -981,6 +993,27 @@ export default function App() {
         lang={lang}
         userEmail={neonUser?.email}
         tenantName={neonTenant?.name}
+        onOpenReviewModal={(p) => {
+          setReviewingProject(p);
+          setShowReviewModal(true);
+        }}
+      />
+
+      {/* 4-Eyes Principle Peer Review & Digital Verification Stamp Modal */}
+      <ProjectReviewModal
+        isOpen={showReviewModal}
+        onClose={() => {
+          setShowReviewModal(false);
+          setReviewingProject(null);
+        }}
+        project={reviewingProject}
+        currentUser={neonUser}
+        currentTenant={neonTenant}
+        lang={lang}
+        onProjectUpdated={(updated) => {
+          setSavedProjects(prev => prev.map(p => p.id === updated.id ? updated : p));
+          setReviewingProject(updated);
+        }}
       />
 
 
@@ -1036,6 +1069,42 @@ export default function App() {
         lang={lang}
         triggerReason={authTriggerReason}
         onSuccess={handleAuthSuccess}
+      />
+
+      {/* Technical Office Team & Subordinates Management Modal */}
+      <TeamManagementModal
+        isOpen={showTeamModal}
+        onClose={() => setShowTeamModal(false)}
+        lang={lang}
+        currentUser={neonUser}
+        currentTenant={neonTenant}
+        onTenantChange={(t) => setNeonTenant(t)}
+      />
+
+      {/* CRM Clients & Technical Dossiers Management Modal */}
+      <CrmDossierModal
+        isOpen={showCrmModal}
+        onClose={() => setShowCrmModal(false)}
+        lang={lang}
+        currentUser={neonUser}
+        currentTenant={neonTenant}
+        onApplyDossierToProject={(dossier) => {
+          setProjectMetadata({
+            ...projectMetadata,
+            projectName: dossier.title,
+            dossierNumber: dossier.dossierNumber,
+            clientName: dossier.client?.name || dossier.title,
+          });
+        }}
+      />
+
+      {/* Steel Workshop Inventory & Stock Management Modal */}
+      <InventoryManagementModal
+        isOpen={showInventoryModal}
+        onClose={() => setShowInventoryModal(false)}
+        lang={lang}
+        currentUser={neonUser}
+        currentTenant={neonTenant}
       />
 
       {/* Google Drive Cloud Projects Picker Modal */}
