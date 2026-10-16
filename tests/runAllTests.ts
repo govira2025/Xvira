@@ -11,8 +11,9 @@
 import { runUnitTests } from './unitTests';
 import { runPropertyTests } from './propertyTests';
 import { runBenchmarkTests } from './benchmarkRunner';
+import { runIntegrationTests } from './integrationTests';
 
-export function main() {
+export async function main() {
   console.log('################################################################');
   console.log('              XVIRA ENGINEERING TEST RUNNER                     ');
   console.log('          Verification, Validation & CI Compliance              ');
@@ -23,31 +24,40 @@ export function main() {
   const unitResults = runUnitTests();
   const propertyResults = runPropertyTests();
   const benchmarkResults = runBenchmarkTests();
+  const integrationResults = await runIntegrationTests();
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
 
-  const totalTests = unitResults.total + propertyResults.total + benchmarkResults.total;
-  const totalPassed = unitResults.passed + propertyResults.passed + benchmarkResults.passed;
+  const totalTests = unitResults.total + propertyResults.total + benchmarkResults.total + integrationResults.total;
+  const totalPassed = unitResults.passed + propertyResults.passed + benchmarkResults.passed + integrationResults.passed;
   const totalFailed = totalTests - totalPassed;
 
   console.log('\n================================================================');
   console.log('                        SUMMARY REPORT                          ');
   console.log('================================================================');
-  console.log(`1. Unit & Golden Tests:    ${unitResults.passed} / ${unitResults.total} PASSED`);
-  console.log(`2. Structural Property:    ${propertyResults.passed} / ${propertyResults.total} PASSED`);
-  console.log(`3. AISC Benchmarks:        ${benchmarkResults.passed} / ${benchmarkResults.total} VERIFIED (${benchmarkResults.calibrated} in active analytical calibration)`);
+  console.log(`1. Unit & Golden Tests:      ${unitResults.passed} / ${unitResults.total} PASSED`);
+  console.log(`2. Structural Property:      ${propertyResults.passed} / ${propertyResults.total} PASSED`);
+  console.log(`3. AISC Benchmarks:          ${benchmarkResults.passed} / ${benchmarkResults.total} VERIFIED (${benchmarkResults.calibrated} in active analytical calibration)`);
+  console.log(`4. Database & Multi-Tenant:  ${integrationResults.passed} / ${integrationResults.total} PASSED`);
   console.log('----------------------------------------------------------------');
-  console.log(`CI Invariants & Parity:   ${unitResults.passed + propertyResults.passed} / ${unitResults.total + propertyResults.total} PASS (Duration: ${elapsed}s)`);
+  console.log(`CI Invariants & Parity:     ${unitResults.passed + propertyResults.passed + integrationResults.passed} / ${unitResults.total + propertyResults.total + integrationResults.total} PASS (Duration: ${elapsed}s)`);
   console.log('================================================================\n');
 
-  const criticalFailure = unitResults.passed < unitResults.total || propertyResults.passed < propertyResults.total;
+  const criticalFailure =
+    unitResults.passed < unitResults.total ||
+    propertyResults.passed < propertyResults.total ||
+    integrationResults.passed < integrationResults.total;
+
   if (criticalFailure) {
-    console.error('FAILED: Unit or structural property tests did not pass.');
+    console.error('FAILED: Unit, property, or database integration tests did not pass.');
     process.exit(1);
   } else {
-    console.log('SUCCESS: All required CI tests and engineering invariants verified.');
+    console.log('SUCCESS: All required CI tests, database integrations, and engineering invariants verified.');
     process.exit(0);
   }
 }
 
-main();
+main().catch(err => {
+  console.error('Fatal Test Runner Error:', err);
+  process.exit(1);
+});

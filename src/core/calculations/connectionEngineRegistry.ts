@@ -83,22 +83,51 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
   if (isBoltedMoment && (!boltDia || isNaN(boltDia) || boltDia <= 0)) {
     throw new Error('قطر پیچ اتصال برای اتصال گیردار پیچی الزامی است.');
   }
+  const rawBoltRows = input.boltRows ?? mInput.boltRows;
+  const rawBoltCols = input.boltCols ?? mInput.boltCols;
+  if (isBoltedMoment && (!rawBoltRows || isNaN(Number(rawBoltRows)) || Number(rawBoltRows) <= 0 || !rawBoltCols || isNaN(Number(rawBoltCols)) || Number(rawBoltCols) <= 0)) {
+    throw new Error('تعداد ردیف و ستون پیچ‌ها برای اتصال گیردار پیچی الزامی است.');
+  }
 
-  // C-02 Hardening: Mandatory Thickness & Geometry Validation (Zero-Tolerance for Silent Default Fallbacks)
+  // C-02 & CALC-02: Mandatory Thickness & Geometry Validation (Zero-Tolerance for Silent Default Fallbacks)
   const effectiveEndPlateThk = Number(input.endPlateThickness ?? mInput.endPlateThickness ?? input.plateProfile?.tw ?? (input.plateProfile as any)?.t ?? mInput.plateThickness);
-  if (momentConnectionType === 'EndPlate' && (!effectiveEndPlateThk || isNaN(effectiveEndPlateThk) || effectiveEndPlateThk <= 0)) {
-    throw new Error('ضخامت ورق سرتیر فلنجی (End Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
+  const rawEpWidth = input.endPlateWidth ?? mInput.endPlateWidth ?? input.plateProfile?.b ?? (input.plateProfile as any)?.w;
+  const rawEpHeight = input.endPlateHeight ?? mInput.endPlateHeight ?? input.plateProfile?.h ?? (input.plateProfile as any)?.l;
+  if (momentConnectionType === 'EndPlate') {
+    if (!effectiveEndPlateThk || isNaN(effectiveEndPlateThk) || effectiveEndPlateThk <= 0) {
+      throw new Error('ضخامت ورق سرتیر فلنجی (End Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
+    }
+    if (!rawEpWidth || isNaN(Number(rawEpWidth)) || Number(rawEpWidth) <= 0) {
+      throw new Error('عرض صفحه سرتیر فلنجی (End Plate Width) الزامی است.');
+    }
+    if (!rawEpHeight || isNaN(Number(rawEpHeight)) || Number(rawEpHeight) <= 0) {
+      throw new Error('ارتفاع صفحه سرتیر فلنجی (End Plate Height) الزامی است.');
+    }
   }
 
   const effectiveBfpThk = Number(input.plateProfile?.tw ?? (input.plateProfile as any)?.t ?? mInput.plateThickness ?? input.endPlateThickness);
-  if (momentConnectionType === 'BFP' && (!effectiveBfpThk || isNaN(effectiveBfpThk) || effectiveBfpThk <= 0)) {
-    throw new Error('ضخامت ورق بال پیچی (Flange Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
+  const rawBfpWidth = input.plateProfile?.b ?? (input.plateProfile as any)?.w ?? mInput.plateWidth ?? input.endPlateWidth;
+  const rawBfpLength = input.plateProfile?.h ?? (input.plateProfile as any)?.l ?? mInput.plateLength ?? input.endPlateHeight;
+  if (momentConnectionType === 'BFP') {
+    if (!effectiveBfpThk || isNaN(effectiveBfpThk) || effectiveBfpThk <= 0) {
+      throw new Error('ضخامت ورق بال پیچی (Flange Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
+    }
+    if (!rawBfpWidth || isNaN(Number(rawBfpWidth)) || Number(rawBfpWidth) <= 0) {
+      throw new Error('عرض ورق اتصال بال (Flange Plate Width) الزامی است.');
+    }
+    if (!rawBfpLength || isNaN(Number(rawBfpLength)) || Number(rawBfpLength) <= 0) {
+      throw new Error('طول ورق اتصال بال (Flange Plate Length) الزامی است.');
+    }
   }
 
   const effectiveWeldSize = Number(input.weldSize ?? mInput.weldSize);
   if ((momentConnectionType === 'WUF-W' || momentConnectionType === 'welded') && (!effectiveWeldSize || isNaN(effectiveWeldSize) || effectiveWeldSize <= 0)) {
     throw new Error('بعد جوش طراحی (Weld Size) برای اتصال گیردار جوشی الزامی است و مقدار آن باید مثبت باشد.');
   }
+
+  // AISC 341-16 Table A3.1: Standard Ry factor based on material yield strength
+  const standardRy = matFy <= 250 ? 1.5 : (matFy <= 355 ? 1.1 : 1.1);
+  const ryFactor = Number(mInput.ryFactor ?? (input as any).ryFactor ?? standardRy);
 
   return {
     connectionType: momentConnectionType,
@@ -113,7 +142,7 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     seismicSystem: input.seismicSystem || (mInput.isSeismic ? 'SMF' : 'none'),
     beamSpan: Number(mInput.beamSpan || 6000),
     gravityLoadW: Number(mInput.gravityLoadW ?? 25),
-    ryFactor: Number(mInput.ryFactor ?? 1.1),
+    ryFactor,
     materialYield: matFy,
     materialUltimate: matFu || Math.round(matFy * 1.3),
 
@@ -121,38 +150,20 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     boltDiameter: boltDia || 20,
     boltGrade: String(input.bolt?.grade ?? mInput.boltGrade ?? mInput.endPlateBoltGrade ?? '8.8'),
     boltStandard: input.bolt?.standard ?? mInput.boltStandard ?? 'AISC / ASTM',
-    boltRows: Number(input.boltRows ?? mInput.boltRows ?? 4),
-    boltCols: Number(input.boltCols ?? mInput.boltCols ?? 2),
+    boltRows: Number(rawBoltRows ?? 4),
+    boltCols: Number(rawBoltCols ?? 2),
     boltCount: Number(
       mInput.boltCount ??
-      ((input.boltRows || 2) * (input.boltCols || 2))
+      ((Number(rawBoltRows) || 2) * (Number(rawBoltCols) || 2))
     ),
     boltPitch: Number(mInput.boltPitch ?? mInput.boltSpacing ?? 75),
     boltGage: Number(mInput.boltGage ?? mInput.gage ?? 60),
     edgeDistance: Number(mInput.edgeDistance ?? 35),
 
     // Plates
-    plateThickness: Number(
-      input.plateProfile?.tw ??
-      (input.plateProfile as any)?.t ??
-      mInput.plateThickness ??
-      input.endPlateThickness ??
-      12
-    ),
-    plateWidth: Number(
-      input.plateProfile?.b ??
-      (input.plateProfile as any)?.w ??
-      mInput.plateWidth ??
-      input.endPlateWidth ??
-      200
-    ),
-    plateLength: Number(
-      input.plateProfile?.h ??
-      (input.plateProfile as any)?.l ??
-      mInput.plateLength ??
-      input.endPlateHeight ??
-      300
-    ),
+    plateThickness: effectiveBfpThk || effectiveEndPlateThk || 12,
+    plateWidth: Number(rawBfpWidth || rawEpWidth || 200),
+    plateLength: Number(rawBfpLength || rawEpHeight || 300),
     stiffenerThickness: Number(mInput.stiffenerThickness ?? 10),
     hasStiffener: Boolean(input.hasStiffener || mInput.hasStiffener || input.hasContinuityPlates),
     hasContinuityPlates: Boolean(input.hasContinuityPlates || (input as any).hasContinuityPlates || input.hasStiffener),
@@ -161,14 +172,14 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     benchmarkDCR: input.benchmarkDCR ?? (input as any).benchmarkDCR,
 
     // Welds
-    weldSize: Number(input.weldSize ?? mInput.weldSize ?? 6),
+    weldSize: effectiveWeldSize || 6,
     weldElectrodeStrength: Number(mInput.weldElectrodeStrength ?? 485),
 
     // End-plate parameters
     endPlateType: input.endPlateType || mInput.endPlateType || '4E',
-    endPlateThickness: Number(input.endPlateThickness ?? mInput.endPlateThickness ?? 20),
-    endPlateWidth: Number(input.endPlateWidth ?? mInput.endPlateWidth ?? 200),
-    endPlateHeight: Number(input.endPlateHeight ?? mInput.endPlateHeight ?? 500),
+    endPlateThickness: effectiveEndPlateThk || 20,
+    endPlateWidth: Number(rawEpWidth || 200),
+    endPlateHeight: Number(rawEpHeight || 500),
     endPlateExtension: Number(input.endPlateExtension ?? mInput.endPlateExtension ?? 75),
     endPlateBoltGrade: input.endPlateBoltGrade || mInput.endPlateBoltGrade || 'A325',
     endPlateBoltDiameter: Number(input.endPlateBoltDiameter ?? mInput.endPlateBoltDiameter ?? boltDia ?? 20),

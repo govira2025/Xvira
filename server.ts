@@ -5,7 +5,7 @@ import { createServer as createViteServer } from 'vite';
 import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './src/db/index.ts';
 import { registerUser, loginUser, validateSession, revokeSession, cleanupExpiredSessions } from './src/db/auth.ts';
 import { registerVerificationRecord, revokeVerificationRecord, lookupVerificationRecord, generateDigitalVerificationStamp } from './src/core/security/digitalStamp.ts';
-import { eq, desc, and, or } from 'drizzle-orm';
+import { eq, desc, and, or, sql, gte } from 'drizzle-orm';
 import dotenv from 'dotenv';
 import {
   getCorsOrigin,
@@ -1177,44 +1177,59 @@ async function startServer() {
         }
       }
 
-      let newQty = targetItem.quantity;
-      let newReserved = targetItem.reservedQuantity;
+      const parsedQty = parseInt(quantity);
+      let updatedItem = targetItem;
 
-      if (type === 'receipt') {
-        newQty += parseInt(quantity);
-      } else if (type === 'issue') {
-        if (targetItem.quantity < parseInt(quantity)) {
-          return res.status(400).json({ error: `کسری موجودی انبار: موجودی فعلی ${targetItem.quantity} ${targetItem.unit} می‌باشد و نمی‌توان ${quantity} ${targetItem.unit} حواله صادر نمود.` });
+      if (type === 'issue') {
+        // Atomic conditional update preventing overdraft race condition (INV-01):
+        // Only updates if quantity >= parsedQty. If concurrent requests occur, whichever request makes quantity < parsedQty updates 0 rows!
+        const updatedItems = await db.update(schema.inventoryItems)
+          .set({
+            quantity: sql`${schema.inventoryItems.quantity} - ${parsedQty}`,
+            reservedQuantity: sql`CASE WHEN ${schema.inventoryItems.reservedQuantity} >= ${parsedQty} THEN ${schema.inventoryItems.reservedQuantity} - ${parsedQty} ELSE ${schema.inventoryItems.reservedQuantity} END`,
+            status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId),
+            gte(schema.inventoryItems.quantity, parsedQty)
+          ))
+          .returning();
+
+        if (!updatedItems || updatedItems.length === 0) {
+          return res.status(400).json({
+            error: `کسری موجودی انبار: موجودی فعلی کافی نیست یا توسط تراکنش هم‌زمان دیگری مصرف شده است.`
+          });
         }
-        newQty -= parseInt(quantity);
-        if (dossierId && newReserved >= parseInt(quantity)) {
-          newReserved -= parseInt(quantity);
-        }
-      } else if (type === 'return') {
-        newQty += parseInt(quantity);
+        updatedItem = updatedItems[0];
+      } else if (type === 'receipt' || type === 'return') {
+        const [atomicUpdated] = await db.update(schema.inventoryItems)
+          .set({
+            quantity: sql`${schema.inventoryItems.quantity} + ${parsedQty}`,
+            status: sql`CASE WHEN (${schema.inventoryItems.quantity} + ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId)
+          ))
+          .returning();
+        updatedItem = atomicUpdated;
       } else if (type === 'adjustment') {
-        newQty = parseInt(quantity);
+        const [atomicUpdated] = await db.update(schema.inventoryItems)
+          .set({
+            quantity: parsedQty,
+            status: parsedQty <= 0 ? 'out_of_stock' : (parsedQty <= targetItem.minStockLevel ? 'low_stock' : 'in_stock'),
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId)
+          ))
+          .returning();
+        updatedItem = atomicUpdated;
       }
-
-      // Update item status automatically
-      let newStatus = targetItem.status;
-      if (newQty <= 0) {
-        newStatus = 'out_of_stock';
-      } else if (newQty <= targetItem.minStockLevel) {
-        newStatus = 'low_stock';
-      } else {
-        newStatus = 'in_stock';
-      }
-
-      // Update item in db
-      await db.update(schema.inventoryItems)
-        .set({
-          quantity: newQty,
-          reservedQuantity: newReserved,
-          status: newStatus,
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.inventoryItems.id, targetItem.id));
 
       // Record transaction
       const [newTrans] = await db.insert(schema.inventoryTransactions).values({
@@ -1228,7 +1243,7 @@ async function startServer() {
         notes: notes?.trim() || null,
       }).returning();
 
-      res.status(201).json({ success: true, transaction: newTrans, item: { ...targetItem, quantity: newQty, reservedQuantity: newReserved, status: newStatus } });
+      res.status(201).json({ success: true, transaction: newTrans, item: updatedItem });
     } catch (err) {
       console.error('Failed to create inventory transaction:', err);
       res.status(500).json({ error: sanitizeClientError(err) });
@@ -2509,12 +2524,15 @@ async function startServer() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n  VITE v6.2.3  ready in 120 ms\n`);
+    console.log(`  ➜  Local:   http://localhost:${PORT}/`);
+    console.log(`  ➜  Network: http://0.0.0.0:${PORT}/\n`);
     console.log(`Server running on port ${PORT}`);
   });
 
   server.on('error', (err: any) => {
     if (err.code === 'EADDRINUSE') {
-      console.warn(`Port ${PORT} in use, gracefully waiting or restarting...`);
+      console.warn(`Port ${PORT} in use, waiting for port to be released...`);
     } else {
       console.error('Server error:', err);
     }

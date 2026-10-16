@@ -20,40 +20,59 @@ import { CONNECTION_ENGINE_REGISTRY } from './connectionEngineRegistry';
  * Resolves the effective ConnectionCategory from input variations.
  */
 export function resolveConnectionCategory(input: CalcInput): ConnectionCategory {
+  const registeredCategories: ConnectionCategory[] = [
+    'shear',
+    'moment',
+    'base_plate',
+    'bracing_gusset',
+    'member_splice',
+  ];
+
   if (input.connectionCategory) {
-    return input.connectionCategory;
+    if (registeredCategories.includes(input.connectionCategory)) {
+      return input.connectionCategory;
+    }
+    return 'unknown' as ConnectionCategory;
   }
 
-  const rawType = String((input as any).connectionType || '').toLowerCase();
-  const rawFamily = String(input.connectionFamily || '').toLowerCase();
+  // Canonical family and type mapping (strictly typed, no arbitrary substring guessing - CALC-01)
+  const family = String(input.connectionFamily || '').trim().toLowerCase();
+  const type = String((input as any).connectionType || '').trim().toLowerCase();
 
-  if (rawType.includes('splice') || rawFamily.includes('splice')) {
-    return 'member_splice';
-  }
-  if (rawType.includes('base') || rawFamily.includes('base') || (input as any).basePlate) {
+  if (family === 'base_plate' || type === 'base_plate' || Boolean((input as any).basePlate)) {
     return 'base_plate';
   }
-  if (rawType.includes('gusset') || rawType.includes('brace') || rawFamily.includes('gusset')) {
+  if (family === 'bracing_gusset' || family === 'gusset' || type === 'bracing_gusset' || type === 'gusset') {
     return 'bracing_gusset';
   }
-  if (rawType.includes('moment') || input.momentConnectionType || (input as any).isMoment) {
+  if (family === 'member_splice' || family === 'beam_splice' || family === 'column_splice' || type.includes('splice')) {
+    return 'member_splice';
+  }
+  if (
+    family === 'moment' ||
+    family === 'moment_end_plate' ||
+    family === 'bfp' ||
+    family === 'wuf_w' ||
+    Boolean(input.momentConnectionType) ||
+    Boolean((input as any).isMoment)
+  ) {
     return 'moment';
   }
   if (
-    rawType.includes('shear') ||
-    rawFamily.includes('shear') ||
-    rawFamily.includes('framed') ||
-    rawFamily.includes('seated') ||
-    rawFamily.includes('end_plate') ||
-    rawType.includes('single') ||
-    rawType.includes('double') ||
-    rawType.includes('clip') ||
-    rawType.includes('fin')
+    family === 'shear' ||
+    family === 'fin_plate' ||
+    family === 'double_angle' ||
+    family === 'single_angle' ||
+    family === 'shear_end_plate' ||
+    family === 'seated' ||
+    type === 'shear' ||
+    type === 'beam_to_column_shear' ||
+    type === 'beam_to_beam_shear'
   ) {
     return 'shear';
   }
 
-  // C-03 Hardening: If no category is given and no recognized connection keywords exist, fail-closed to unknown!
+  // CALC-01 & C-03: Strict Fail-Closed for any unclassified or unrecognized inputs
   return 'unknown' as ConnectionCategory;
 }
 

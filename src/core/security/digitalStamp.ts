@@ -132,16 +132,38 @@ export function generateDigitalVerificationStamp(
   const hasCheckerLicense = checkerLicense.length > 0;
   const isManagerSpecified = managerName.length > 0;
 
-  // 3. Strict Dual-Signoff Rule (Audit Finding C-06 - 4-Eyes Principle):
+  // 3. Strict Dual-Signoff Rule (Audit Finding C-06 & AUTH-02 - 4-Eyes Principle):
   // Official 'APPROVED & SAFE' CANNOT be granted without independent peer review.
   // Requires:
   // - Calculation passed (DCR <= 1.0)
   // - Explicit 'APPROVED' workflow state
   // - Structural Designer name and valid license
   // - Independent Peer Reviewer / Checker name and valid license
-  // - Independent Checker MUST NOT be the same individual as the Designer
+  // - AUTH-02: Stable User ID separation (designerUserId !== checkerUserId)
+  // - AUTH-02: Normalized Name separation (strips titles like 'مهندس', 'دکتر', extra spaces)
+  // - AUTH-02: Distinct professional license numbers (cannot reuse same license)
+  const designerUserId = (metadata as any).designerUserId || (metadata as any).engineerUserId || null;
+  const checkerUserId = (metadata as any).checkerUserId || null;
+  const isDistinctUserIds = (!designerUserId || !checkerUserId) || (designerUserId !== checkerUserId);
+
+  const normalizePersonName = (name: string): string =>
+    name
+      .toLowerCase()
+      .replace(/^(مهندس|دکتر|مهندسین|مهندس\s+|دکتر\s+|eng\.?|dr\.?)\s*/i, '')
+      .replace(/[\s\u200c]+/g, ' ')
+      .trim();
+
+  const normDesigner = normalizePersonName(designerName);
+  const normChecker = normalizePersonName(checkerName);
+  const isDistinctNames = normDesigner.length > 0 && normChecker.length > 0 && normDesigner !== normChecker;
+  const isDistinctLicenses = hasDesignerLicense && hasCheckerLicense &&
+    designerLicense.toLowerCase() !== checkerLicense.toLowerCase();
+
   const isDistinctPeerReviewer = isCheckerSpecified && isDesignerSpecified &&
-    designerName.toLowerCase() !== checkerName.toLowerCase();
+    isDistinctUserIds &&
+    isDistinctNames &&
+    isDistinctLicenses;
+
   const isPeerReviewComplete = isCheckerSpecified && hasCheckerLicense && isDistinctPeerReviewer;
   const isLegitimateApproval = calculationPassed &&
     workflowState === 'APPROVED' &&

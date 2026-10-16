@@ -14,7 +14,8 @@
     "test": "tsx tests/runAllTests.ts",
     "test:unit": "tsx tests/unitTests.ts",
     "test:property": "tsx tests/propertyTests.ts",
-    "test:benchmark": "tsx tests/benchmarkRunner.ts"
+    "test:benchmark": "tsx tests/benchmarkRunner.ts",
+    "test:integration": "tsx tests/integrationTests.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.1.66",
