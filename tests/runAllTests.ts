@@ -44,12 +44,17 @@ export async function main() {
   console.log('================================================================\n');
 
   const criticalFailure =
+    unitResults.total === 0 ||
     unitResults.passed < unitResults.total ||
+    propertyResults.total === 0 ||
     propertyResults.passed < propertyResults.total ||
+    benchmarkResults.total === 0 ||
+    benchmarkResults.passed < benchmarkResults.total ||
+    integrationResults.total === 0 ||
     integrationResults.passed < integrationResults.total;
 
   if (criticalFailure) {
-    console.error('FAILED: Unit, property, or database integration tests did not pass.');
+    console.error('FAILED: Unit, property, benchmark, or database integration tests did not pass (INT-01 / CI-01).');
     process.exit(1);
   } else {
     console.log('SUCCESS: All required CI tests, database integrations, and engineering invariants verified.');

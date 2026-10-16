@@ -39,13 +39,20 @@ jobs:
 
       - name: 6. Master Test Suite
         run: npm test
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
-      - name: 7. Application Production Build
+      - name: 7. Database & Multi-Tenant Integration Tests (CI-INT-01)
+        run: npm run test:integration
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: 8. Application Production Build
         run: npm run build
 
-      - name: 8. Database Migration Check
+      - name: 9. Database Migration Check
         run: npx drizzle-kit check
 
-      - name: 9. Security Scan (Dependencies Audit)
-        run: npm audit --audit-level=critical
+      - name: 10. Security Scan & Vulnerability Governance (CI-02)
+        run: npm run audit:check
 

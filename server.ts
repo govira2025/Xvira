@@ -22,7 +22,7 @@ dotenv.config();
 
 const PORT = 3000;
 
-async function startServer() {
+export async function createServerApp(includeVite: boolean = true) {
   const app = express();
 
   // Strict Request Body Size Limits (max 2MB JSON to prevent DoS)
@@ -2195,7 +2195,7 @@ async function startServer() {
   });
 
   // Formal Engineering Review Workflow Transition Endpoint (W-03 Implementation)
-  app.put('/api/projects/:id/review', async (req: any, res: any) => {
+  app.put(['/api/projects/:id/review', '/api/projects/:id/workflow'], async (req: any, res: any) => {
     const db = getDb();
     if (!db) return res.status(503).json({ error: 'Database not configured. Please provide DATABASE_URL.' });
 
@@ -2239,6 +2239,19 @@ async function startServer() {
         return res.status(403).json({ error: 'Forbidden: Viewers cannot alter project verification lifecycle' });
       }
 
+      // Strict 4-Eyes Principle check: Self-approval is strictly forbidden (AUTH-02 & C-06)
+      if (workflowState === 'APPROVED' && authData.userId === existingProject.userId) {
+        return res.status(403).json({
+          error: 'تخلف اصل چهار چشم: مهندس طراح نمی‌تواند پروژه محاسباتی خود را رأساً تأیید و مهر نهایی نماید.'
+        });
+      }
+
+      if (workflowState === 'APPROVED' && (!licenseNumber || String(licenseNumber).trim().length === 0)) {
+        return res.status(400).json({
+          error: 'شماره پروانه اشتغال به کار مهندسی بازبین (Checker License) جهت تأیید نهایی الزامی است.'
+        });
+      }
+
       // Update project input data with auditable review log
       const updatedInputData = {
         ...(typeof existingProject.inputData === 'object' && existingProject.inputData !== null ? existingProject.inputData : {}),
@@ -2265,12 +2278,28 @@ async function startServer() {
       // If workflowState is APPROVED, issue and persist official verification record (Audit C-04, C-05, C-06)
       let digitalStampData: any = null;
       if (workflowState === 'APPROVED') {
-        const metadata = (existingProject.inputData as any)?.metadata || {
+        const inputMeta = (existingProject.inputData as any)?.metadata || {};
+        const designerUserId = existingProject.userId;
+        const checkerUserId = authData.userId;
+
+        let designerName = inputMeta.engineerName;
+        let designerLicense = inputMeta.licenseNumber || inputMeta.designerLicense;
+        if (!designerName && designerUserId) {
+          const designerUser = await db.query.users.findFirst({
+            where: eq(schema.users.id, designerUserId)
+          });
+          designerName = designerUser?.name || 'طراح سازه';
+        }
+
+        const metadata = {
+          ...inputMeta,
           projectName: existingProject.name,
-          engineerName: authData.user?.name || 'Engineer',
-          dossierNumber: 'ENG-2024',
-          checkerName: authData.user?.name || 'Reviewer',
-          checkerLicense: licenseNumber || 'REV-2024'
+          engineerName: designerName,
+          licenseNumber: designerLicense,
+          designerUserId,
+          checkerUserId,
+          checkerName: authData.user?.name || 'بازبین محاسبات',
+          checkerLicense: String(licenseNumber).trim(),
         };
 
         const stamp = generateDigitalVerificationStamp(
@@ -2279,6 +2308,13 @@ async function startServer() {
           new Date().toISOString().slice(0, 10),
           'APPROVED'
         );
+
+        if (!stamp.isSafe || stamp.status !== 'APPROVED & SAFE') {
+          return res.status(422).json({
+            error: 'تأیید نهایی مردود شد: الزامات کنترل مضاعف (۴ چشم) یا شاخص‌های ایمنی سازه‌ای برآورده نشده است.',
+            stamp
+          });
+        }
         digitalStampData = stamp;
 
         // Register in active in-memory registry
@@ -2509,20 +2545,27 @@ async function startServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+  if (includeVite) {
+    if (process.env.NODE_ENV !== 'production') {
+      const vite = await createViteServer({
+        server: { middlewareMode: true, hmr: false },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.join(process.cwd(), 'dist');
+      app.use(express.static(distPath));
+      app.get('*', (req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    }
   }
 
+  return app;
+}
+
+export async function startServer() {
+  const app = await createServerApp(true);
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`\n  VITE v6.2.3  ready in 120 ms\n`);
     console.log(`  ➜  Local:   http://localhost:${PORT}/`);
@@ -2544,6 +2587,11 @@ async function startServer() {
   process.on('SIGINT', () => {
     server.close();
   });
+
+  return server;
 }
 
-startServer();
+const isMainScript = Boolean(process.argv[1]?.includes('server'));
+if (isMainScript) {
+  startServer();
+}

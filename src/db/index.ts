@@ -142,6 +142,9 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
         updated_at timestamp DEFAULT now() NOT NULL
       );
     `;
+    await sql`ALTER TABLE projects ADD COLUMN IF NOT EXISTS tenant_id integer REFERENCES tenants(id) ON DELETE SET NULL;`;
+    await sql`ALTER TABLE projects ADD COLUMN IF NOT EXISTS calculation_version varchar(50) DEFAULT 'v1.0.0' NOT NULL;`;
+    await sql`ALTER TABLE projects ADD COLUMN IF NOT EXISTS standard_edition varchar(100) DEFAULT 'AISC 360-22 / Iran National Code 10 (1401)' NOT NULL;`;
     await sql`CREATE INDEX IF NOT EXISTS idx_projects_tenant_id ON projects(tenant_id);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_projects_created_at ON projects(created_at);`;

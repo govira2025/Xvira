@@ -1,22 +1,57 @@
 /**
  * tests/integrationTests.ts
  *
- * Real Database and Tenant Integration Tests for Xvira ERP:
- * - TENANT-02: Real Database-backed Composite Tenant Integrity & Cross-Tenant Boundary Enforcement
- * - INV-01: Real Database-backed Atomic Conditional Inventory Decrement (Race Condition & Overdraft Prevention)
- * - VERIFY-02: Real Database-backed Digital Stamp Verification Record Persistence & Revocation
- * - AUTH-02: Real Database-backed Multi-Tenant Membership Role Resolution & 4-Eyes Principle
+ * Real Database, Multi-Tenant, and HTTP Endpoint Integration Tests for Xvira ERP:
+ * - INT-01: Strict Fail-Closed DB Connectivity & Non-Zero Exit Code Enforcement
+ * - TENANT-02 / Stage 14: Real DB Query Isolation AND Real HTTP Endpoint 403 Authorization Boundary
+ * - INV-01 / Stage 15: Real DB Atomic Decrement AND Real HTTP API Concurrent Inventory Ledger & Double-Entry Audit Trail
+ * - AUTH-02 / VERIFY-02 / Stage 16: Real DB Verification Persistence AND Real HTTP API 4-Eyes Principle & Self-Approval Rejection
  */
 
 import { getDb, isDbConnected, ensureDatabaseSchema, schema } from '../src/db/index';
-import { eq, and, sql, gte } from 'drizzle-orm';
+import { eq, and, sql, gte, desc } from 'drizzle-orm';
 import crypto from 'crypto';
+import http from 'http';
+import { createServerApp } from '../server';
 
 export interface IntegrationTestResult {
   id: string;
   name: string;
   passed: boolean;
   evidence: string;
+}
+
+/**
+ * Resolves active API endpoint URL:
+ * Reuses active local dev server on port 3000 if running, or starts an ephemeral test server instance.
+ */
+async function getApiServer(): Promise<{ baseUrl: string; close: () => Promise<void> }> {
+  try {
+    const probe = await fetch('http://127.0.0.1:3000/api/projects', {
+      signal: AbortSignal.timeout(1000)
+    });
+    if (probe.status === 401 || probe.status === 200) {
+      return {
+        baseUrl: 'http://127.0.0.1:3000',
+        close: async () => {}
+      };
+    }
+  } catch {
+    // Port 3000 is not running; spin up an ephemeral server instance for CI
+  }
+
+  const app = await createServerApp(false);
+  const server = http.createServer(app);
+
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+
+  const port = (server.address() as any).port;
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve()))
+  };
 }
 
 export async function runIntegrationTests(): Promise<{ total: number; passed: number; results: IntegrationTestResult[] }> {
@@ -27,198 +62,511 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
   const results: IntegrationTestResult[] = [];
   const db = getDb();
 
+  // INT-01 Audit Fix: Fail-closed if database is unreachable. NEVER return 0 total with exit 0.
   if (!db || !isDbConnected()) {
-    console.warn('Database is not connected. Skipping DB integration suite or running simulated offline mode.');
-    return { total: 0, passed: 0, results: [] };
+    console.error('FATAL [INT-01]: Database is not connected or DATABASE_URL is missing. Integration tests require an active database.');
+    return {
+      total: 1,
+      passed: 0,
+      results: [{
+        id: 'integration-db-connectivity-int01',
+        name: 'Stage 14 Database Connectivity Invariant (INT-01)',
+        passed: false,
+        evidence: 'DATABASE_URL is not configured or Neon/PostgreSQL database connection failed.'
+      }]
+    };
   }
 
-  // Ensure all schema tables, indices, and constraints are initialized in the database
-  await ensureDatabaseSchema();
+  let serverHandle: { baseUrl: string; close: () => Promise<void> } | null = null;
 
-  const testSuffix = Date.now().toString().slice(-6);
-
-  // 1. TENANT-02: Real Database Composite Tenant Isolation & Foreign-Key Integrity
   try {
-    // Setup two isolated tenants in the real database
-    const [t1] = await db.insert(schema.tenants).values({
-      name: `Tenant Alpha ${testSuffix}`,
-      slug: `tenant-alpha-${testSuffix}`,
-      plan: 'enterprise',
-    }).returning();
+    // Ensure all schema tables, indices, and constraints are initialized in the database
+    await ensureDatabaseSchema();
+    serverHandle = await getApiServer();
+    const { baseUrl } = serverHandle;
 
-    const [t2] = await db.insert(schema.tenants).values({
-      name: `Tenant Beta ${testSuffix}`,
-      slug: `tenant-beta-${testSuffix}`,
-      plan: 'standard',
-    }).returning();
+    const testSuffix = Date.now().toString().slice(-6);
 
-    // Create a client belonging to Tenant 1
-    const [clientT1] = await db.insert(schema.clients).values({
-      tenantId: t1.id,
-      name: `Client of Tenant 1 - ${testSuffix}`,
-      company: 'PetroSteel Co',
-    }).returning();
+    // =========================================================================
+    // STAGE 14: Real Database Query Isolation AND Real HTTP Endpoint Authorization
+    // =========================================================================
+    {
+      // 14A: Direct Database Query Isolation
+      const [t1] = await db.insert(schema.tenants).values({
+        name: `Tenant Alpha ${testSuffix}`,
+        slug: `tenant-alpha-${testSuffix}`,
+        plan: 'enterprise',
+      }).returning();
 
-    // Test 1: Tenant 2 tries to link to clientT1 (Composite Tenant Integrity Check)
-    // Server logic: verify client belongs to current tenant
-    const crossTenantClientCheck = await db.query.clients.findFirst({
-      where: and(
-        eq(schema.clients.id, clientT1.id),
-        eq(schema.clients.tenantId, t2.id) // Calling tenant is Tenant 2!
-      ),
-    });
-    const crossTenantClientBlocked = (crossTenantClientCheck === null || crossTenantClientCheck === undefined);
+      const [t2] = await db.insert(schema.tenants).values({
+        name: `Tenant Beta ${testSuffix}`,
+        slug: `tenant-beta-${testSuffix}`,
+        plan: 'standard',
+      }).returning();
 
-    // Create a dossier belonging to Tenant 1
-    const [dossierT1] = await db.insert(schema.dossiers).values({
-      tenantId: t1.id,
-      clientId: clientT1.id,
-      dossierNumber: `DOS-T1-${testSuffix}`,
-      title: `Tower A Steel Dossier ${testSuffix}`,
-      status: 'in_progress',
-    }).returning();
+      const [clientT1] = await db.insert(schema.clients).values({
+        tenantId: t1.id,
+        name: `Client of Tenant 1 - ${testSuffix}`,
+        company: 'PetroSteel Co',
+      }).returning();
 
-    // Test 2: Tenant 2 tries to create a WorkOrder linking to dossierT1
-    const crossTenantDossierCheck = await db.query.dossiers.findFirst({
-      where: and(
-        eq(schema.dossiers.id, dossierT1.id),
-        eq(schema.dossiers.tenantId, t2.id) // Calling tenant is Tenant 2!
-      ),
-    });
-    const crossTenantDossierBlocked = (crossTenantDossierCheck === null || crossTenantDossierCheck === undefined);
+      const crossTenantClientCheck = await db.query.clients.findFirst({
+        where: and(
+          eq(schema.clients.id, clientT1.id),
+          eq(schema.clients.tenantId, t2.id)
+        ),
+      });
+      const crossTenantClientBlocked = (crossTenantClientCheck === null || crossTenantClientCheck === undefined);
 
-    // Test 3: Tenant 2 tries to update or delete dossierT1
-    const attackUpdate = await db.update(schema.dossiers)
-      .set({ title: 'Hacked by Tenant 2' })
-      .where(and(eq(schema.dossiers.id, dossierT1.id), eq(schema.dossiers.tenantId, t2.id)))
-      .returning();
-    const updateBlocked = (attackUpdate.length === 0);
+      const [dossierT1] = await db.insert(schema.dossiers).values({
+        tenantId: t1.id,
+        clientId: clientT1.id,
+        dossierNumber: `DOS-T1-${testSuffix}`,
+        title: `Tower A Steel Dossier ${testSuffix}`,
+        status: 'in_progress',
+      }).returning();
 
-    const tenantIntegrityPassed = crossTenantClientBlocked && crossTenantDossierBlocked && updateBlocked;
+      const crossTenantDossierCheck = await db.query.dossiers.findFirst({
+        where: and(
+          eq(schema.dossiers.id, dossierT1.id),
+          eq(schema.dossiers.tenantId, t2.id)
+        ),
+      });
+      const crossTenantDossierBlocked = (crossTenantDossierCheck === null || crossTenantDossierCheck === undefined);
 
-    results.push({
-      id: 'integration-tenant-composite-integrity',
-      name: 'Stage 14 Integration TENANT-02: Real Database Composite Cross-Tenant Isolation',
-      passed: tenantIntegrityPassed,
-      evidence: `CrossClientBlocked=${crossTenantClientBlocked}, CrossDossierBlocked=${crossTenantDossierBlocked}, Update0Rows=${updateBlocked}`
-    });
+      const attackUpdate = await db.update(schema.dossiers)
+        .set({ title: 'Hacked by Tenant 2' })
+        .where(and(eq(schema.dossiers.id, dossierT1.id), eq(schema.dossiers.tenantId, t2.id)))
+        .returning();
+      const updateBlocked = (attackUpdate.length === 0);
 
-    // 2. INV-01: Real Database Atomic Conditional Inventory Decrement (Race Condition & Overdraft Prevention)
-    const [steelPlateItem] = await db.insert(schema.inventoryItems).values({
-      tenantId: t1.id,
-      itemCode: `PL-20-${testSuffix}`,
-      name: 'ورق فولادی ۲۰ میلی‌متر ST52',
-      category: 'plate',
-      specification: 'PL20x2000x6000 ST52',
-      quantity: 100, // Initial stock = 100
-      reservedQuantity: 0,
-      minStockLevel: 20,
-      unit: 'sheet',
-      status: 'in_stock',
-    }).returning();
+      const dbQueryIsolationPassed = crossTenantClientBlocked && crossTenantDossierBlocked && updateBlocked;
 
-    // Concurrent request simulation:
-    // Request A wants 70 sheets. Request B wants 70 sheets.
-    // Total demand = 140 sheets > 100 available.
-    // In an atomic system, exactly ONE must succeed, and the second must match 0 rows!
-    const reqAQty = 70;
-    const reqBQty = 70;
+      results.push({
+        id: 'integration-tenant-composite-db-query',
+        name: 'Stage 14A TENANT-02: Real Database Query-Level Composite Cross-Tenant Isolation',
+        passed: dbQueryIsolationPassed,
+        evidence: `CrossClientBlocked=${crossTenantClientBlocked}, CrossDossierBlocked=${crossTenantDossierBlocked}, Update0Rows=${updateBlocked}`
+      });
 
-    const [resA, resB] = await Promise.all([
-      db.update(schema.inventoryItems)
-        .set({
-          quantity: sql`${schema.inventoryItems.quantity} - ${reqAQty}`,
-          status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${reqAQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${reqAQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
-          updatedAt: new Date(),
+      // 14B: Real HTTP Endpoint Authorization Boundary Test (Audit finding REALAPIAUTHORIZATIONTEST)
+      // Register two real users belonging to Tenant A and Tenant B via HTTP
+      const regUser1 = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: `Engineer T1 ${testSuffix}`,
+          email: `eng1_${testSuffix}@xvira-ci.pro`,
+          password: 'Password123!',
+          organizationName: `Org Alpha ${testSuffix}`
         })
-        .where(and(
-          eq(schema.inventoryItems.id, steelPlateItem.id),
-          eq(schema.inventoryItems.tenantId, t1.id),
-          gte(schema.inventoryItems.quantity, reqAQty)
-        ))
-        .returning(),
+      }).then(r => r.json());
 
-      db.update(schema.inventoryItems)
-        .set({
-          quantity: sql`${schema.inventoryItems.quantity} - ${reqBQty}`,
-          status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${reqBQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${reqBQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
-          updatedAt: new Date(),
+      const regUser2 = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: `Engineer T2 ${testSuffix}`,
+          email: `eng2_${testSuffix}@xvira-ci.pro`,
+          password: 'Password123!',
+          organizationName: `Org Beta ${testSuffix}`
         })
-        .where(and(
-          eq(schema.inventoryItems.id, steelPlateItem.id),
-          eq(schema.inventoryItems.tenantId, t1.id),
-          gte(schema.inventoryItems.quantity, reqBQty)
-        ))
-        .returning(),
-    ]);
+      }).then(r => r.json());
 
-    const aSucceeded = resA && resA.length === 1;
-    const bSucceeded = resB && resB.length === 1;
-    const exactlyOneWon = (aSucceeded && !bSucceeded) || (!aSucceeded && bSucceeded);
+      // User 1 creates a client under Tenant 1
+      const clientHttpRes = await fetch(`${baseUrl}/api/clients`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          name: `Client Alpha ${testSuffix}`,
+          company: `Pars Petro ${testSuffix}`
+        })
+      }).then(r => r.json());
 
-    // Verify final stock in database is exactly 30, never negative (-40)
-    const finalItem = await db.query.inventoryItems.findFirst({
-      where: eq(schema.inventoryItems.id, steelPlateItem.id),
-    });
-    const finalStockIsCorrect = finalItem !== null && finalItem.quantity === 30;
+      const clientT1Id = clientHttpRes.client?.id;
 
-    const atomicPassed = exactlyOneWon && finalStockIsCorrect;
+      // User 1 creates a dossier under Tenant 1
+      const dossierHttpRes = await fetch(`${baseUrl}/api/dossiers`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          dossierNumber: `DOS-API-T1-${testSuffix}`,
+          title: `Project Refinery ${testSuffix}`,
+          clientId: clientT1Id
+        })
+      }).then(r => r.json());
 
-    results.push({
-      id: 'integration-inventory-atomic-race-condition',
-      name: 'Stage 15 Integration INV-01: Real Database Atomic Conditional Stock Decrement (No Overdraft)',
-      passed: atomicPassed,
-      evidence: `ExactlyOneWon=${exactlyOneWon} (ReqA=${aSucceeded}, ReqB=${bSucceeded}), FinalStock=${finalItem?.quantity} (Target=30, NeverNegative)`
-    });
+      const dossierT1Id = dossierHttpRes.dossier?.id;
 
-    // 3. VERIFY-02: Real Database Verification Record Persistence & Revocation
-    const hash = `XVIRA-VERIFY-TEST-${testSuffix}`;
-    const [savedRecord] = await db.insert(schema.verificationRecords).values({
-      verificationHash: hash,
-      fullDigest: crypto.createHash('sha256').update(hash).digest('hex'),
-      workflowState: 'APPROVED',
-      isSafe: true,
-      maxDcr: '0.820',
-      designerName: 'مهندس رضایی',
-      designerLicense: 'ENG-12345',
-      checkerName: 'مهندس کریمی',
-      checkerLicense: 'REV-98765',
-      isRevoked: false,
-    }).returning();
+      // ATTACK 1: User 2 (Tenant 2) tries to create a Dossier referencing User 1's Client -> MUST RETURN 403 Forbidden
+      const attackDossier = await fetch(`${baseUrl}/api/dossiers`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser2.token}`
+        },
+        body: JSON.stringify({
+          dossierNumber: `DOS-ATTACK-${testSuffix}`,
+          title: `Malicious Dossier ${testSuffix}`,
+          clientId: clientT1Id
+        })
+      });
 
-    const lookupFromDb = await db.query.verificationRecords.findFirst({
-      where: eq(schema.verificationRecords.verificationHash, hash),
-    });
+      // ATTACK 2: User 2 (Tenant 2) tries to create a WorkOrder referencing User 1's Dossier -> MUST RETURN 403 Forbidden
+      const attackWorkOrder = await fetch(`${baseUrl}/api/work-orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser2.token}`
+        },
+        body: JSON.stringify({
+          orderNumber: `WO-ATTACK-${testSuffix}`,
+          title: `Malicious Work Order ${testSuffix}`,
+          dossierId: dossierT1Id
+        })
+      });
 
-    // Revoke the record in the real database
-    const [revokedInDb] = await db.update(schema.verificationRecords)
-      .set({
-        isRevoked: true,
-        workflowState: 'REJECTED',
-        revocationReason: 'Formal Audit C-06 & REV-01 Revocation Test',
-      })
-      .where(eq(schema.verificationRecords.verificationHash, hash))
-      .returning();
+      // ATTACK 3: User 2 (Tenant 2) tries to update User 1's Dossier -> MUST RETURN 404 Not Found
+      const attackDossierUpdate = await fetch(`${baseUrl}/api/dossiers/${dossierT1Id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser2.token}`
+        },
+        body: JSON.stringify({
+          title: 'Hacked by Tenant 2'
+        })
+      });
 
-    const verifyDbPassed =
-      Boolean(lookupFromDb && lookupFromDb.isSafe === true && lookupFromDb.workflowState === 'APPROVED') &&
-      Boolean(revokedInDb && revokedInDb.isRevoked === true && revokedInDb.workflowState === 'REJECTED');
+      const httpAuthPassed =
+        attackDossier.status === 403 &&
+        attackWorkOrder.status === 403 &&
+        attackDossierUpdate.status === 404;
 
-    results.push({
-      id: 'integration-verification-records-db',
-      name: 'Stage 16 Integration VERIFY-02: Real Database Verification Record Persistence & Revocation',
-      passed: verifyDbPassed,
-      evidence: `SavedWorkflow=${lookupFromDb?.workflowState}, RevokedStatus=${revokedInDb?.isRevoked}, RevokedWorkflow=${revokedInDb?.workflowState}`
-    });
+      results.push({
+        id: 'integration-tenant-http-authorization-boundary',
+        name: 'Stage 14B TENANT-02: Real HTTP Endpoint Cross-Tenant Authorization Boundary (403/404)',
+        passed: httpAuthPassed,
+        evidence: `CrossClientDossierStatus=${attackDossier.status} (expected 403), CrossDossierWorkOrderStatus=${attackWorkOrder.status} (expected 403), CrossDossierUpdateStatus=${attackDossierUpdate.status} (expected 404)`
+      });
+
+      // =========================================================================
+      // STAGE 15: Real Database Atomic Decrement & Real HTTP API Concurrent Inventory Ledger
+      // =========================================================================
+      // 15A: Direct Database Atomic Conditional Decrement
+      const [steelPlateItem] = await db.insert(schema.inventoryItems).values({
+        tenantId: t1.id,
+        itemCode: `PL-20-${testSuffix}`,
+        name: 'ورق فولادی ۲۰ میلی‌متر ST52',
+        category: 'plate',
+        specification: 'PL20x2000x6000 ST52',
+        quantity: 100,
+        reservedQuantity: 10,
+        minStockLevel: 20,
+        unit: 'sheet',
+        status: 'in_stock',
+      }).returning();
+
+      const reqAQty = 70;
+      const reqBQty = 70;
+
+      const [resA, resB] = await Promise.all([
+        db.update(schema.inventoryItems)
+          .set({
+            quantity: sql`${schema.inventoryItems.quantity} - ${reqAQty}`,
+            status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${reqAQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${reqAQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, steelPlateItem.id),
+            eq(schema.inventoryItems.tenantId, t1.id),
+            gte(schema.inventoryItems.quantity, reqAQty)
+          ))
+          .returning(),
+
+        db.update(schema.inventoryItems)
+          .set({
+            quantity: sql`${schema.inventoryItems.quantity} - ${reqBQty}`,
+            status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${reqBQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${reqBQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, steelPlateItem.id),
+            eq(schema.inventoryItems.tenantId, t1.id),
+            gte(schema.inventoryItems.quantity, reqBQty)
+          ))
+          .returning(),
+      ]);
+
+      const aSucceeded = resA && resA.length === 1;
+      const bSucceeded = resB && resB.length === 1;
+      const exactlyOneWonDb = (aSucceeded && !bSucceeded) || (!aSucceeded && bSucceeded);
+
+      const finalItem = await db.query.inventoryItems.findFirst({
+        where: eq(schema.inventoryItems.id, steelPlateItem.id),
+      });
+      const finalStockIsCorrectDb = finalItem !== null && finalItem.quantity === 30;
+
+      results.push({
+        id: 'integration-inventory-atomic-db-query',
+        name: 'Stage 15A INV-01: Real Database Atomic Conditional Stock Decrement (No Overdraft)',
+        passed: exactlyOneWonDb && finalStockIsCorrectDb,
+        evidence: `ExactlyOneWon=${exactlyOneWonDb} (ReqA=${aSucceeded}, ReqB=${bSucceeded}), FinalStock=${finalItem?.quantity} (Target=30, NeverNegative)`
+      });
+
+      // 15B: Real HTTP API Concurrent Inventory Transaction & Double-Entry Ledger
+      const createItemHttp = await fetch(`${baseUrl}/api/inventory/items`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          itemCode: `IPE-300-${testSuffix}`,
+          name: 'تیرآهن IPE 300 ذوب‌آهن',
+          category: 'profile',
+          quantity: 100,
+          minStockLevel: 25
+        })
+      }).then(r => r.json());
+
+      const httpItemId = createItemHttp.item?.id;
+
+      // Two concurrent HTTP issue requests of 65 units each (Total 130 > 100 available)
+      const [httpIssueA, httpIssueB] = await Promise.all([
+        fetch(`${baseUrl}/api/inventory/transactions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${regUser1.token}`
+          },
+          body: JSON.stringify({
+            itemId: httpItemId,
+            type: 'issue',
+            quantity: 65,
+            referenceNo: `WO-CUT-${testSuffix}-A`
+          })
+        }),
+        fetch(`${baseUrl}/api/inventory/transactions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${regUser1.token}`
+          },
+          body: JSON.stringify({
+            itemId: httpItemId,
+            type: 'issue',
+            quantity: 65,
+            referenceNo: `WO-CUT-${testSuffix}-B`
+          })
+        })
+      ]);
+
+      const isA201 = httpIssueA.status === 201;
+      const isB201 = httpIssueB.status === 201;
+      const isA400 = httpIssueA.status === 400;
+      const isB400 = httpIssueB.status === 400;
+      const exactlyOneHttpWon = (isA201 && isB400) || (isB201 && isA400);
+
+      // Verify that inventoryTransactions table has recorded the winning transaction
+      const recordedTransactions = await db.query.inventoryTransactions.findMany({
+        where: eq(schema.inventoryTransactions.itemId, httpItemId),
+        orderBy: [desc(schema.inventoryTransactions.createdAt)]
+      });
+
+      const txRecordedInDb = recordedTransactions.length === 2; // 1 initial receipt (100) + 1 issue (65)
+      const issueTx = recordedTransactions.find(t => t.type === 'issue');
+      const issueTxAccurate = Boolean(issueTx && issueTx.quantity === 65 && issueTx.performedBy === regUser1.user.id);
+
+      // Verify item stock in database is exactly 35
+      const itemAfterHttp = await db.query.inventoryItems.findFirst({
+        where: eq(schema.inventoryItems.id, httpItemId)
+      });
+      const stockAfterHttpAccurate = itemAfterHttp?.quantity === 35;
+
+      const httpInventoryPassed = exactlyOneHttpWon && txRecordedInDb && issueTxAccurate && stockAfterHttpAccurate;
+
+      results.push({
+        id: 'integration-inventory-http-ledger-concurrency',
+        name: 'Stage 15B INV-01: Real HTTP API Concurrent Issue & Double-Entry Ledger Verification',
+        passed: httpInventoryPassed,
+        evidence: `ExactlyOneWon=${exactlyOneHttpWon} (StatusA=${httpIssueA.status}, StatusB=${httpIssueB.status}), IssueTxLogged=${issueTxAccurate}, StockRemaining=${itemAfterHttp?.quantity} (Target=35)`
+      });
+
+      // =========================================================================
+      // STAGE 16: Real DB Verification Persistence & Real HTTP 4-Eyes Signoff
+      // =========================================================================
+      // 16A: Direct DB Persistence & Revocation Audit
+      const hash = `XVIRA-VERIFY-TEST-${testSuffix}`;
+      const [savedRecord] = await db.insert(schema.verificationRecords).values({
+        verificationHash: hash,
+        fullDigest: crypto.createHash('sha256').update(hash).digest('hex'),
+        workflowState: 'APPROVED',
+        isSafe: true,
+        maxDcr: '0.820',
+        designerName: 'مهندس رضایی',
+        designerLicense: 'ENG-12345',
+        checkerName: 'مهندس کریمی',
+        checkerLicense: 'REV-98765',
+        isRevoked: false,
+      }).returning();
+
+      const lookupFromDb = await db.query.verificationRecords.findFirst({
+        where: eq(schema.verificationRecords.verificationHash, hash),
+      });
+
+      const [revokedInDb] = await db.update(schema.verificationRecords)
+        .set({
+          isRevoked: true,
+          workflowState: 'REJECTED',
+          revocationReason: 'Formal Audit C-06 & REV-01 Revocation Test',
+        })
+        .where(eq(schema.verificationRecords.verificationHash, hash))
+        .returning();
+
+      const verifyDbPassed =
+        Boolean(lookupFromDb && lookupFromDb.isSafe === true && lookupFromDb.workflowState === 'APPROVED') &&
+        Boolean(revokedInDb && revokedInDb.isRevoked === true && revokedInDb.workflowState === 'REJECTED');
+
+      results.push({
+        id: 'integration-verification-records-db',
+        name: 'Stage 16A VERIFY-02: Real Database Verification Record Persistence & Revocation',
+        passed: verifyDbPassed,
+        evidence: `SavedWorkflow=${lookupFromDb?.workflowState}, RevokedStatus=${revokedInDb?.isRevoked}, RevokedWorkflow=${revokedInDb?.workflowState}`
+      });
+
+      // 16B: Real HTTP API 4-Eyes Principle Enforcement & Self-Approval Prevention
+      // User 1 creates an engineering calculation project
+      const projectRes = await fetch(`${baseUrl}/api/projects`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          name: `Bridge Flange Connection ${testSuffix}`,
+          connectionType: 'beam-column',
+          inputData: {
+            metadata: {
+              projectName: `Bridge Flange Connection ${testSuffix}`,
+              engineerName: regUser1.user.name,
+              licenseNumber: 'ENG-IR-88412'
+            },
+            calculationResult: {
+              isPass: true,
+              utilization: 0.78,
+              provenance: {
+                engineVersion: 'XVIRA-v4.3.0',
+                standardEdition: 'AISC 360-16 / INBC 10'
+              }
+            }
+          }
+        })
+      }).then(r => r.json());
+
+      const testProjectId = projectRes.id || projectRes.project?.id;
+
+      // TEST 1: User 1 attempts self-approval -> MUST RETURN 403 Self-Approval Violation!
+      const selfApprovalRes = await fetch(`${baseUrl}/api/projects/${testProjectId}/workflow`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          workflowState: 'APPROVED',
+          licenseNumber: 'ENG-IR-88412'
+        })
+      });
+
+      // User 1 invites or assigns a distinct reviewer user (User 3) in the same tenant
+      const regReviewer = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: `Peer Reviewer ${testSuffix}`,
+          email: `reviewer_${testSuffix}@xvira-ci.pro`,
+          password: 'Password123!',
+        })
+      }).then(r => r.json());
+
+      // Assign reviewer role to User 3 in Tenant 1
+      await db.insert(schema.tenantMembers).values({
+        tenantId: regUser1.tenant.id,
+        userId: regReviewer.user.id,
+        role: 'reviewer'
+      });
+
+      // TEST 2: Reviewer attempts approval without license number -> MUST RETURN 400 Bad Request
+      const missingLicenseRes = await fetch(`${baseUrl}/api/projects/${testProjectId}/workflow`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regReviewer.token}`,
+          'x-tenant-id': String(regUser1.tenant.id)
+        },
+        body: JSON.stringify({
+          workflowState: 'APPROVED',
+          licenseNumber: '' // empty!
+        })
+      });
+
+      // TEST 3: Independent licensed reviewer completes valid approval -> MUST RETURN 200 OK
+      const validApprovalRes = await fetch(`${baseUrl}/api/projects/${testProjectId}/workflow`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regReviewer.token}`,
+          'x-tenant-id': String(regUser1.tenant.id)
+        },
+        body: JSON.stringify({
+          workflowState: 'APPROVED',
+          licenseNumber: 'REV-IR-99513',
+          reviewNotes: 'Verified against AISC 360-16 limit states.'
+        })
+      });
+
+      const validApprovalRawText = await validApprovalRes.text();
+      let validApprovalJson: any = {};
+      try {
+        validApprovalJson = JSON.parse(validApprovalRawText);
+      } catch (e) {
+        console.error('Failed to parse validApprovalRes JSON. Status:', validApprovalRes.status, 'Raw:', validApprovalRawText);
+      }
+      const stampIssued = Boolean(validApprovalJson.stamp && validApprovalJson.stamp.isSafe === true);
+
+      const fourEyesPassed =
+        selfApprovalRes.status === 403 &&
+        missingLicenseRes.status === 400 &&
+        validApprovalRes.status === 200 &&
+        stampIssued;
+
+      results.push({
+        id: 'integration-four-eyes-http-signoff',
+        name: 'Stage 16B AUTH-02 / C-06: Real HTTP API 4-Eyes Principle & Self-Approval Rejection',
+        passed: fourEyesPassed,
+        evidence: `SelfApprovalStatus=${selfApprovalRes.status} (expected 403), MissingLicenseStatus=${missingLicenseRes.status} (expected 400), ValidApprovalStatus=${validApprovalRes.status} (expected 200), StampIssued=${stampIssued}`
+      });
+    }
 
   } catch (err: any) {
     console.error('Database Integration Test Error:', err);
     results.push({
-      id: 'integration-db-failure',
-      name: 'Stage 14-16 Database Integration',
+      id: 'integration-exception',
+      name: 'Stage 14-16 Database & HTTP Integration Suite',
       passed: false,
       evidence: `Exception: ${err.message}`
     });
+  } finally {
+    if (serverHandle) {
+      await serverHandle.close();
+    }
   }
 
   let passed = 0;
@@ -237,9 +585,12 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
 
 if (import.meta.url.endsWith(process.argv[1]) || process.argv[1]?.includes('integrationTests')) {
   runIntegrationTests().then(summary => {
-    if (summary.passed < summary.total) {
+    // INT-01 Audit Fix: If total === 0 or any test failed, MUST exit with 1!
+    if (summary.total === 0 || summary.passed < summary.total) {
+      console.error(`\nFAILED: Integration tests failed (${summary.passed}/${summary.total} passed).`);
       process.exit(1);
     } else {
+      console.log(`\nSUCCESS: All ${summary.passed}/${summary.total} integration tests passed.`);
       process.exit(0);
     }
   });

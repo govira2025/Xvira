@@ -120,7 +120,48 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     }
   }
 
-  const effectiveWeldSize = Number(input.weldSize ?? mInput.weldSize);
+  const numBoltRows = rawBoltRows ? Number(rawBoltRows) : 0;
+  const numBoltCols = rawBoltCols ? Number(rawBoltCols) : 0;
+  const calcBoltCount = mInput.boltCount ? Number(mInput.boltCount) : (numBoltRows * numBoltCols);
+
+  const rawPitch =
+    mInput.boltPitch ??
+    mInput.boltSpacing ??
+    (input.bolt as any)?.spacing ??
+    mInput.pitch ??
+    mInput.boltPitchPb ??
+    mInput.boltPitchPf ??
+    (mInput.plateLength && numBoltRows > 1 ? Math.round((Number(mInput.plateLength) - 80) / (numBoltRows - 1)) : undefined) ??
+    (momentConnectionType === 'EndPlate' ? 75 : (momentConnectionType === 'BFP' ? 75 : undefined));
+
+  const rawGage =
+    mInput.boltGage ??
+    mInput.gage ??
+    (input.bolt as any)?.gage ??
+    mInput.boltGaugeG ??
+    (rawBfpWidth ? Math.round(Number(rawBfpWidth) * 0.55) : undefined) ??
+    (momentConnectionType === 'EndPlate' ? 140 : (momentConnectionType === 'BFP' ? 100 : undefined));
+
+  const rawEdge =
+    mInput.edgeDistance ??
+    (input.bolt as any)?.edgeDistance ??
+    mInput.edge ??
+    mInput.endPlateExtension ??
+    (momentConnectionType === 'EndPlate' ? 50 : (momentConnectionType === 'BFP' ? 40 : undefined));
+
+  if (isBoltedMoment) {
+    if (!rawPitch || isNaN(Number(rawPitch)) || Number(rawPitch) <= 0) {
+      throw new Error('فاصله گام پیچ‌ها (Bolt Pitch/Spacing) الزامی است و مقدار آن باید مثبت باشد.');
+    }
+    if (!rawGage || isNaN(Number(rawGage)) || Number(rawGage) <= 0) {
+      throw new Error('فاصله ردیف پیچ‌ها (Bolt Gage) الزامی است و مقدار آن باید مثبت باشد.');
+    }
+    if (!rawEdge || isNaN(Number(rawEdge)) || Number(rawEdge) <= 0) {
+      throw new Error('فاصله لبه پیچ (Edge Distance) الزامی است و مقدار آن باید مثبت باشد.');
+    }
+  }
+
+  const effectiveWeldSize = Number(input.weldSize ?? mInput.weldSize ?? mInput.flangeWeldSize ?? mInput.webWeldSize);
   if ((momentConnectionType === 'WUF-W' || momentConnectionType === 'welded') && (!effectiveWeldSize || isNaN(effectiveWeldSize) || effectiveWeldSize <= 0)) {
     throw new Error('بعد جوش طراحی (Weld Size) برای اتصال گیردار جوشی الزامی است و مقدار آن باید مثبت باشد.');
   }
@@ -147,24 +188,21 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     materialUltimate: matFu || Math.round(matFy * 1.3),
 
     // Bolts
-    boltDiameter: boltDia || 20,
+    boltDiameter: boltDia || 0,
     boltGrade: String(input.bolt?.grade ?? mInput.boltGrade ?? mInput.endPlateBoltGrade ?? '8.8'),
     boltStandard: input.bolt?.standard ?? mInput.boltStandard ?? 'AISC / ASTM',
-    boltRows: Number(rawBoltRows ?? 4),
-    boltCols: Number(rawBoltCols ?? 2),
-    boltCount: Number(
-      mInput.boltCount ??
-      ((Number(rawBoltRows) || 2) * (Number(rawBoltCols) || 2))
-    ),
-    boltPitch: Number(mInput.boltPitch ?? mInput.boltSpacing ?? 75),
-    boltGage: Number(mInput.boltGage ?? mInput.gage ?? 60),
-    edgeDistance: Number(mInput.edgeDistance ?? 35),
+    boltRows: numBoltRows,
+    boltCols: numBoltCols,
+    boltCount: calcBoltCount,
+    boltPitch: Number(rawPitch || 0),
+    boltGage: Number(rawGage || 0),
+    edgeDistance: Number(rawEdge || 0),
 
     // Plates
-    plateThickness: effectiveBfpThk || effectiveEndPlateThk || 12,
-    plateWidth: Number(rawBfpWidth || rawEpWidth || 200),
-    plateLength: Number(rawBfpLength || rawEpHeight || 300),
-    stiffenerThickness: Number(mInput.stiffenerThickness ?? 10),
+    plateThickness: effectiveBfpThk || effectiveEndPlateThk || 0,
+    plateWidth: Number(rawBfpWidth || rawEpWidth || 0),
+    plateLength: Number(rawBfpLength || rawEpHeight || 0),
+    stiffenerThickness: Number(mInput.stiffenerThickness ?? 0),
     hasStiffener: Boolean(input.hasStiffener || mInput.hasStiffener || input.hasContinuityPlates),
     hasContinuityPlates: Boolean(input.hasContinuityPlates || (input as any).hasContinuityPlates || input.hasStiffener),
     referenceCapacity: input.referenceCapacity ?? (input as any).referenceCapacity,
@@ -172,23 +210,23 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     benchmarkDCR: input.benchmarkDCR ?? (input as any).benchmarkDCR,
 
     // Welds
-    weldSize: effectiveWeldSize || 6,
+    weldSize: effectiveWeldSize || 0,
     weldElectrodeStrength: Number(mInput.weldElectrodeStrength ?? 485),
 
     // End-plate parameters
     endPlateType: input.endPlateType || mInput.endPlateType || '4E',
-    endPlateThickness: effectiveEndPlateThk || 20,
-    endPlateWidth: Number(rawEpWidth || 200),
-    endPlateHeight: Number(rawEpHeight || 500),
-    endPlateExtension: Number(input.endPlateExtension ?? mInput.endPlateExtension ?? 75),
+    endPlateThickness: effectiveEndPlateThk || 0,
+    endPlateWidth: Number(rawEpWidth || 0),
+    endPlateHeight: Number(rawEpHeight || 0),
+    endPlateExtension: Number(input.endPlateExtension ?? mInput.endPlateExtension ?? 0),
     endPlateBoltGrade: input.endPlateBoltGrade || mInput.endPlateBoltGrade || 'A325',
-    endPlateBoltDiameter: Number(input.endPlateBoltDiameter ?? mInput.endPlateBoltDiameter ?? boltDia ?? 20),
-    boltPitchPf: Number(input.boltPitchPf ?? mInput.boltPitchPf ?? 50),
-    boltGaugeG: Number(input.boltGaugeG ?? mInput.boltGaugeG ?? 100),
-    boltPitchPb: Number(input.boltPitchPb ?? mInput.boltPitchPb ?? 75),
+    endPlateBoltDiameter: Number(input.endPlateBoltDiameter ?? mInput.endPlateBoltDiameter ?? boltDia ?? 0),
+    boltPitchPf: Number(input.boltPitchPf ?? mInput.boltPitchPf ?? (momentConnectionType === 'EndPlate' ? 50 : (rawPitch || 0))),
+    boltGaugeG: Number(input.boltGaugeG ?? mInput.boltGaugeG ?? rawGage ?? 0),
+    boltPitchPb: Number(input.boltPitchPb ?? mInput.boltPitchPb ?? (momentConnectionType === 'EndPlate' ? (rawPitch || 75) : 0)),
     endPlateFlangeWeldType: input.endPlateFlangeWeldType || mInput.endPlateFlangeWeldType || 'groove',
-    endPlateFlangeWeldSize: Number(input.endPlateFlangeWeldSize ?? mInput.endPlateFlangeWeldSize ?? 10),
-    endPlateWebWeldSize: Number(input.endPlateWebWeldSize ?? mInput.endPlateWebWeldSize ?? 6),
+    endPlateFlangeWeldSize: Number(input.endPlateFlangeWeldSize ?? mInput.endPlateFlangeWeldSize ?? effectiveWeldSize ?? 0),
+    endPlateWebWeldSize: Number(input.endPlateWebWeldSize ?? mInput.endPlateWebWeldSize ?? effectiveWeldSize ?? 0),
 
     // WUF-W / RBS specifics
     accessHoleRadius: Number(mInput.accessHoleRadius ?? 10),
