@@ -6,7 +6,7 @@ import {
   Menu, X, FileSpreadsheet, FileText, QrCode,
   Save, FolderOpen, ChevronRight, ChevronLeft, ShieldCheck, Layers,
   FolderPlus, Calculator, Undo2, Redo2, Download, Upload, Building2, MoreHorizontal,
-  CloudUpload, CloudDownload, Users, Briefcase, Boxes
+  CloudUpload, CloudDownload, Users, Briefcase, Boxes, Factory, ClipboardCheck
 } from 'lucide-react';
 import { UserProfile, TenantInfo } from '../services/neonProjectsService';
 import { Language } from '../types';
@@ -35,6 +35,8 @@ export interface AppHeaderProps {
   onOpenTeamModal?: () => void;
   onOpenCrmModal?: () => void;
   onOpenInventoryModal?: () => void;
+  onOpenFabricationModal?: () => void;
+  onOpenInspectionModal?: () => void;
   onOpenEtabsModal: () => void;
   onOpenProjectModal: () => void;
   onOpenInspectionMode: () => void;
@@ -64,6 +66,8 @@ export function AppHeader({
   onOpenTeamModal,
   onOpenCrmModal,
   onOpenInventoryModal,
+  onOpenFabricationModal,
+  onOpenInspectionModal,
   onOpenEtabsModal,
   onOpenProjectModal,
   onOpenInspectionMode,
@@ -473,6 +477,34 @@ export function AppHeader({
                       </div>
                       <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">MTO</span>
                     </button>
+
+                    <button
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onOpenFabricationModal?.();
+                      }}
+                      className="w-full mt-1.5 py-1.5 px-2.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Factory className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>{lang === 'fa' ? 'خط ساخت و صورت‌وضعیت مالی' : 'Fabrication & Billing'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono">PRO</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onOpenInspectionModal?.();
+                      }}
+                      className="w-full mt-1.5 py-1.5 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{lang === 'fa' ? 'کنترل کیفیت و نظارت نصب (QA/QC)' : 'Site Inspection & QA/QC'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">NDT</span>
+                    </button>
                   </div>
 
                   {/* Sign Out Button */}
@@ -695,6 +727,34 @@ export function AppHeader({
                         <span>{lang === 'fa' ? 'انبار کارگاهی و مصالح' : 'Workshop Inventory'}</span>
                       </div>
                       <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">MTO</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setOverflowMenuOpen(false);
+                        onOpenFabricationModal?.();
+                      }}
+                      className="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Factory className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>{lang === 'fa' ? 'خط ساخت و صورت‌وضعیت' : 'Fabrication & Billing'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono">PRO</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setOverflowMenuOpen(false);
+                        onOpenInspectionModal?.();
+                      }}
+                      className="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <ClipboardCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{lang === 'fa' ? 'کنترل کیفیت و نظارت نصب' : 'Inspection & QC'}</span>
+                      </div>
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">NDT</span>
                     </button>
                   </div>
                 )}
@@ -1262,6 +1322,28 @@ export function AppHeader({
                           <span>{lang === 'fa' ? 'انبار کارگاهی و مصالح فولادی' : 'Steel Workshop Inventory'}</span>
                         </div>
                         <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">MTO</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleDrawerAction(onOpenFabricationModal || (() => {}))}
+                        className="w-full mt-2 p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Factory className="w-4 h-4 text-indigo-400" />
+                          <span>{lang === 'fa' ? 'خط ساخت و صورت‌وضعیت مالی' : 'Fabrication & Billing'}</span>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">PRO</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleDrawerAction(onOpenInspectionModal || (() => {}))}
+                        className="w-full mt-2 p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <ClipboardCheck className="w-4 h-4 text-emerald-400" />
+                          <span>{lang === 'fa' ? 'کنترل کیفیت و نظارت نصب (QA/QC)' : 'Site Inspection & QA/QC'}</span>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">NDT</span>
                       </button>
                     </div>
                   )}

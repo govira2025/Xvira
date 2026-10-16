@@ -15,6 +15,7 @@ import { sha256Hex } from '../src/utils/cryptoHash';
 import { convertForce, convertStress, convertMoment } from '../src/utils/engineeringUnits';
 import { generateDigitalVerificationStamp } from '../src/core/security/digitalStamp';
 import { calculateConnectionUnified } from '../src/core/calculations/connectionEngineFacade';
+import { isSafeSvg } from '../src/utils/security';
 
 export interface UnitTestResult {
   id: string;
@@ -262,6 +263,32 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       name: 'Stage 10 Audit C-01 & C-02: Enforce mandatory loads, reject negative demand, avoid silent defaulting',
       passed: c01Passed,
       evidence: `MissingLoadCaught=${missingLoadCaught}, NegativeLoadCaught=${negativeLoadCaught}`
+    });
+  }
+
+  // 10. Audit S-02: Comprehensive SVG Sanitization
+  {
+    const validSvg = '<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="blue"/></svg>';
+    const scriptSvg = '<svg><script>alert("xss")</script></svg>';
+    const onloadSvg = '<svg onload="alert(1)"></svg>';
+    const onerrorSvg = '<svg><image href="x" onerror="alert(1)"/></svg>';
+    const foreignSvg = '<svg><foreignObject><iframe src="evil.com"></iframe></foreignObject></svg>';
+    const javascriptHrefSvg = '<svg><a href="javascript:alert(1)"><circle r="10"/></a></svg>';
+
+    const validPass = isSafeSvg(validSvg) === true;
+    const scriptBlocked = isSafeSvg(scriptSvg) === false;
+    const onloadBlocked = isSafeSvg(onloadSvg) === false;
+    const onerrorBlocked = isSafeSvg(onerrorSvg) === false;
+    const foreignBlocked = isSafeSvg(foreignSvg) === false;
+    const jsHrefBlocked = isSafeSvg(javascriptHrefSvg) === false;
+
+    const s02Passed = validPass && scriptBlocked && onloadBlocked && onerrorBlocked && foreignBlocked && jsHrefBlocked;
+
+    results.push({
+      id: 'unit-svg-sanitization-s02',
+      name: 'Stage 11 Audit S-02: Comprehensive SVG anti-XSS & entity sanitization',
+      passed: s02Passed,
+      evidence: `Valid=${validPass}, ScriptBlocked=${scriptBlocked}, EventBlocked=${onloadBlocked && onerrorBlocked}, ForeignBlocked=${foreignBlocked}, JsHrefBlocked=${jsHrefBlocked}`
     });
   }
 

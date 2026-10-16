@@ -18,6 +18,8 @@ import { TeamManagementModal } from './components/team/TeamManagementModal';
 import { ProjectReviewModal } from './components/project/ProjectReviewModal';
 import { CrmDossierModal } from './components/crm/CrmDossierModal';
 import { InventoryManagementModal } from './components/inventory/InventoryManagementModal';
+import { FabricationManagementModal } from './components/fabrication/FabricationManagementModal';
+import { SiteInspectionManagementModal } from './components/inspection/SiteInspectionManagementModal';
 import { useAppStore } from "./store";
 import { 
   Download, Settings, Save, FolderOpen, X, Check, Palette, Type, Trash2, 
@@ -277,6 +279,8 @@ export default function App() {
   const [showTeamModal, setShowTeamModal] = useState(false);
   const [showCrmModal, setShowCrmModal] = useState(false);
   const [showInventoryModal, setShowInventoryModal] = useState(false);
+  const [showFabricationModal, setShowFabricationModal] = useState(false);
+  const [showInspectionModal, setShowInspectionModal] = useState(false);
   const [reviewingProject, setReviewingProject] = useState<SavedProject | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [isSavingToDrive, setIsSavingToDrive] = useState(false);
@@ -884,6 +888,8 @@ export default function App() {
         onOpenTeamModal={() => setShowTeamModal(true)}
         onOpenCrmModal={() => setShowCrmModal(true)}
         onOpenInventoryModal={() => setShowInventoryModal(true)}
+        onOpenFabricationModal={() => setShowFabricationModal(true)}
+        onOpenInspectionModal={() => setShowInspectionModal(true)}
         onOpenEtabsModal={() => setShowEtabsModal(true)}
         onOpenProjectModal={() => setShowProjectModal(true)}
         onOpenInspectionMode={() => setIsInspectionMode(true)}
@@ -1105,6 +1111,25 @@ export default function App() {
         lang={lang}
         currentUser={neonUser}
         currentTenant={neonTenant}
+      />
+
+      {/* Steel Fabrication Line & Financial Invoicing Modal */}
+      <FabricationManagementModal
+        isOpen={showFabricationModal}
+        onClose={() => setShowFabricationModal(false)}
+        lang={lang}
+        currentUser={neonUser}
+        currentTenant={neonTenant}
+      />
+
+      {/* Site Erection & QA/QC Quality Inspection Management Modal */}
+      <SiteInspectionManagementModal
+        isOpen={showInspectionModal}
+        onClose={() => setShowInspectionModal(false)}
+        lang={lang}
+        currentUser={neonUser}
+        currentTenant={neonTenant}
+        onOpenMobileInspection={() => setIsInspectionMode(true)}
       />
 
       {/* Google Drive Cloud Projects Picker Modal */}

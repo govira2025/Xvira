@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './src/db/index.ts';
 import { registerUser, loginUser, validateSession, revokeSession, cleanupExpiredSessions } from './src/db/auth.ts';
@@ -49,12 +50,35 @@ async function startServer() {
       const token = authHeader.substring(7);
       const sessionData = await validateSession(token);
       if (sessionData) {
+        const db = getDb();
+        let activeTenant = sessionData.tenant;
+        let activeRole = (sessionData.role as any) || 'engineer';
+
+        // Check if client requested a specific tenant context via x-tenant-id header
+        const requestedTenantHeader = req.headers['x-tenant-id'];
+        if (requestedTenantHeader && db) {
+          const reqTenantId = parseInt(requestedTenantHeader);
+          if (!isNaN(reqTenantId)) {
+            const specificMembership = await db.query.tenantMembers.findFirst({
+              where: and(
+                eq(schema.tenantMembers.userId, sessionData.user.id),
+                eq(schema.tenantMembers.tenantId, reqTenantId)
+              ),
+              with: { tenant: true },
+            });
+            if (specificMembership && specificMembership.tenant) {
+              activeTenant = specificMembership.tenant;
+              activeRole = (specificMembership.role as any) || 'engineer';
+            }
+          }
+        }
+
         return {
           userId: sessionData.user.id,
           user: sessionData.user,
-          tenantId: sessionData.tenant?.id || null,
-          tenant: sessionData.tenant,
-          role: (sessionData.role as any) || 'engineer',
+          tenantId: activeTenant?.id || null,
+          tenant: activeTenant,
+          role: activeRole,
         };
       }
     }
@@ -610,9 +634,27 @@ async function startServer() {
         return res.status(400).json({ error: 'شماره پرونده و عنوان پروژه الزامی است.' });
       }
 
+      // Composite Tenant Integrity: Verify clientId belongs to the current tenant
+      let validatedClientId: number | null = null;
+      if (clientId) {
+        const parsedClientId = parseInt(clientId);
+        if (!isNaN(parsedClientId)) {
+          const clientBelongs = await db.query.clients.findFirst({
+            where: and(
+              eq(schema.clients.id, parsedClientId),
+              eq(schema.clients.tenantId, tenantId)
+            ),
+          });
+          if (!clientBelongs) {
+            return res.status(403).json({ error: 'کارفرمای انتخاب‌شده متعلق به سازمان جاری نیست.' });
+          }
+          validatedClientId = parsedClientId;
+        }
+      }
+
       const [newDossier] = await db.insert(schema.dossiers).values({
         tenantId,
-        clientId: clientId ? parseInt(clientId) : null,
+        clientId: validatedClientId,
         dossierNumber: dossierNumber.trim(),
         title: title.trim(),
         structuralSystem: structuralSystem?.trim() || 'قاب خمشی ویژه + مهاربند همگرا',
@@ -667,11 +709,32 @@ async function startServer() {
         notes,
       } = req.body;
 
+      let validatedClientId: number | null | undefined = undefined;
+      if (clientId !== undefined) {
+        if (clientId) {
+          const parsedClientId = parseInt(clientId);
+          if (!isNaN(parsedClientId)) {
+            const clientBelongs = await db.query.clients.findFirst({
+              where: and(
+                eq(schema.clients.id, parsedClientId),
+                eq(schema.clients.tenantId, tenantId)
+              ),
+            });
+            if (!clientBelongs) {
+              return res.status(403).json({ error: 'کارفرمای انتخاب‌شده متعلق به سازمان جاری نیست.' });
+            }
+            validatedClientId = parsedClientId;
+          }
+        } else {
+          validatedClientId = null;
+        }
+      }
+
       const [updated] = await db.update(schema.dossiers)
         .set({
           dossierNumber: dossierNumber ? dossierNumber.trim() : undefined,
           title: title ? title.trim() : undefined,
-          clientId: clientId !== undefined ? (clientId ? parseInt(clientId) : null) : undefined,
+          clientId: validatedClientId,
           structuralSystem: structuralSystem ? structuralSystem.trim() : undefined,
           location: location !== undefined ? (location ? location.trim() : null) : undefined,
           storiesCount: storiesCount ? parseInt(storiesCount) : undefined,
@@ -1096,6 +1159,24 @@ async function startServer() {
         return res.status(404).json({ error: 'کالای مدنظر در انبار این سازمان یافت نشد.' });
       }
 
+      // Composite Tenant Integrity: Verify dossierId belongs to current tenant
+      let validatedDossierId: number | null = null;
+      if (dossierId) {
+        const parsedDossierId = parseInt(dossierId);
+        if (!isNaN(parsedDossierId)) {
+          const dossierBelongs = await db.query.dossiers.findFirst({
+            where: and(
+              eq(schema.dossiers.id, parsedDossierId),
+              eq(schema.dossiers.tenantId, tenantId)
+            ),
+          });
+          if (!dossierBelongs) {
+            return res.status(403).json({ error: 'پرونده فنی انتخاب‌شده متعلق به سازمان جاری نیست.' });
+          }
+          validatedDossierId = parsedDossierId;
+        }
+      }
+
       let newQty = targetItem.quantity;
       let newReserved = targetItem.reservedQuantity;
 
@@ -1139,7 +1220,7 @@ async function startServer() {
       const [newTrans] = await db.insert(schema.inventoryTransactions).values({
         tenantId,
         itemId: targetItem.id,
-        dossierId: dossierId ? parseInt(dossierId) : null,
+        dossierId: validatedDossierId,
         type,
         quantity: parseInt(quantity),
         referenceNo: referenceNo?.trim() || null,
@@ -1150,6 +1231,877 @@ async function startServer() {
       res.status(201).json({ success: true, transaction: newTrans, item: { ...targetItem, quantity: newQty, reservedQuantity: newReserved, status: newStatus } });
     } catch (err) {
       console.error('Failed to create inventory transaction:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  // 3.7 Shop Fabrication & Work Orders Routes (ردیابی ساخت، ایستگاه‌های کارگاهی و کارت‌های قطعه)
+  app.get('/api/work-orders', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      const tenantId = authData.tenantId || 1;
+      let orders = await db.query.workOrders.findMany({
+        where: eq(schema.workOrders.tenantId, tenantId),
+        with: {
+          dossier: true,
+        },
+        orderBy: [desc(schema.workOrders.updatedAt)],
+      });
+
+      // Auto-seed initial work orders for tenant if empty
+      if (orders.length === 0) {
+        const seedOrders = [
+          {
+            tenantId,
+            orderNumber: 'WO-1403-101',
+            title: 'برش و پخ‌زنی ورق‌های پیوستگی و لچکی‌های ستون‌های طبقه اول',
+            station: 'cutting',
+            priority: 'urgent',
+            plannedWeightKg: 8500,
+            completedWeightKg: 6200,
+            partsCount: 48,
+            completedPartsCount: 36,
+            status: 'in_progress',
+            assignedLead: 'مهندس حسینی (سرپرست ایستگاه برش CNC)',
+            targetDate: new Date(Date.now() + 5 * 86400000),
+            notes: 'برش با دستگاه پلاسما CNC، کنترل زاویه پخ ۴۵ درجه جوش نفوذی کامل',
+          },
+          {
+            tenantId,
+            orderNumber: 'WO-1403-102',
+            title: 'سوراخ‌کاری ورق‌های زیرسری و روسری اتصالات فلنجی گیردار',
+            station: 'drilling',
+            priority: 'normal',
+            plannedWeightKg: 4200,
+            completedWeightKg: 4200,
+            partsCount: 64,
+            completedPartsCount: 64,
+            status: 'completed',
+            assignedLead: 'استاد مرادی (ایستگاه دریل مگنت و دریل رادیال)',
+            targetDate: new Date(Date.now() - 2 * 86400000),
+            notes: 'سوراخ استاندارد قطر ۲۷ برای پیچ‌های پرمقاومت M24 رده 10.9',
+          },
+          {
+            tenantId,
+            orderNumber: 'WO-1403-103',
+            title: 'مونتاژ تیرهای اصلی IPE 300 با ورق‌های تقویت بال و اتصالات صلب',
+            station: 'assembly',
+            priority: 'high',
+            plannedWeightKg: 14500,
+            completedWeightKg: 9800,
+            partsCount: 24,
+            completedPartsCount: 16,
+            status: 'in_progress',
+            assignedLead: 'مهندس اکبری (سرپرست خط مونتاژ شاسی و فیکسچر)',
+            targetDate: new Date(Date.now() + 8 * 86400000),
+            notes: 'کنترل دقیق خیز منفی (Camber) و هم‌محوری خط مرکزی تیرها',
+          },
+          {
+            tenantId,
+            orderNumber: 'WO-1403-104',
+            title: 'جوشکاری نفوذی شیاری CJP بال ستون‌های باکس و ورق‌های چشمه اتصال',
+            station: 'welding',
+            priority: 'urgent',
+            plannedWeightKg: 22000,
+            completedWeightKg: 15400,
+            partsCount: 18,
+            completedPartsCount: 12,
+            status: 'in_progress',
+            assignedLead: 'مهندس یوسفی (کنترل کیفی و جوش CWI)',
+            targetDate: new Date(Date.now() + 12 * 86400000),
+            notes: 'انجام پیش‌گرمایش ۱۰۰ درجه، جوش چندپاسه با الکترود E7018 و تست UT صد در صد',
+          },
+          {
+            tenantId,
+            orderNumber: 'WO-1403-105',
+            title: 'سندبلاست Sa 2.5 و اعمال رنگ لایه اول زینک ریچ اپوکسی',
+            station: 'sandblast_paint',
+            priority: 'normal',
+            plannedWeightKg: 18000,
+            completedWeightKg: 0,
+            partsCount: 20,
+            completedPartsCount: 0,
+            status: 'pending',
+            assignedLead: 'واحد سندبلاست و رنگ سالن ۴',
+            targetDate: new Date(Date.now() + 18 * 86400000),
+            notes: 'ضخامت فیلم خشک DFT لایه اول حداقل ۶۰ میکرون',
+          },
+        ];
+
+        for (const order of seedOrders) {
+          await db.insert(schema.workOrders).values(order);
+        }
+
+        orders = await db.query.workOrders.findMany({
+          where: eq(schema.workOrders.tenantId, tenantId),
+          with: {
+            dossier: true,
+          },
+          orderBy: [desc(schema.workOrders.updatedAt)],
+        });
+      }
+
+      res.json(orders);
+    } catch (err) {
+      console.error('Failed to fetch work orders:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.post('/api/work-orders', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'کاربران مشاهده‌گر دسترسی ثبت دستور کار جدید ندارند.' });
+      }
+
+      const tenantId = authData.tenantId || 1;
+      const {
+        orderNumber,
+        title,
+        dossierId,
+        station,
+        priority,
+        plannedWeightKg,
+        completedWeightKg,
+        partsCount,
+        completedPartsCount,
+        status,
+        assignedLead,
+        targetDate,
+        notes,
+      } = req.body;
+
+      if (!orderNumber || !title) {
+        return res.status(400).json({ error: 'شماره دستور کار و عنوان الزامی است.' });
+      }
+
+      // Composite Tenant Integrity: Verify dossierId belongs to current tenant
+      let validatedDossierId: number | null = null;
+      if (dossierId) {
+        const parsedDossierId = parseInt(dossierId);
+        if (!isNaN(parsedDossierId)) {
+          const dossierBelongs = await db.query.dossiers.findFirst({
+            where: and(
+              eq(schema.dossiers.id, parsedDossierId),
+              eq(schema.dossiers.tenantId, tenantId)
+            ),
+          });
+          if (!dossierBelongs) {
+            return res.status(403).json({ error: 'پرونده فنی انتخاب‌شده متعلق به این سازمان نیست.' });
+          }
+          validatedDossierId = parsedDossierId;
+        }
+      }
+
+      const [newOrder] = await db.insert(schema.workOrders).values({
+        tenantId,
+        orderNumber: orderNumber.trim().toUpperCase(),
+        title: title.trim(),
+        dossierId: validatedDossierId,
+        station: station || 'cutting',
+        priority: priority || 'normal',
+        plannedWeightKg: plannedWeightKg ? parseInt(plannedWeightKg) : 0,
+        completedWeightKg: completedWeightKg ? parseInt(completedWeightKg) : 0,
+        partsCount: partsCount ? parseInt(partsCount) : 1,
+        completedPartsCount: completedPartsCount ? parseInt(completedPartsCount) : 0,
+        status: status || 'pending',
+        assignedLead: assignedLead?.trim() || null,
+        targetDate: targetDate ? new Date(targetDate) : null,
+        notes: notes?.trim() || null,
+      }).returning();
+
+      res.status(201).json({ success: true, workOrder: newOrder });
+    } catch (err) {
+      console.error('Failed to create work order:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.put('/api/work-orders/:id', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ error: 'شناسه دستور کار نامعتبر است.' });
+
+      const tenantId = authData.tenantId || 1;
+      const {
+        orderNumber,
+        title,
+        dossierId,
+        station,
+        priority,
+        plannedWeightKg,
+        completedWeightKg,
+        partsCount,
+        completedPartsCount,
+        status,
+        assignedLead,
+        targetDate,
+        notes,
+      } = req.body;
+
+      const [updated] = await db.update(schema.workOrders)
+        .set({
+          orderNumber: orderNumber ? orderNumber.trim().toUpperCase() : undefined,
+          title: title ? title.trim() : undefined,
+          dossierId: dossierId !== undefined ? (dossierId ? parseInt(dossierId) : null) : undefined,
+          station: station || undefined,
+          priority: priority || undefined,
+          plannedWeightKg: plannedWeightKg !== undefined ? parseInt(plannedWeightKg) : undefined,
+          completedWeightKg: completedWeightKg !== undefined ? parseInt(completedWeightKg) : undefined,
+          partsCount: partsCount !== undefined ? parseInt(partsCount) : undefined,
+          completedPartsCount: completedPartsCount !== undefined ? parseInt(completedPartsCount) : undefined,
+          status: status || undefined,
+          assignedLead: assignedLead !== undefined ? (assignedLead ? assignedLead.trim() : null) : undefined,
+          targetDate: targetDate ? new Date(targetDate) : undefined,
+          notes: notes !== undefined ? (notes ? notes.trim() : null) : undefined,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(schema.workOrders.id, orderId), eq(schema.workOrders.tenantId, tenantId)))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ error: 'دستور کار یافت نشد.' });
+      }
+
+      res.json({ success: true, workOrder: updated });
+    } catch (err) {
+      console.error('Failed to update work order:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.delete('/api/work-orders/:id', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role !== 'owner' && authData.role !== 'admin') {
+        return res.status(403).json({ error: 'تنها مدیران کارخانه اجازه حذف دستور کار را دارند.' });
+      }
+
+      const orderId = parseInt(req.params.id);
+      if (isNaN(orderId)) return res.status(400).json({ error: 'شناسه نامعتبر' });
+
+      const tenantId = authData.tenantId || 1;
+      await db.delete(schema.workOrders)
+        .where(and(eq(schema.workOrders.id, orderId), eq(schema.workOrders.tenantId, tenantId)));
+
+      res.json({ success: true, message: 'دستور کار حذف شد.' });
+    } catch (err) {
+      console.error('Failed to delete work order:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  // 3.8 Invoicing & Progress Claims Routes (صورت‌وضعیت‌های کارکرد ساخت و پیش‌فاکتورها)
+  app.get('/api/invoices', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      const tenantId = authData.tenantId || 1;
+      let invs = await db.query.invoices.findMany({
+        where: eq(schema.invoices.tenantId, tenantId),
+        with: {
+          dossier: true,
+          client: true,
+        },
+        orderBy: [desc(schema.invoices.updatedAt)],
+      });
+
+      // Auto-seed sample invoices for tenant if empty
+      if (invs.length === 0) {
+        const seedInvoices = [
+          {
+            tenantId,
+            invoiceNumber: 'INV-1403-501',
+            title: 'صورت‌وضعیت کارکرد موقت شماره ۱ - ساخت و مونتاژ اسکلت فلزی پروژه آسمان',
+            type: 'progress_claim',
+            totalAmount: '4250000000',
+            currency: 'IRR',
+            tonnageBilled: 85,
+            status: 'approved',
+            issueDate: new Date(Date.now() - 10 * 86400000),
+            dueDate: new Date(Date.now() + 20 * 86400000),
+            itemsList: [
+              { desc: 'برش، سوراخ‌کاری و مونتاژ ستون‌های مقطع باکس با ورق St52', qty: 45, unit: 'ton', unitPrice: '28000000', total: '1260000000' },
+              { desc: 'ساخت و جوشکاری نفوذی تیرهای صلب گیردار WUF-W با پلیت تقویتی', qty: 30, unit: 'ton', unitPrice: '31000000', total: '930000000' },
+              { desc: 'سندبلاست درجه Sa2.5 و رنگ‌آمیزی اپوکسی دوجزئی زینک ریچ', qty: 1850, unit: 'sqm', unitPrice: '520000', total: '962000000' },
+              { desc: 'تأمین و نصب پیچ‌های پرمقاومت اصطکاکی M24 رده 10.9', qty: 1800, unit: 'pcs', unitPrice: '220000', total: '396000000' },
+            ],
+            notes: 'تأییدیه کنترل کیفی NDT ناظر سازه پیوست گردیده است.',
+          },
+          {
+            tenantId,
+            invoiceNumber: 'PRO-1403-102',
+            title: 'پیش‌فاکتور ساخت و نصب اتصالات پای‌ستون و اسکلت سوله کاسپین',
+            type: 'proforma',
+            totalAmount: '2800000000',
+            currency: 'IRR',
+            tonnageBilled: 60,
+            status: 'submitted',
+            issueDate: new Date(Date.now() - 3 * 86400000),
+            dueDate: new Date(Date.now() + 15 * 86400000),
+            itemsList: [
+              { desc: 'ساخت و تحویل شابلون و انکربولت‌های فونداسیون F1554', qty: 48, unit: 'pcs', unitPrice: '4500000', total: '216000000' },
+              { desc: 'ساخت بیس‌پلیت‌ها با ورق ضخامت ۳۰ میلی‌متر و لچکی‌ها', qty: 12, unit: 'ton', unitPrice: '32000000', total: '384000000' },
+              { desc: 'ساخت قاب‌های شیبدار سوله دهانه ۳۶ متر', qty: 48, unit: 'ton', unitPrice: '29000000', total: '1392000000' },
+            ],
+            notes: 'پیش‌پرداخت ۵۰ درصد در زمان عقد قرارداد، الباقی بر اساس صورت‌وضعیت‌های کارکرد.',
+          },
+        ];
+
+        for (const inv of seedInvoices) {
+          await db.insert(schema.invoices).values(inv);
+        }
+
+        invs = await db.query.invoices.findMany({
+          where: eq(schema.invoices.tenantId, tenantId),
+          with: {
+            dossier: true,
+            client: true,
+          },
+          orderBy: [desc(schema.invoices.updatedAt)],
+        });
+      }
+
+      res.json(invs);
+    } catch (err) {
+      console.error('Failed to fetch invoices:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.post('/api/invoices', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'Forbidden: Viewers cannot create invoices' });
+      }
+
+      const tenantId = authData.tenantId || 1;
+      const {
+        invoiceNumber,
+        title,
+        dossierId,
+        clientId,
+        type,
+        totalAmount,
+        currency,
+        tonnageBilled,
+        status,
+        issueDate,
+        dueDate,
+        itemsList,
+        notes,
+      } = req.body;
+
+      if (!invoiceNumber || !title || !totalAmount) {
+        return res.status(400).json({ error: 'شماره فاکتور، عنوان و مبلغ کل الزامی است.' });
+      }
+
+      // Composite Tenant Integrity: Verify dossierId belongs to current tenant
+      let validatedDossierId: number | null = null;
+      if (dossierId) {
+        const parsedDossierId = parseInt(dossierId);
+        if (!isNaN(parsedDossierId)) {
+          const dossierBelongs = await db.query.dossiers.findFirst({
+            where: and(
+              eq(schema.dossiers.id, parsedDossierId),
+              eq(schema.dossiers.tenantId, tenantId)
+            ),
+          });
+          if (!dossierBelongs) {
+            return res.status(403).json({ error: 'پرونده فنی انتخاب‌شده متعلق به این سازمان نیست.' });
+          }
+          validatedDossierId = parsedDossierId;
+        }
+      }
+
+      // Composite Tenant Integrity: Verify clientId belongs to current tenant
+      let validatedClientId: number | null = null;
+      if (clientId) {
+        const parsedClientId = parseInt(clientId);
+        if (!isNaN(parsedClientId)) {
+          const clientBelongs = await db.query.clients.findFirst({
+            where: and(
+              eq(schema.clients.id, parsedClientId),
+              eq(schema.clients.tenantId, tenantId)
+            ),
+          });
+          if (!clientBelongs) {
+            return res.status(403).json({ error: 'کارفرمای انتخاب‌شده متعلق به این سازمان نیست.' });
+          }
+          validatedClientId = parsedClientId;
+        }
+      }
+
+      const [newInv] = await db.insert(schema.invoices).values({
+        tenantId,
+        invoiceNumber: invoiceNumber.trim().toUpperCase(),
+        title: title.trim(),
+        dossierId: validatedDossierId,
+        clientId: validatedClientId,
+        type: type || 'progress_claim',
+        totalAmount: String(totalAmount),
+        currency: currency || 'IRR',
+        tonnageBilled: tonnageBilled ? parseInt(tonnageBilled) : 0,
+        status: status || 'draft',
+        issueDate: issueDate ? new Date(issueDate) : new Date(),
+        dueDate: dueDate ? new Date(dueDate) : null,
+        itemsList: itemsList || null,
+        notes: notes?.trim() || null,
+      }).returning();
+
+      res.status(201).json({ success: true, invoice: newInv });
+    } catch (err) {
+      console.error('Failed to create invoice:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.put('/api/invoices/:id', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+
+      const invoiceId = parseInt(req.params.id);
+      if (isNaN(invoiceId)) return res.status(400).json({ error: 'شناسه نامعتبر صورت‌وضعیت' });
+
+      const tenantId = authData.tenantId || 1;
+      const {
+        invoiceNumber,
+        title,
+        dossierId,
+        clientId,
+        type,
+        totalAmount,
+        currency,
+        tonnageBilled,
+        status,
+        issueDate,
+        dueDate,
+        itemsList,
+        notes,
+      } = req.body;
+
+      const [updated] = await db.update(schema.invoices)
+        .set({
+          invoiceNumber: invoiceNumber ? invoiceNumber.trim().toUpperCase() : undefined,
+          title: title ? title.trim() : undefined,
+          dossierId: dossierId !== undefined ? (dossierId ? parseInt(dossierId) : null) : undefined,
+          clientId: clientId !== undefined ? (clientId ? parseInt(clientId) : null) : undefined,
+          type: type || undefined,
+          totalAmount: totalAmount !== undefined ? String(totalAmount) : undefined,
+          currency: currency || undefined,
+          tonnageBilled: tonnageBilled !== undefined ? parseInt(tonnageBilled) : undefined,
+          status: status || undefined,
+          issueDate: issueDate ? new Date(issueDate) : undefined,
+          dueDate: dueDate ? new Date(dueDate) : undefined,
+          itemsList: itemsList !== undefined ? itemsList : undefined,
+          notes: notes !== undefined ? (notes ? notes.trim() : null) : undefined,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(schema.invoices.id, invoiceId), eq(schema.invoices.tenantId, tenantId)))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ error: 'صورت‌وضعیت یافت نشد.' });
+      }
+
+      res.json({ success: true, invoice: updated });
+    } catch (err) {
+      console.error('Failed to update invoice:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.delete('/api/invoices/:id', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role !== 'owner' && authData.role !== 'admin') {
+        return res.status(403).json({ error: 'تنها مدیران کارخانه اجازه حذف اسناد مالی را دارند.' });
+      }
+
+      const invoiceId = parseInt(req.params.id);
+      if (isNaN(invoiceId)) return res.status(400).json({ error: 'شناسه نامعتبر' });
+
+      const tenantId = authData.tenantId || 1;
+      await db.delete(schema.invoices)
+        .where(and(eq(schema.invoices.id, invoiceId), eq(schema.invoices.tenantId, tenantId)));
+
+      res.json({ success: true, message: 'صورت‌وضعیت مالی با موفقیت حذف شد.' });
+    } catch (err) {
+      console.error('Failed to delete invoice:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  // 3.9 Site & Quality Inspections Routes (کنترل کیفیت، تست‌های غیرمخرب NDT و بازرسی نصب سازه)
+  app.get('/api/inspections', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      const tenantId = authData.tenantId || 1;
+      let records = await db.query.siteInspections.findMany({
+        where: eq(schema.siteInspections.tenantId, tenantId),
+        with: {
+          dossier: true,
+          workOrder: true,
+        },
+        orderBy: [desc(schema.siteInspections.updatedAt)],
+      });
+
+      // Auto-seed sample QA/QC inspection records for tenant if empty
+      if (records.length === 0) {
+        const seedInspections = [
+          {
+            tenantId,
+            inspectionNumber: 'QC-1403-801',
+            title: 'بازرسی چشمی (VT) و ابعادی مونتاژ قطعات ستون باکس و ورق‌های پیوستگی',
+            inspectionType: 'visual_vt',
+            location: 'workshop',
+            inspectorName: 'مهندس رضایی (سطح II بازرسی جوش ASNT)',
+            inspectorOrg: 'واحد کنترل کیفیت (QC) کارخانه',
+            licenseNumber: 'ASNT-VT-84920',
+            status: 'passed',
+            checklist: {
+              profilesMatch: true,
+              weldPrepBevel: true,
+              rootGapWithinTolerance: true,
+              surfaceCleaning: true,
+              tackWeldsQuality: true
+            },
+            defectsSummary: 'تمامی قطعات مطابق نقشه‌های شاپ‌دراویینگ تراز و مونتاژ شده‌اند. پخ ۴۵ درجه استاندارد است.',
+            digitalHash: 'SHA256:7a9f82d1c4e9b88301fa62b084920eef91823019',
+            notes: 'مجوز انتقال به ایستگاه جوشکاری اتوماتیک زیرپودری (SAW) صادر گردید.',
+          },
+          {
+            tenantId,
+            inspectionNumber: 'QC-1403-802',
+            title: 'تست التراسونیک (UT) جوش نفوذی کامل (CJP) اتصال فلنجی گیردار تیر به ستون',
+            inspectionType: 'ultrasonic_ut',
+            location: 'workshop',
+            inspectorName: 'مهندس صادقی (سطح III آزمون‌های غیرمخرب)',
+            inspectorOrg: 'شرکت مهندسی بازرسی کاوشگران جوش سازه',
+            licenseNumber: 'NDT-UT-55219',
+            status: 'passed',
+            checklist: {
+              calibrationEcho: true,
+              straightBeamScanning: true,
+              angleBeamScanning45: true,
+              angleBeamScanning60: true,
+              angleBeamScanning70: true,
+              noPlanarDefects: true
+            },
+            defectsSummary: 'هیچ‌گونه نشانه خطی، ترک (Crack) یا عدم ذوب ریشه (Lack of Fusion) طبق استاندارد AWS D1.1 مشاهده نشد.',
+            digitalHash: 'SHA256:3e218cb74a019ff8820c71a3992149bfe38201a4',
+            notes: 'کیفیت جوش نفوذی کامل اتصال گیردار در کلاس A تایید گردید.',
+          },
+          {
+            tenantId,
+            inspectionNumber: 'QC-1403-803',
+            title: 'کنترل پیش‌تنیدگی و تست گشتاور (Torque Test) پیچ‌های پرمقاومت M24 رده 10.9',
+            inspectionType: 'torque_test',
+            location: 'site_erection',
+            inspectorName: 'مهندس کامرانی (ناظر مقیم سازه)',
+            inspectorOrg: 'مهندسین مشاور سازه‌گستر پایدار',
+            licenseNumber: 'ENG-NEZAM-48201',
+            status: 'conditional',
+            checklist: {
+              boltGradeVerified: true,
+              hardenedWashersUsed: true,
+              torqueWrenchCalibrated: true,
+              snugTightAchieved: true,
+              finalTorqueMet: false
+            },
+            defectsSummary: 'از ۳۶ عدد پیچ اتصال تیر قاب ۲ در تراز طبقه دوم، ۴ عدد پیچ به گشتاور حداقل ۸۵۰ نیوتن‌متر نرسیده بودند.',
+            reinspectionDate: new Date(Date.now() + 2 * 86400000),
+            digitalHash: 'SHA256:88fa2901c27e8b91230bf91a82746193048201ef',
+            notes: 'دستور آچارکشی مجدد با ترکمتر کالیبره صادر شد. پس از سفت‌کاری نهایی بازرسی مجدد الزامی است.',
+          },
+          {
+            tenantId,
+            inspectionNumber: 'QC-1403-804',
+            title: 'کنترل شاقولی ستون‌ها و رواداری‌های نصب سازه طبق AISC 303 Code of Standard Practice',
+            inspectionType: 'erection_plumb',
+            location: 'site_erection',
+            inspectorName: 'مهندس یوسفی (نقشه‌بردار و ناظر نصب)',
+            inspectorOrg: 'تیم کنترل نصب و مونتاژ کارگاهی',
+            licenseNumber: 'MAP-SURV-30114',
+            status: 'passed',
+            checklist: {
+              columnPlumbnessWithinL500: true,
+              basePlateLevelChecked: true,
+              beamSweepWithinTolerance: true,
+              expansionJointGapVerified: true
+            },
+            defectsSummary: 'حداکثر انحراف شاقولی ستون C3 برابر ۸ میلی‌متر در ارتفاع ۱۲ متر ثبت شد که کمتر از رواداری مجاز ۲۴ میلی‌متر است.',
+            digitalHash: 'SHA256:d48102fae9102c4889201bc6784910ef73910284',
+            notes: 'پایداری جانبی سازه، بادبندها و تراز سقف‌ها مورد تایید نهایی قرار گرفت.',
+          },
+        ];
+
+        for (const item of seedInspections) {
+          await db.insert(schema.siteInspections).values(item);
+        }
+
+        records = await db.query.siteInspections.findMany({
+          where: eq(schema.siteInspections.tenantId, tenantId),
+          with: {
+            dossier: true,
+            workOrder: true,
+          },
+          orderBy: [desc(schema.siteInspections.updatedAt)],
+        });
+      }
+
+      res.json(records);
+    } catch (err) {
+      console.error('Failed to fetch site inspections:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.post('/api/inspections', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'Forbidden: Viewers cannot create inspection reports' });
+      }
+
+      const tenantId = authData.tenantId || 1;
+      const {
+        inspectionNumber,
+        title,
+        dossierId,
+        workOrderId,
+        inspectionType,
+        location,
+        inspectorName,
+        inspectorOrg,
+        licenseNumber,
+        status,
+        checklist,
+        defectsSummary,
+        reinspectionDate,
+        notes,
+      } = req.body;
+
+      if (!inspectionNumber || !title || !inspectorName) {
+        return res.status(400).json({ error: 'شماره بازرسی، عنوان گزارش و نام بازرس الزامی است.' });
+      }
+
+      // Composite Tenant Integrity: Verify dossierId belongs to current tenant
+      let validatedDossierId: number | null = null;
+      if (dossierId) {
+        const parsedDossierId = parseInt(dossierId);
+        if (!isNaN(parsedDossierId)) {
+          const dossierBelongs = await db.query.dossiers.findFirst({
+            where: and(
+              eq(schema.dossiers.id, parsedDossierId),
+              eq(schema.dossiers.tenantId, tenantId)
+            ),
+          });
+          if (!dossierBelongs) {
+            return res.status(403).json({ error: 'پرونده فنی انتخاب‌شده متعلق به این سازمان نیست.' });
+          }
+          validatedDossierId = parsedDossierId;
+        }
+      }
+
+      // Composite Tenant Integrity: Verify workOrderId belongs to current tenant
+      let validatedWorkOrderId: number | null = null;
+      if (workOrderId) {
+        const parsedWorkOrderId = parseInt(workOrderId);
+        if (!isNaN(parsedWorkOrderId)) {
+          const workOrderBelongs = await db.query.workOrders.findFirst({
+            where: and(
+              eq(schema.workOrders.id, parsedWorkOrderId),
+              eq(schema.workOrders.tenantId, tenantId)
+            ),
+          });
+          if (!workOrderBelongs) {
+            return res.status(403).json({ error: 'دستور کار انتخاب‌شده متعلق به این سازمان نیست.' });
+          }
+          validatedWorkOrderId = parsedWorkOrderId;
+        }
+      }
+
+      // Generate verification digital cryptographic stamp
+      const hashContent = `${tenantId}:${inspectionNumber}:${inspectorName}:${Date.now()}`;
+      const digitalHash = 'SHA256:' + crypto.createHash('sha256').update(hashContent).digest('hex').substring(0, 40);
+
+      const [newInspection] = await db.insert(schema.siteInspections).values({
+        tenantId,
+        inspectionNumber: inspectionNumber.trim().toUpperCase(),
+        title: title.trim(),
+        dossierId: validatedDossierId,
+        workOrderId: validatedWorkOrderId,
+        inspectionType: inspectionType || 'visual_vt',
+        location: location || 'workshop',
+        inspectorName: inspectorName.trim(),
+        inspectorOrg: inspectorOrg?.trim() || null,
+        licenseNumber: licenseNumber?.trim() || null,
+        status: status || 'passed',
+        checklist: checklist || null,
+        defectsSummary: defectsSummary?.trim() || null,
+        reinspectionDate: reinspectionDate ? new Date(reinspectionDate) : null,
+        signedOffAt: new Date(),
+        digitalHash,
+        notes: notes?.trim() || null,
+      }).returning();
+
+      res.status(201).json({ success: true, inspection: newInspection });
+    } catch (err: any) {
+      console.error('Failed to create site inspection:', err);
+      if (err?.code === '23505') {
+        return res.status(409).json({ error: 'گزارش بازرسی با این شماره از پیش ثبت شده است.' });
+      }
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.put('/api/inspections/:id', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'Forbidden: Viewers cannot edit inspections' });
+      }
+
+      const inspectionId = parseInt(req.params.id);
+      if (isNaN(inspectionId)) return res.status(400).json({ error: 'شناسه نامعتبر است.' });
+
+      const tenantId = authData.tenantId || 1;
+      const {
+        inspectionNumber,
+        title,
+        dossierId,
+        workOrderId,
+        inspectionType,
+        location,
+        inspectorName,
+        inspectorOrg,
+        licenseNumber,
+        status,
+        checklist,
+        defectsSummary,
+        reinspectionDate,
+        notes,
+      } = req.body;
+
+      const [updated] = await db.update(schema.siteInspections)
+        .set({
+          inspectionNumber: inspectionNumber ? inspectionNumber.trim().toUpperCase() : undefined,
+          title: title ? title.trim() : undefined,
+          dossierId: dossierId !== undefined ? (dossierId ? parseInt(dossierId) : null) : undefined,
+          workOrderId: workOrderId !== undefined ? (workOrderId ? parseInt(workOrderId) : null) : undefined,
+          inspectionType: inspectionType || undefined,
+          location: location || undefined,
+          inspectorName: inspectorName ? inspectorName.trim() : undefined,
+          inspectorOrg: inspectorOrg !== undefined ? (inspectorOrg ? inspectorOrg.trim() : null) : undefined,
+          licenseNumber: licenseNumber !== undefined ? (licenseNumber ? licenseNumber.trim() : null) : undefined,
+          status: status || undefined,
+          checklist: checklist !== undefined ? checklist : undefined,
+          defectsSummary: defectsSummary !== undefined ? (defectsSummary ? defectsSummary.trim() : null) : undefined,
+          reinspectionDate: reinspectionDate ? new Date(reinspectionDate) : undefined,
+          notes: notes !== undefined ? (notes ? notes.trim() : null) : undefined,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(schema.siteInspections.id, inspectionId), eq(schema.siteInspections.tenantId, tenantId)))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ error: 'گزارش بازرسی یافت نشد.' });
+      }
+
+      res.json({ success: true, inspection: updated });
+    } catch (err) {
+      console.error('Failed to update inspection:', err);
+      res.status(500).json({ error: sanitizeClientError(err) });
+    }
+  });
+
+  app.delete('/api/inspections/:id', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not available' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) return res.status(401).json({ error: 'Authentication required' });
+
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'تنها مهندسان و مدیران اجازه ابطال گزارش‌های بازرسی را دارند.' });
+      }
+
+      const inspectionId = parseInt(req.params.id);
+      if (isNaN(inspectionId)) return res.status(400).json({ error: 'شناسه نامعتبر' });
+
+      const tenantId = authData.tenantId || 1;
+      await db.delete(schema.siteInspections)
+        .where(and(eq(schema.siteInspections.id, inspectionId), eq(schema.siteInspections.tenantId, tenantId)));
+
+      res.json({ success: true, message: 'گزارش بازرسی با موفقیت حذف شد.' });
+    } catch (err) {
+      console.error('Failed to delete inspection:', err);
       res.status(500).json({ error: sanitizeClientError(err) });
     }
   });

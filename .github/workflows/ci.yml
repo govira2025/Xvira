@@ -44,7 +44,8 @@ jobs:
         run: npm run build
 
       - name: 8. Database Migration Check
-        run: npx drizzle-kit check || echo "Migration check complete"
+        run: npx drizzle-kit check
 
       - name: 9. Security Scan (Dependencies Audit)
-        run: npm audit --audit-level=high || true
+        run: npm audit --audit-level=critical
+

@@ -222,6 +222,95 @@ export const inventoryTransactions = pgTable('inventory_transactions', {
   index('idx_inv_trans_dossier_id').on(table.dossierId),
 ]);
 
+/**
+ * 12. Work Orders Table (دستور کارهای ساخت اسکلت فولادی، ردیابی پارت‌ها و ایستگاه‌های کارگاهی)
+ */
+export const workOrders = pgTable('work_orders', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
+  dossierId: integer('dossier_id').references(() => dossiers.id, { onDelete: 'set null' }),
+  orderNumber: varchar('order_number', { length: 100 }).notNull(), // e.g. "WO-1403-101"
+  title: varchar('title', { length: 255 }).notNull(),
+  station: varchar('station', { length: 50 }).default('cutting').notNull(), // 'cutting' | 'drilling' | 'assembly' | 'welding' | 'sandblast_paint' | 'qc_inspection' | 'ready_dispatch'
+  priority: varchar('priority', { length: 50 }).default('normal').notNull(), // 'normal' | 'high' | 'urgent'
+  plannedWeightKg: integer('planned_weight_kg').default(0).notNull(),
+  completedWeightKg: integer('completed_weight_kg').default(0).notNull(),
+  partsCount: integer('parts_count').default(1).notNull(),
+  completedPartsCount: integer('completed_parts_count').default(0).notNull(),
+  status: varchar('status', { length: 50 }).default('pending').notNull(), // 'pending' | 'in_progress' | 'completed' | 'on_hold'
+  assignedLead: varchar('assigned_lead', { length: 255 }),
+  targetDate: timestamp('target_date'),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('uq_work_order_tenant').on(table.tenantId, table.orderNumber),
+  index('idx_work_orders_tenant_id').on(table.tenantId),
+  index('idx_work_orders_dossier_id').on(table.dossierId),
+  index('idx_work_orders_station').on(table.station),
+]);
+
+/**
+ * 13. Invoices Table (صورت‌وضعیت‌های کارکرد ساخت، پیش‌فاکتورها و تسویه‌حساب‌های مالی کارفرما)
+ */
+export const invoices = pgTable('invoices', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
+  dossierId: integer('dossier_id').references(() => dossiers.id, { onDelete: 'set null' }),
+  clientId: integer('client_id').references(() => clients.id, { onDelete: 'set null' }),
+  invoiceNumber: varchar('invoice_number', { length: 100 }).notNull(), // e.g. "INV-1403-501"
+  title: varchar('title', { length: 255 }).notNull(),
+  type: varchar('type', { length: 50 }).default('progress_claim').notNull(), // 'progress_claim' | 'proforma' | 'final'
+  totalAmount: varchar('total_amount', { length: 100 }).notNull(),
+  currency: varchar('currency', { length: 20 }).default('IRR').notNull(),
+  tonnageBilled: integer('tonnage_billed').default(0),
+  status: varchar('status', { length: 50 }).default('draft').notNull(), // 'draft' | 'submitted' | 'approved' | 'paid' | 'rejected'
+  issueDate: timestamp('issue_date').defaultNow().notNull(),
+  dueDate: timestamp('due_date'),
+  itemsList: jsonb('items_list'),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('uq_invoice_number_tenant').on(table.tenantId, table.invoiceNumber),
+  index('idx_invoices_tenant_id').on(table.tenantId),
+  index('idx_invoices_dossier_id').on(table.dossierId),
+  index('idx_invoices_client_id').on(table.clientId),
+]);
+
+/**
+ * 14. Site & Workshop Quality Inspections Table (کنترل کیفیت، تست‌های غیرمخرب جوش NDT و بازرسی نصب سازه)
+ */
+export const siteInspections = pgTable('site_inspections', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
+  dossierId: integer('dossier_id').references(() => dossiers.id, { onDelete: 'set null' }),
+  workOrderId: integer('work_order_id').references(() => workOrders.id, { onDelete: 'set null' }),
+  inspectionNumber: varchar('inspection_number', { length: 100 }).notNull(), // e.g. "QC-1403-801"
+  title: varchar('title', { length: 255 }).notNull(),
+  inspectionType: varchar('inspection_type', { length: 50 }).default('visual_vt').notNull(), // 'visual_vt' | 'ultrasonic_ut' | 'penetrant_pt' | 'magnetic_mt' | 'torque_test' | 'erection_plumb' | 'paint_dft' | 'dimensional'
+  location: varchar('location', { length: 150 }).default('workshop').notNull(), // 'workshop' | 'site_erection'
+  inspectorName: varchar('inspector_name', { length: 255 }).notNull(),
+  inspectorOrg: varchar('inspector_org', { length: 255 }),
+  licenseNumber: varchar('license_number', { length: 100 }),
+  status: varchar('status', { length: 50 }).default('passed').notNull(), // 'passed' | 'conditional' | 'rejected'
+  checklist: jsonb('checklist'),
+  defectsSummary: text('defects_summary'),
+  reinspectionDate: timestamp('reinspection_date'),
+  signedOffAt: timestamp('signed_off_at').defaultNow().notNull(),
+  digitalHash: varchar('digital_hash', { length: 128 }),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('uq_inspection_number_tenant').on(table.tenantId, table.inspectionNumber),
+  index('idx_inspections_tenant_id').on(table.tenantId),
+  index('idx_inspections_dossier_id').on(table.dossierId),
+  index('idx_inspections_work_order_id').on(table.workOrderId),
+  index('idx_inspections_type').on(table.inspectionType),
+  index('idx_inspections_status').on(table.status),
+]);
+
 // ==========================================
 // Drizzle Relations Definitions
 // ==========================================
@@ -261,6 +350,9 @@ export const tenantsRelations = relations(tenants, ({ one, many }) => ({
   dossiers: many(dossiers),
   inventoryItems: many(inventoryItems),
   inventoryTransactions: many(inventoryTransactions),
+  workOrders: many(workOrders),
+  invoices: many(invoices),
+  siteInspections: many(siteInspections),
 }));
 
 export const tenantMembersRelations = relations(tenantMembers, ({ one }) => ({
@@ -291,6 +383,7 @@ export const clientsRelations = relations(clients, ({ one, many }) => ({
     references: [tenants.id],
   }),
   dossiers: many(dossiers),
+  invoices: many(invoices),
 }));
 
 export const dossiersRelations = relations(dossiers, ({ one, many }) => ({
@@ -313,6 +406,9 @@ export const dossiersRelations = relations(dossiers, ({ one, many }) => ({
     relationName: 'reviewer',
   }),
   inventoryAllocations: many(inventoryTransactions),
+  workOrders: many(workOrders),
+  invoices: many(invoices),
+  siteInspections: many(siteInspections),
 }));
 
 export const inventoryItemsRelations = relations(inventoryItems, ({ one, many }) => ({
@@ -339,6 +435,48 @@ export const inventoryTransactionsRelations = relations(inventoryTransactions, (
   operator: one(users, {
     fields: [inventoryTransactions.performedBy],
     references: [users.id],
+  }),
+}));
+
+export const workOrdersRelations = relations(workOrders, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [workOrders.tenantId],
+    references: [tenants.id],
+  }),
+  dossier: one(dossiers, {
+    fields: [workOrders.dossierId],
+    references: [dossiers.id],
+  }),
+  siteInspections: many(siteInspections),
+}));
+
+export const invoicesRelations = relations(invoices, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [invoices.tenantId],
+    references: [tenants.id],
+  }),
+  dossier: one(dossiers, {
+    fields: [invoices.dossierId],
+    references: [dossiers.id],
+  }),
+  client: one(clients, {
+    fields: [invoices.clientId],
+    references: [clients.id],
+  }),
+}));
+
+export const siteInspectionsRelations = relations(siteInspections, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [siteInspections.tenantId],
+    references: [tenants.id],
+  }),
+  dossier: one(dossiers, {
+    fields: [siteInspections.dossierId],
+    references: [dossiers.id],
+  }),
+  workOrder: one(workOrders, {
+    fields: [siteInspections.workOrderId],
+    references: [workOrders.id],
   }),
 }));
 

@@ -25,16 +25,16 @@ export function getCorsOrigin(origin: string | null | undefined, allowedOriginsE
     return origin;
   }
 
-  // Check subdomains for *.run.app or *.pages.dev if explicitly trusted
+  // Check subdomains for preview/dev deployments only when non-production or explicitly allowlisted
   try {
     const parsed = new URL(origin);
     const hostname = parsed.hostname;
+    const isDevEnv = process.env.NODE_ENV !== 'production';
+
     if (
-      hostname.endsWith('.europe-west2.run.app') ||
-      hostname.endsWith('.run.app') ||
-      hostname.endsWith('.pages.dev') ||
       hostname === 'localhost' ||
-      hostname === '127.0.0.1'
+      hostname === '127.0.0.1' ||
+      (isDevEnv && (hostname.endsWith('.europe-west2.run.app') || hostname.endsWith('.run.app') || hostname.endsWith('.pages.dev')))
     ) {
       return origin;
     }
@@ -133,6 +133,45 @@ export function canAccessProject(
  * Zod validation schema for creating a project.
  * Restricts SVG size (< 500KB) and validates payload structure.
  */
+/**
+ * Comprehensive SVG sanitization to eliminate XSS, remote entity injection,
+ * inline script execution, foreignObjects, and event handlers.
+ */
+export function isSafeSvg(svg: string): boolean {
+  if (!svg) return true;
+  const lower = svg.toLowerCase();
+
+  // Disallow active scripting tags & XML entities
+  const forbiddenTags = [
+    /<script\b/i,
+    /<iframe\b/i,
+    /<object\b/i,
+    /<embed\b/i,
+    /<foreignobject\b/i,
+    /<applet\b/i,
+    /<meta\b/i,
+    /<link\b/i,
+    /<!entity\b/i,
+    /<!doctype\b/i,
+  ];
+
+  for (const pattern of forbiddenTags) {
+    if (pattern.test(lower)) return false;
+  }
+
+  // Disallow any inline event handlers (onload, onerror, onclick, onmouseover, etc.)
+  if (/on[a-z]+\s*=/i.test(lower)) {
+    return false;
+  }
+
+  // Disallow javascript/vbscript/data URLs in attributes (href, src, xlink:href)
+  if (/(href|src|xlink:href)\s*=\s*['"]?\s*(javascript|vbscript|data:text\/html)/i.test(lower)) {
+    return false;
+  }
+
+  return true;
+}
+
 export const CreateProjectSchema = z.object({
   name: z.string().trim().min(1, 'Project name is required').max(255, 'Project name too long'),
   connectionType: z.string().trim().min(1).max(100),
@@ -147,15 +186,7 @@ export const CreateProjectSchema = z.object({
   }, { message: 'Input data payload exceeds 2MB limit or is malformed' }),
   thumbnailSvg: z.string()
     .max(500 * 1024, 'SVG thumbnail exceeds 500KB size limit')
-    .refine(svg => {
-      if (!svg) return true;
-      // Basic SVG sanitization: check for dangerous tags
-      const lower = svg.toLowerCase();
-      if (lower.includes('<script') || lower.includes('javascript:') || lower.includes('onload=') || lower.includes('onerror=')) {
-        return false;
-      }
-      return true;
-    }, { message: 'SVG contains disallowed script or event handler elements' })
+    .refine(svg => !svg || isSafeSvg(svg), { message: 'SVG contains disallowed script or event handler elements' })
     .optional()
     .nullable(),
 });

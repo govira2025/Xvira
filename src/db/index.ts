@@ -267,6 +267,92 @@ export async function ensureDatabaseSchema(url?: string): Promise<{ success: boo
     await sql`CREATE INDEX IF NOT EXISTS idx_inv_trans_item_id ON inventory_transactions(item_id);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_inv_trans_dossier_id ON inventory_transactions(dossier_id);`;
 
+    // 12. Work Orders table (دستور کارهای ساخت اسکلت و ردیابی ایستگاه‌های کارگاهی)
+    await sql`
+      CREATE TABLE IF NOT EXISTS work_orders (
+        id serial PRIMARY KEY,
+        tenant_id integer NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        dossier_id integer REFERENCES dossiers(id) ON DELETE SET NULL,
+        order_number varchar(100) NOT NULL,
+        title varchar(255) NOT NULL,
+        station varchar(50) DEFAULT 'cutting' NOT NULL,
+        priority varchar(50) DEFAULT 'normal' NOT NULL,
+        planned_weight_kg integer DEFAULT 0 NOT NULL,
+        completed_weight_kg integer DEFAULT 0 NOT NULL,
+        parts_count integer DEFAULT 1 NOT NULL,
+        completed_parts_count integer DEFAULT 0 NOT NULL,
+        status varchar(50) DEFAULT 'pending' NOT NULL,
+        assigned_lead varchar(255),
+        target_date timestamp,
+        notes text,
+        created_at timestamp DEFAULT now() NOT NULL,
+        updated_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS uq_work_order_tenant ON work_orders(tenant_id, order_number);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_work_orders_tenant_id ON work_orders(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_work_orders_dossier_id ON work_orders(dossier_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_work_orders_station ON work_orders(station);`;
+
+    // 13. Invoices table (صورت‌وضعیت‌های کارکرد و پیش‌فاکتورها)
+    await sql`
+      CREATE TABLE IF NOT EXISTS invoices (
+        id serial PRIMARY KEY,
+        tenant_id integer NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        dossier_id integer REFERENCES dossiers(id) ON DELETE SET NULL,
+        client_id integer REFERENCES clients(id) ON DELETE SET NULL,
+        invoice_number varchar(100) NOT NULL,
+        title varchar(255) NOT NULL,
+        type varchar(50) DEFAULT 'progress_claim' NOT NULL,
+        total_amount varchar(100) NOT NULL,
+        currency varchar(20) DEFAULT 'IRR' NOT NULL,
+        tonnage_billed integer DEFAULT 0,
+        status varchar(50) DEFAULT 'draft' NOT NULL,
+        issue_date timestamp DEFAULT now() NOT NULL,
+        due_date timestamp,
+        items_list jsonb,
+        notes text,
+        created_at timestamp DEFAULT now() NOT NULL,
+        updated_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS uq_invoice_number_tenant ON invoices(tenant_id, invoice_number);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_invoices_tenant_id ON invoices(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_invoices_dossier_id ON invoices(dossier_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_invoices_client_id ON invoices(client_id);`;
+
+    // 14. Site & Workshop Quality Inspections table (کنترل کیفیت جوش، پیچ و مهره و نصب سازه)
+    await sql`
+      CREATE TABLE IF NOT EXISTS site_inspections (
+        id serial PRIMARY KEY,
+        tenant_id integer NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        dossier_id integer REFERENCES dossiers(id) ON DELETE SET NULL,
+        work_order_id integer REFERENCES work_orders(id) ON DELETE SET NULL,
+        inspection_number varchar(100) NOT NULL,
+        title varchar(255) NOT NULL,
+        inspection_type varchar(50) DEFAULT 'visual_vt' NOT NULL,
+        location varchar(150) DEFAULT 'workshop' NOT NULL,
+        inspector_name varchar(255) NOT NULL,
+        inspector_org varchar(255),
+        license_number varchar(100),
+        status varchar(50) DEFAULT 'passed' NOT NULL,
+        checklist jsonb,
+        defects_summary text,
+        reinspection_date timestamp,
+        signed_off_at timestamp DEFAULT now() NOT NULL,
+        digital_hash varchar(128),
+        notes text,
+        created_at timestamp DEFAULT now() NOT NULL,
+        updated_at timestamp DEFAULT now() NOT NULL
+      );
+    `;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS uq_inspection_number_tenant ON site_inspections(tenant_id, inspection_number);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inspections_tenant_id ON site_inspections(tenant_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inspections_dossier_id ON site_inspections(dossier_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inspections_work_order_id ON site_inspections(work_order_id);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inspections_type ON site_inspections(inspection_type);`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_inspections_status ON site_inspections(status);`;
+
     return { success: true };
   } catch (err: any) {
     console.error('Failed to initialize database schema:', err);
