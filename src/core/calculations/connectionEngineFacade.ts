@@ -39,8 +39,22 @@ export function resolveConnectionCategory(input: CalcInput): ConnectionCategory 
   if (rawType.includes('moment') || input.momentConnectionType || (input as any).isMoment) {
     return 'moment';
   }
+  if (
+    rawType.includes('shear') ||
+    rawFamily.includes('shear') ||
+    rawFamily.includes('framed') ||
+    rawFamily.includes('seated') ||
+    rawFamily.includes('end_plate') ||
+    rawType.includes('single') ||
+    rawType.includes('double') ||
+    rawType.includes('clip') ||
+    rawType.includes('fin')
+  ) {
+    return 'shear';
+  }
 
-  return 'shear';
+  // C-03 Hardening: If no category is given and no recognized connection keywords exist, fail-closed to unknown!
+  return 'unknown' as ConnectionCategory;
 }
 
 /**

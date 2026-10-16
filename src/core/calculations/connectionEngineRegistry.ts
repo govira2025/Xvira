@@ -84,6 +84,22 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     throw new Error('قطر پیچ اتصال برای اتصال گیردار پیچی الزامی است.');
   }
 
+  // C-02 Hardening: Mandatory Thickness & Geometry Validation (Zero-Tolerance for Silent Default Fallbacks)
+  const effectiveEndPlateThk = Number(input.endPlateThickness ?? mInput.endPlateThickness ?? input.plateProfile?.tw ?? (input.plateProfile as any)?.t ?? mInput.plateThickness);
+  if (momentConnectionType === 'EndPlate' && (!effectiveEndPlateThk || isNaN(effectiveEndPlateThk) || effectiveEndPlateThk <= 0)) {
+    throw new Error('ضخامت ورق سرتیر فلنجی (End Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
+  }
+
+  const effectiveBfpThk = Number(input.plateProfile?.tw ?? (input.plateProfile as any)?.t ?? mInput.plateThickness ?? input.endPlateThickness);
+  if (momentConnectionType === 'BFP' && (!effectiveBfpThk || isNaN(effectiveBfpThk) || effectiveBfpThk <= 0)) {
+    throw new Error('ضخامت ورق بال پیچی (Flange Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
+  }
+
+  const effectiveWeldSize = Number(input.weldSize ?? mInput.weldSize);
+  if ((momentConnectionType === 'WUF-W' || momentConnectionType === 'welded') && (!effectiveWeldSize || isNaN(effectiveWeldSize) || effectiveWeldSize <= 0)) {
+    throw new Error('بعد جوش طراحی (Weld Size) برای اتصال گیردار جوشی الزامی است و مقدار آن باید مثبت باشد.');
+  }
+
   return {
     connectionType: momentConnectionType,
     columnProfile,

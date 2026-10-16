@@ -119,7 +119,8 @@ export function generateDigitalVerificationStamp(
 
   // 2. Audit Designer & Checker Credentials (NO hardcoded fake defaults!)
   const designerName = (metadata.engineerName || '').trim();
-  const designerLicense = (metadata.dossierNumber || metadata.licenseNumber || '').trim();
+  // C-06 Audit Fix: dossierNumber is a project/folder ID, NOT an engineer's professional license number!
+  const designerLicense = (metadata.licenseNumber || (metadata as any).designerLicense || '').trim();
   const checkerName = (metadata.checkerName || '').trim();
   const checkerLicense = ((metadata as any).checkerLicense || (metadata as any).reviewerLicense || '').trim();
   const managerName = (metadata.managerName || metadata.clientName || '').trim();
@@ -131,14 +132,17 @@ export function generateDigitalVerificationStamp(
   const hasCheckerLicense = checkerLicense.length > 0;
   const isManagerSpecified = managerName.length > 0;
 
-  // 3. Strict Dual-Signoff Rule (Audit Finding C-06):
+  // 3. Strict Dual-Signoff Rule (Audit Finding C-06 - 4-Eyes Principle):
   // Official 'APPROVED & SAFE' CANNOT be granted without independent peer review.
   // Requires:
   // - Calculation passed (DCR <= 1.0)
   // - Explicit 'APPROVED' workflow state
-  // - Structural Designer name and license
-  // - Independent Peer Reviewer / Checker name and license
-  const isPeerReviewComplete = isCheckerSpecified && hasCheckerLicense;
+  // - Structural Designer name and valid license
+  // - Independent Peer Reviewer / Checker name and valid license
+  // - Independent Checker MUST NOT be the same individual as the Designer
+  const isDistinctPeerReviewer = isCheckerSpecified && isDesignerSpecified &&
+    designerName.toLowerCase() !== checkerName.toLowerCase();
+  const isPeerReviewComplete = isCheckerSpecified && hasCheckerLicense && isDistinctPeerReviewer;
   const isLegitimateApproval = calculationPassed &&
     workflowState === 'APPROVED' &&
     isDesignerSpecified &&
