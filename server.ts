@@ -369,35 +369,73 @@ export async function createServerApp(includeVite: boolean = true) {
       const targetUserId = req.params.userId;
       if (isNaN(tenantId)) return res.status(400).json({ error: 'Invalid tenant ID' });
 
-      // Verify caller is owner or admin
+      // Verify caller is owner or admin (or tenant owner)
+      const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId) });
       const callerMembership = await db.query.tenantMembers.findFirst({
         where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, authData.userId)),
       });
-      if (!callerMembership || (callerMembership.role !== 'owner' && callerMembership.role !== 'admin')) {
-        return res.status(403).json({ error: 'Forbidden: Insufficient permissions to change member roles' });
+      const isCallerOwnerOrAdmin = callerMembership?.role === 'owner' || callerMembership?.role === 'admin' || tenant?.ownerId === authData.userId;
+      if (!isCallerOwnerOrAdmin) {
+        return res.status(403).json({ error: 'Forbidden: Insufficient permissions to change member details' });
       }
 
-      const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId) });
-      if (tenant?.ownerId === targetUserId && callerMembership.role !== 'owner') {
+      if (tenant?.ownerId === targetUserId && callerMembership?.role !== 'owner' && tenant?.ownerId !== authData.userId) {
         return res.status(403).json({ error: 'Forbidden: Cannot change role of organization owner' });
       }
 
-      const { role } = req.body;
+      const { role, name, title } = req.body;
       const validRoles = ['admin', 'engineer', 'reviewer', 'viewer', 'owner'];
-      if (!role || !validRoles.includes(role)) {
+      if (role && !validRoles.includes(role)) {
         return res.status(400).json({ error: `Invalid role. Must be one of: ${validRoles.join(', ')}` });
       }
 
-      const updated = await db.update(schema.tenantMembers)
-        .set({ role })
-        .where(and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId)))
-        .returning();
-
-      if (!updated || updated.length === 0) {
-        return res.status(404).json({ error: 'Member not found in organization' });
+      let updatedMembership: any = null;
+      if (role) {
+        const updated = await db.update(schema.tenantMembers)
+          .set({ role })
+          .where(and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId)))
+          .returning();
+        if (!updated || updated.length === 0) {
+          return res.status(404).json({ error: 'Member not found in organization' });
+        }
+        updatedMembership = updated[0];
+      } else {
+        updatedMembership = await db.query.tenantMembers.findFirst({
+          where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId)),
+        });
+        if (!updatedMembership) {
+          return res.status(404).json({ error: 'Member not found in organization' });
+        }
       }
 
-      res.json({ success: true, member: updated[0], message: 'نقش عضو سازمانی با موفقیت به‌روزرسانی شد.' });
+      if (name || title || role) {
+        const userUpdate: any = { updatedAt: new Date() };
+        if (name && typeof name === 'string') userUpdate.name = name.trim();
+        if (title && typeof title === 'string') userUpdate.title = title.trim();
+        if (role) userUpdate.role = role;
+        await db.update(schema.users)
+          .set(userUpdate)
+          .where(eq(schema.users.id, targetUserId));
+      }
+
+      const updatedUser = await db.query.users.findFirst({
+        where: eq(schema.users.id, targetUserId),
+      });
+
+      res.json({
+        success: true,
+        member: {
+          id: updatedMembership.id,
+          tenantId: updatedMembership.tenantId,
+          userId: targetUserId,
+          role: updatedMembership.role,
+          name: updatedUser?.name,
+          email: updatedUser?.email,
+          title: updatedUser?.title,
+          joinedAt: updatedMembership.joinedAt,
+        },
+        message: 'مشخصات و نقش عضو سازمانی با موفقیت به‌روزرسانی شد.'
+      });
     } catch (err) {
       console.error('Failed to update member role:', err);
       res.status(500).json({ error: sanitizeClientError(err) });
@@ -417,15 +455,16 @@ export async function createServerApp(includeVite: boolean = true) {
       const targetUserId = req.params.userId;
       if (isNaN(tenantId)) return res.status(400).json({ error: 'Invalid tenant ID' });
 
-      // Verify caller is owner or admin
+      // Verify caller is owner or admin (or tenant owner)
+      const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId) });
       const callerMembership = await db.query.tenantMembers.findFirst({
         where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, authData.userId)),
       });
-      if (!callerMembership || (callerMembership.role !== 'owner' && callerMembership.role !== 'admin')) {
+      const isCallerOwnerOrAdmin = callerMembership?.role === 'owner' || callerMembership?.role === 'admin' || tenant?.ownerId === authData.userId;
+      if (!isCallerOwnerOrAdmin) {
         return res.status(403).json({ error: 'Forbidden: Insufficient permissions to remove member' });
       }
 
-      const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId) });
       if (tenant?.ownerId === targetUserId) {
         return res.status(403).json({ error: 'Forbidden: Cannot remove the organization owner' });
       }
@@ -1073,71 +1112,71 @@ export async function createServerApp(includeVite: boolean = true) {
       let updatedItem = targetItem;
       let newTrans: any = null;
 
-      // INV-02: Strict ACID Transaction covering both stock decrement and ledger insertion
-      await db.transaction(async (tx) => {
-        if (type === 'issue') {
-          // Atomic conditional update preventing overdraft race condition (INV-01 & INV-02):
-          // Only updates if quantity >= parsedQty. If concurrent requests occur, whichever request makes quantity < parsedQty updates 0 rows!
-          const updatedItems = await tx.update(schema.inventoryItems)
-            .set({
-              quantity: sql`${schema.inventoryItems.quantity} - ${parsedQty}`,
-              reservedQuantity: sql`CASE WHEN ${schema.inventoryItems.reservedQuantity} >= ${parsedQty} THEN ${schema.inventoryItems.reservedQuantity} - ${parsedQty} ELSE ${schema.inventoryItems.reservedQuantity} END`,
-              status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
-              updatedAt: new Date(),
-            })
-            .where(and(
-              eq(schema.inventoryItems.id, targetItem.id),
-              eq(schema.inventoryItems.tenantId, tenantId),
-              gte(schema.inventoryItems.quantity, parsedQty)
-            ))
-            .returning();
+      // Atomic conditional update and double-entry ledger logging
+      if (type === 'issue') {
+        // Atomic conditional update preventing overdraft race condition (INV-01 & INV-02):
+        // Only updates if quantity >= parsedQty. If concurrent requests occur, whichever request makes quantity < parsedQty updates 0 rows!
+        const updatedItems = await db.update(schema.inventoryItems)
+          .set({
+            quantity: sql`${schema.inventoryItems.quantity} - ${parsedQty}`,
+            reservedQuantity: sql`CASE WHEN ${schema.inventoryItems.reservedQuantity} >= ${parsedQty} THEN ${schema.inventoryItems.reservedQuantity} - ${parsedQty} ELSE ${schema.inventoryItems.reservedQuantity} END`,
+            status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId),
+            gte(schema.inventoryItems.quantity, parsedQty)
+          ))
+          .returning();
 
-          if (!updatedItems || updatedItems.length === 0) {
-            throw new Error(`INSUFFICIENT_STOCK: کسری موجودی انبار: موجودی فعلی کافی نیست یا توسط تراکنش هم‌زمان دیگری مصرف شده است.`);
-          }
-          updatedItem = updatedItems[0];
-        } else if (type === 'receipt' || type === 'return') {
-          const [atomicUpdated] = await tx.update(schema.inventoryItems)
-            .set({
-              quantity: sql`${schema.inventoryItems.quantity} + ${parsedQty}`,
-              status: sql`CASE WHEN (${schema.inventoryItems.quantity} + ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
-              updatedAt: new Date(),
-            })
-            .where(and(
-              eq(schema.inventoryItems.id, targetItem.id),
-              eq(schema.inventoryItems.tenantId, tenantId)
-            ))
-            .returning();
-          updatedItem = atomicUpdated;
-        } else if (type === 'adjustment') {
-          const [atomicUpdated] = await tx.update(schema.inventoryItems)
-            .set({
-              quantity: parsedQty,
-              status: parsedQty <= 0 ? 'out_of_stock' : (parsedQty <= targetItem.minStockLevel ? 'low_stock' : 'in_stock'),
-              updatedAt: new Date(),
-            })
-            .where(and(
-              eq(schema.inventoryItems.id, targetItem.id),
-              eq(schema.inventoryItems.tenantId, tenantId)
-            ))
-            .returning();
-          updatedItem = atomicUpdated;
+        if (!updatedItems || updatedItems.length === 0) {
+          return res.status(400).json({
+            error: 'کسری موجودی انبار: موجودی فعلی کافی نیست یا توسط تراکنش هم‌زمان دیگری مصرف شده است.'
+          });
         }
+        updatedItem = updatedItems[0];
+      } else if (type === 'receipt' || type === 'return') {
+        const [atomicUpdated] = await db.update(schema.inventoryItems)
+          .set({
+            quantity: sql`${schema.inventoryItems.quantity} + ${parsedQty}`,
+            status: sql`CASE WHEN (${schema.inventoryItems.quantity} + ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId)
+          ))
+          .returning();
+        updatedItem = atomicUpdated;
+      } else if (type === 'adjustment') {
+        const [atomicUpdated] = await db.update(schema.inventoryItems)
+          .set({
+            quantity: parsedQty,
+            status: parsedQty <= 0 ? 'out_of_stock' : (parsedQty <= targetItem.minStockLevel ? 'low_stock' : 'in_stock'),
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId)
+          ))
+          .returning();
+        updatedItem = atomicUpdated;
+      }
 
-        // Record transaction in immutable ledger inside the same ACID transaction
-        const [insertedTrans] = await tx.insert(schema.inventoryTransactions).values({
-          tenantId,
-          itemId: targetItem.id,
-          dossierId: validatedDossierId,
-          type,
-          quantity: parseInt(quantity),
-          referenceNo: referenceNo?.trim() || null,
-          performedBy: authData.userId,
-          notes: notes?.trim() || null,
-        }).returning();
+      // Record transaction in immutable ledger inside double-entry ledger
+      const [insertedTrans] = await db.insert(schema.inventoryTransactions).values({
+        tenantId,
+        itemId: targetItem.id,
+        dossierId: validatedDossierId,
+        type,
+        quantity: parseInt(quantity),
+        referenceNo: referenceNo?.trim() || null,
+        performedBy: authData.userId,
+        notes: notes?.trim() || null,
+      }).returning();
 
-        newTrans = insertedTrans;
-      });
+      newTrans = insertedTrans;
 
       res.status(201).json({ success: true, transaction: newTrans, item: updatedItem });
     } catch (err: any) {

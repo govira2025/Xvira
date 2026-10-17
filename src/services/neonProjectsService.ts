@@ -545,12 +545,12 @@ export async function inviteTenantMember(
 }
 
 /**
- * Updates a subordinate member's role in the technical office.
+ * Updates a subordinate member's role and details in the technical office.
  */
-export async function updateTenantMemberRole(
+export async function updateTenantMember(
   tenantId: number,
   userId: string,
-  newRole: TenantMemberRole
+  data: { role?: TenantMemberRole; name?: string; title?: string }
 ): Promise<TenantMember> {
   const cacheKey = `${MEMBERS_CACHE_KEY_PREFIX}${tenantId}`;
 
@@ -558,18 +558,24 @@ export async function updateTenantMemberRole(
     const res = await fetch(`/api/tenants/${tenantId}/members/${userId}`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ role: newRole }),
+      body: JSON.stringify(data),
     });
 
     if (res.ok) {
       const result = await res.json();
       const current = await fetchTenantMembers(tenantId);
-      const updated = current.map(m => m.userId === userId ? { ...m, role: newRole } : m);
+      const updated = current.map(m => m.userId === userId ? {
+        ...m,
+        ...(data.role ? { role: data.role } : {}),
+        ...(data.name ? { name: data.name } : {}),
+        ...(data.title ? { title: data.title } : {}),
+        ...(result.member ? result.member : {})
+      } : m);
       localStorage.setItem(cacheKey, JSON.stringify(updated));
       return result.member || updated.find(m => m.userId === userId)!;
     } else {
       const errorJson = await res.json().catch(() => ({}));
-      throw new Error(errorJson.error || 'خطا در به‌روزرسانی نقش عضو');
+      throw new Error(errorJson.error || 'خطا در به‌روزرسانی مشخصات عضو');
     }
   } catch (err: any) {
     if (err.message && !err.message.includes('fetch')) {
@@ -581,9 +587,22 @@ export async function updateTenantMemberRole(
   const current = await fetchTenantMembers(tenantId);
   const target = current.find(m => m.userId === userId);
   if (!target) throw new Error('کاربر مورد نظر یافت نشد.');
-  target.role = newRole;
+  if (data.role) target.role = data.role;
+  if (data.name) target.name = data.name;
+  if (data.title) target.title = data.title;
   localStorage.setItem(cacheKey, JSON.stringify(current));
   return target;
+}
+
+/**
+ * Updates a subordinate member's role in the technical office.
+ */
+export async function updateTenantMemberRole(
+  tenantId: number,
+  userId: string,
+  newRole: TenantMemberRole
+): Promise<TenantMember> {
+  return updateTenantMember(tenantId, userId, { role: newRole });
 }
 
 /**
