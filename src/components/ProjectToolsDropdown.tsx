@@ -3,7 +3,7 @@ import {
   FolderOpen, FolderKanban, FolderPlus, Save, FileSpreadsheet, Building, Smartphone, QrCode, 
   ChevronDown, Settings, Sparkles, Check, FileText, Layers, Briefcase, FolderCheck,
   Calculator, Download, Upload, FileCode2, Terminal, Building2,
-  Cloud, CloudUpload, CloudDownload, Loader2
+  Cloud, CloudUpload, CloudDownload, Loader2, BookOpen
 } from 'lucide-react';
 import { Language } from '../types';
 import { t, isRtlLanguage } from '../locales';
@@ -22,6 +22,7 @@ interface ProjectToolsDropdownProps {
   onOpenSettingsModal?: () => void;
   onOpenScheduleModal?: () => void;
   onOpenCalculatorModal?: () => void;
+  onOpenCatalogModal?: () => void;
   onOpenNewProjectModal?: () => void;
   onSaveToGoogleDrive?: () => void;
   onOpenDrivePickerModal?: () => void;
@@ -38,6 +39,7 @@ export function ProjectToolsDropdown({
   onOpenSettingsModal,
   onOpenScheduleModal,
   onOpenCalculatorModal,
+  onOpenCatalogModal,
   onOpenNewProjectModal,
   onSaveToGoogleDrive,
   onOpenDrivePickerModal,
@@ -433,6 +435,26 @@ export function ProjectToolsDropdown({
                 </span>
               </div>
             </button>
+
+            {/* 24-Page Engineering Catalog & User Guide */}
+            {onOpenCatalogModal && (
+              <button
+                onClick={() => handleAction(onOpenCatalogModal)}
+                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-amber-500/10 border border-amber-500/30 transition-colors text-start group cursor-pointer mt-1"
+              >
+                <div className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform shrink-0">
+                  <BookOpen className="w-3 h-3" />
+                </div>
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors truncate">
+                    {lang === 'fa' ? 'کاتالوگ و راهنمای جامع (۲۴ صفحه)' : 'Catalog & User Guide (24P)'}
+                  </span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                    {lang === 'fa' ? 'هندبوک محاسبات، استانداردها و ERP' : 'AISC Standards, ERP & Manual'}
+                  </span>
+                </div>
+              </button>
+            )}
           </div>
         </div>
       )}

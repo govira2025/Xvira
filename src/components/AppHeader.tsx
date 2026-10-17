@@ -6,7 +6,8 @@ import {
   Menu, X, FileSpreadsheet, FileText, QrCode,
   Save, FolderOpen, ChevronRight, ChevronLeft, ShieldCheck, Layers,
   FolderPlus, Calculator, Undo2, Redo2, Download, Upload, Building2, MoreHorizontal,
-  CloudUpload, CloudDownload, Users, Briefcase, Boxes, Factory, ClipboardCheck
+  CloudUpload, CloudDownload, Users, Briefcase, Boxes, Factory, ClipboardCheck,
+  BookOpen
 } from 'lucide-react';
 import { UserProfile, TenantInfo } from '../services/neonProjectsService';
 import { Language } from '../types';
@@ -37,6 +38,7 @@ export interface AppHeaderProps {
   onOpenInventoryModal?: () => void;
   onOpenFabricationModal?: () => void;
   onOpenInspectionModal?: () => void;
+  onOpenCatalogModal?: () => void;
   onOpenEtabsModal: () => void;
   onOpenProjectModal: () => void;
   onOpenInspectionMode: () => void;
@@ -68,6 +70,7 @@ export function AppHeader({
   onOpenInventoryModal,
   onOpenFabricationModal,
   onOpenInspectionModal,
+  onOpenCatalogModal,
   onOpenEtabsModal,
   onOpenProjectModal,
   onOpenInspectionMode,
@@ -289,10 +292,25 @@ export function AppHeader({
           onSaveToGoogleDrive={onSaveToGoogleDrive}
           onOpenDrivePickerModal={onOpenDrivePickerModal}
           isSavingToDrive={isSavingToDrive}
+          onOpenCatalogModal={onOpenCatalogModal}
         />
 
         {/* 2. Direct Tools (Visible on Wide Desktop >= 1360px) */}
         <div className="hidden min-[1360px]:flex items-center gap-1.5 sm:gap-2">
+          {/* 24-Page Engineering Catalog & User Guide Button */}
+          {onOpenCatalogModal && (
+            <button
+              onClick={onOpenCatalogModal}
+              className="h-7.5 sm:h-8 py-1.5 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 hover:text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 group"
+              title={lang === 'fa' ? 'کاتالوگ جامع و راهنمای کاربری نرم‌افزار Xvira (۲۴ صفحه)' : 'Xvira Comprehensive 24-Page Catalog & Manual'}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform shrink-0" />
+              <span className="font-bold whitespace-nowrap">
+                {lang === 'fa' ? 'کاتالوگ و راهنما (۲۴ ص)' : 'Handbook (24P)'}
+              </span>
+            </button>
+          )}
+
           {/* Engineering Calculator & Unit Converter Button */}
           {onOpenCalculatorModal && (
             <button
@@ -599,6 +617,29 @@ export function AppHeader({
                     </span>
                     <span className="text-[10px] text-slate-400 truncate">
                       {t('calculatorQuickDesc', lang)}
+                    </span>
+                  </div>
+                </button>
+              )}
+
+              {/* 24-Page Engineering Catalog & User Guide in Overflow */}
+              {onOpenCatalogModal && (
+                <button
+                  onClick={() => {
+                    setOverflowMenuOpen(false);
+                    onOpenCatalogModal();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-bold text-slate-200 hover:text-white hover:bg-amber-500/10 border border-amber-500/30 transition-all text-start cursor-pointer mb-1.5"
+                >
+                  <div className="w-7 h-7 rounded-md bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+                    <BookOpen className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-bold text-slate-100 truncate">
+                      {lang === 'fa' ? 'کاتالوگ و راهنمای جامع (۲۴ صفحه)' : 'Catalog & User Guide (24P)'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 truncate">
+                      {lang === 'fa' ? 'هندبوک استانداردها، محاسبات و ERP' : 'AISC Standards, ERP & Manual'}
                     </span>
                   </div>
                 </button>
@@ -1166,6 +1207,27 @@ export function AppHeader({
                         </span>
                         <span className="text-[10px] text-slate-400 truncate">
                           {t('appSettingsSub', lang)}
+                        </span>
+                      </div>
+                      {isRTL ? <ChevronLeft className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}
+                    </button>
+                  )}
+
+                  {/* 24-Page Catalog & User Guide in Mobile Drawer */}
+                  {onOpenCatalogModal && (
+                    <button
+                      onClick={() => handleDrawerAction(onOpenCatalogModal)}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all text-start group cursor-pointer"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform shrink-0">
+                        <BookOpen className="w-4 h-4" />
+                      </div>
+                      <div className="flex flex-col flex-1 min-w-0">
+                        <span className="font-bold text-slate-100 group-hover:text-amber-300 transition-colors truncate">
+                          {lang === 'fa' ? 'کاتالوگ و راهنمای جامع (۲۴ صفحه)' : 'Catalog & User Guide (24P)'}
+                        </span>
+                        <span className="text-[10px] text-slate-400 truncate">
+                          {lang === 'fa' ? 'هندبوک محاسبات، استانداردها و ERP' : 'AISC Standards, ERP & Manual'}
                         </span>
                       </div>
                       {isRTL ? <ChevronLeft className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}

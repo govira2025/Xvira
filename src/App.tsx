@@ -20,6 +20,7 @@ import { CrmDossierModal } from './components/crm/CrmDossierModal';
 import { InventoryManagementModal } from './components/inventory/InventoryManagementModal';
 import { FabricationManagementModal } from './components/fabrication/FabricationManagementModal';
 import { SiteInspectionManagementModal } from './components/inspection/SiteInspectionManagementModal';
+import { SoftwareCatalogModal } from './components/catalog/SoftwareCatalogModal';
 import { useAppStore } from "./store";
 import { 
   Download, Settings, Save, FolderOpen, X, Check, Palette, Type, Trash2, 
@@ -281,6 +282,7 @@ export default function App() {
   const [showInventoryModal, setShowInventoryModal] = useState(false);
   const [showFabricationModal, setShowFabricationModal] = useState(false);
   const [showInspectionModal, setShowInspectionModal] = useState(false);
+  const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [reviewingProject, setReviewingProject] = useState<SavedProject | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [isSavingToDrive, setIsSavingToDrive] = useState(false);
@@ -890,6 +892,7 @@ export default function App() {
         onOpenInventoryModal={() => setShowInventoryModal(true)}
         onOpenFabricationModal={() => setShowFabricationModal(true)}
         onOpenInspectionModal={() => setShowInspectionModal(true)}
+        onOpenCatalogModal={() => setShowCatalogModal(true)}
         onOpenEtabsModal={() => setShowEtabsModal(true)}
         onOpenProjectModal={() => setShowProjectModal(true)}
         onOpenInspectionMode={() => setIsInspectionMode(true)}
@@ -1139,6 +1142,13 @@ export default function App() {
         lang={lang}
         userEmail={neonUser?.email}
         onProjectLoaded={() => setCalculationCount(prev => prev + 1)}
+      />
+
+      {/* 24-Page Engineering Catalog & User Guide Modal */}
+      <SoftwareCatalogModal
+        isOpen={showCatalogModal}
+        onClose={() => setShowCatalogModal(false)}
+        lang={lang}
       />
 
       {/* Global Toast Notification */}
