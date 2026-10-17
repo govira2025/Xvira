@@ -35,7 +35,6 @@ import { Language } from '../../types';
 import { 
   EtabsBuildingModel, 
   EtabsClusteredType, 
-  generateDemoEtabsProject, 
   parseEtabsBuildingExcel,
   parseEtabsBuildingJson,
   executeBatchBuildingDesign 
@@ -66,7 +65,7 @@ export const ETABSBatchModal: React.FC<ETABSBatchModalProps> = ({
   const { setWorkflowStage, showToast } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'script' | 'import'>('import');
-  const [buildingModel, setBuildingModel] = useState<EtabsBuildingModel | null>(() => generateDemoEtabsProject());
+  const [buildingModel, setBuildingModel] = useState<EtabsBuildingModel | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [isDesigning, setIsDesigning] = useState(false);
   const [designCompleted, setDesignCompleted] = useState(false);
@@ -107,30 +106,13 @@ export const ETABSBatchModal: React.FC<ETABSBatchModalProps> = ({
     } catch (err: any) {
       console.error('ETABS Parsing Error:', err);
       setErrorMsg(
-        isFa 
-          ? 'خطا در خواندن فایل ETABS. مدل پیش‌فرض استاندارد جایگزین گردید.' 
-          : 'Error parsing ETABS file. Fallback model applied.'
+        err?.message || (isFa 
+          ? 'خطا در خواندن فایل ETABS. لطفاً از صحت و تطابق شیت‌های خروجی اطمینان حاصل فرمایید.' 
+          : 'Error parsing ETABS file. Please ensure standard output tables exist.')
       );
     } finally {
       setIsParsing(false);
     }
-  };
-
-  // Load 5-story sample steel building demo
-  const handleLoadDemoProject = () => {
-    setIsParsing(true);
-    setErrorMsg(null);
-    setTimeout(() => {
-      const demo = generateDemoEtabsProject();
-      setBuildingModel(demo);
-      setDesignCompleted(false);
-      setIsParsing(false);
-      setSuccessMsg(
-        isFa 
-          ? 'پروژه سازه فولادی ۵ طبقه با ۱۸۴ اتصال در ۶ تیپ اصلی سازه‌ای با موفقیت بارگذاری شد.' 
-          : '5-Story steel building loaded: 184 connections clustered into 6 typical groups.'
-      );
-    }, 200);
   };
 
   // Run 1-Click Batch Auto-Design
@@ -240,14 +222,6 @@ export const ETABSBatchModal: React.FC<ETABSBatchModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={handleLoadDemoProject}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer border border-slate-300 dark:border-slate-700"
-              title={isFa ? 'بارگذاری مدل نمونه سازه ۵ طبقه با ۱۸۴ اتصال' : 'Load 5-story sample steel building'}
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isParsing ? 'animate-spin' : ''}`} />
-              <span>{isFa ? 'مدل نمونه ۵ طبقه' : 'Sample 5-Story'}</span>
-            </button>
             <button
               onClick={onClose}
               className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"

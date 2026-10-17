@@ -460,13 +460,9 @@ export async function parseEtabsBuildingExcel(fileData: ArrayBuffer | Uint8Array
   const reactionsSheet = findSheet(wb, ['Joint Reactions', 'Point Reactions', 'Reactions - Joint']);
   const releasesSheet = findSheet(wb, ['Frame Releases', 'Frame Partial Fixity', 'Releases']);
 
-  // If none of the multi-sheets exist, return our high-fidelity structural building demo model
-  // with the user's uploaded filename to preserve flow!
+  // Fail closed if none of the critical ETABS sheets are found
   if (!connectivitySheet && !assignmentsSheet && !beamForcesSheet && !reactionsSheet) {
-    const demo = generateDemoEtabsProject();
-    demo.fileName = fileName;
-    demo.projectName = `پروژه واردشده از فایل ${fileName.replace(/\.[^/.]+$/, '')}`;
-    return demo;
+    throw new Error(`شیت‌های استاندارد خروجی نرم‌افزار ETABS در فایل اکسل '${fileName}' یافت نشد. لطفاً جداول Connectivity - Frame، Frame Assignments و Element Forces را از منوی Display > Show Tables در ETABS خروجی بگیرید.`);
   }
 
   // Parse sections assignment map

@@ -76,6 +76,9 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
   if (!matFy || isNaN(matFy) || matFy <= 0) {
     throw new Error('مشخصات مصالح فولادی (تنش تسلیم Fy) برای اتصال تعریف نشده یا نامعتبر است.');
   }
+  if (!matFu || isNaN(matFu) || matFu <= 0) {
+    throw new Error('مشخصات مصالح فولادی (تنش گسیختگی نهایی Fu) برای اتصال تعریف نشده یا نامعتبر است.');
+  }
 
   // Bolt validation for bolted moment connections
   const isBoltedMoment = momentConnectionType === 'EndPlate' || momentConnectionType === 'BFP' || input.connectionFamily === 'end_plate';
@@ -87,6 +90,10 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
   const rawBoltCols = input.boltCols ?? mInput.boltCols;
   if (isBoltedMoment && (!rawBoltRows || isNaN(Number(rawBoltRows)) || Number(rawBoltRows) <= 0 || !rawBoltCols || isNaN(Number(rawBoltCols)) || Number(rawBoltCols) <= 0)) {
     throw new Error('تعداد ردیف و ستون پیچ‌ها برای اتصال گیردار پیچی الزامی است.');
+  }
+  const boltGrade = input.bolt?.grade ?? mInput.boltGrade ?? mInput.endPlateBoltGrade;
+  if (isBoltedMoment && (!boltGrade || String(boltGrade).trim().length === 0)) {
+    throw new Error('رده مقاومتی پیچ (Bolt Grade) برای اتصال گیردار پیچی الزامی است.');
   }
 
   // C-02 & CALC-02: Mandatory Thickness & Geometry Validation (Zero-Tolerance for Silent Default Fallbacks)
@@ -124,30 +131,26 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
   const numBoltCols = rawBoltCols ? Number(rawBoltCols) : 0;
   const calcBoltCount = mInput.boltCount ? Number(mInput.boltCount) : (numBoltRows * numBoltCols);
 
+  // Zero Silent Default Constants (CALC-02): Pitch, gage, and edge distance must be explicitly provided
   const rawPitch =
     mInput.boltPitch ??
     mInput.boltSpacing ??
     (input.bolt as any)?.spacing ??
     mInput.pitch ??
     mInput.boltPitchPb ??
-    mInput.boltPitchPf ??
-    (mInput.plateLength && numBoltRows > 1 ? Math.round((Number(mInput.plateLength) - 80) / (numBoltRows - 1)) : undefined) ??
-    (momentConnectionType === 'EndPlate' ? 75 : (momentConnectionType === 'BFP' ? 75 : undefined));
+    mInput.boltPitchPf;
 
   const rawGage =
     mInput.boltGage ??
     mInput.gage ??
     (input.bolt as any)?.gage ??
-    mInput.boltGaugeG ??
-    (rawBfpWidth ? Math.round(Number(rawBfpWidth) * 0.55) : undefined) ??
-    (momentConnectionType === 'EndPlate' ? 140 : (momentConnectionType === 'BFP' ? 100 : undefined));
+    mInput.boltGaugeG;
 
   const rawEdge =
     mInput.edgeDistance ??
     (input.bolt as any)?.edgeDistance ??
     mInput.edge ??
-    mInput.endPlateExtension ??
-    (momentConnectionType === 'EndPlate' ? 50 : (momentConnectionType === 'BFP' ? 40 : undefined));
+    mInput.endPlateExtension;
 
   if (isBoltedMoment) {
     if (!rawPitch || isNaN(Number(rawPitch)) || Number(rawPitch) <= 0) {
@@ -170,6 +173,13 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
   const standardRy = matFy <= 250 ? 1.5 : (matFy <= 355 ? 1.1 : 1.1);
   const ryFactor = Number(mInput.ryFactor ?? (input as any).ryFactor ?? standardRy);
 
+  const isSeismic = input.seismicSystem === 'SMF' || input.seismicSystem === 'IMF' || Boolean(mInput.isSeismic);
+  const rawBeamSpan = mInput.beamSpan ?? (input as any).beamSpan;
+  const rawGravityLoadW = mInput.gravityLoadW ?? (input as any).gravityLoadW;
+  if (isSeismic && (!rawBeamSpan || isNaN(Number(rawBeamSpan)) || Number(rawBeamSpan) <= 0)) {
+    throw new Error('طول دهانه تیر (Beam Span) برای محاسبات شکل‌پذیری لرزه‌ای اتصال گیردار الزامی است.');
+  }
+
   return {
     connectionType: momentConnectionType,
     columnProfile,
@@ -179,17 +189,17 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     axial: rawAxial,
     designCode: input.designCode || 'AISC',
     designMethod: input.designMethod || 'LRFD',
-    isSeismic: input.seismicSystem === 'SMF' || input.seismicSystem === 'IMF' || Boolean(mInput.isSeismic),
+    isSeismic,
     seismicSystem: input.seismicSystem || (mInput.isSeismic ? 'SMF' : 'none'),
-    beamSpan: Number(mInput.beamSpan || 6000),
-    gravityLoadW: Number(mInput.gravityLoadW ?? 25),
+    beamSpan: rawBeamSpan ? Number(rawBeamSpan) : 0,
+    gravityLoadW: rawGravityLoadW !== undefined && !isNaN(Number(rawGravityLoadW)) ? Number(rawGravityLoadW) : 0,
     ryFactor,
     materialYield: matFy,
-    materialUltimate: matFu || Math.round(matFy * 1.3),
+    materialUltimate: matFu,
 
     // Bolts
     boltDiameter: boltDia || 0,
-    boltGrade: String(input.bolt?.grade ?? mInput.boltGrade ?? mInput.endPlateBoltGrade ?? '8.8'),
+    boltGrade: String(boltGrade || '8.8'),
     boltStandard: input.bolt?.standard ?? mInput.boltStandard ?? 'AISC / ASTM',
     boltRows: numBoltRows,
     boltCols: numBoltCols,

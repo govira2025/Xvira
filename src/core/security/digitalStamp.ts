@@ -139,12 +139,15 @@ export function generateDigitalVerificationStamp(
   // - Explicit 'APPROVED' workflow state
   // - Structural Designer name and valid license
   // - Independent Peer Reviewer / Checker name and valid license
-  // - AUTH-02: Stable User ID separation (designerUserId !== checkerUserId)
-  // - AUTH-02: Normalized Name separation (strips titles like 'مهندس', 'دکتر', extra spaces)
-  // - AUTH-02: Distinct professional license numbers (cannot reuse same license)
+  // AUTH-02: Mandatory User ID enforcement for 4-Eyes Principle.
+  // Anonymous approvals, missing user IDs, or self-approvals (designerUserId === checkerUserId) are strictly rejected.
   const designerUserId = (metadata as any).designerUserId || (metadata as any).engineerUserId || null;
   const checkerUserId = (metadata as any).checkerUserId || null;
-  const isDistinctUserIds = (!designerUserId || !checkerUserId) || (designerUserId !== checkerUserId);
+  const hasValidUserIds = Boolean(
+    designerUserId && String(designerUserId).trim().length > 0 &&
+    checkerUserId && String(checkerUserId).trim().length > 0
+  );
+  const isDistinctUserIds = hasValidUserIds && (String(designerUserId).trim() !== String(checkerUserId).trim());
 
   const normalizePersonName = (name: string): string =>
     name

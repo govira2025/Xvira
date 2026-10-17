@@ -181,12 +181,14 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       'APPROVED'
     );
 
-    // Case B: Both Designer and Checker present with licenses -> 'APPROVED & SAFE'
+    // Case B: Both Designer and Checker present with licenses & distinct user IDs -> 'APPROVED & SAFE'
     const stampWithBoth = generateDigitalVerificationStamp(
       {
         engineerName: 'مهندس رضایی',
+        designerUserId: 'usr_designer_101',
         licenseNumber: 'ENG-12345',
         checkerName: 'مهندس کریمی',
+        checkerUserId: 'usr_checker_202',
         checkerLicense: 'REV-98765'
       } as any,
       mockCalcResult,
@@ -198,8 +200,10 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
     const stampSelfCheck = generateDigitalVerificationStamp(
       {
         engineerName: 'مهندس رضایی',
+        designerUserId: 'usr_designer_101',
         licenseNumber: 'ENG-12345',
         checkerName: 'مهندس رضایی',
+        checkerUserId: 'usr_designer_101',
         checkerLicense: 'REV-98765'
       } as any,
       mockCalcResult,
@@ -211,9 +215,40 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
     const stampDossierOnly = generateDigitalVerificationStamp(
       {
         engineerName: 'مهندس رضایی',
+        designerUserId: 'usr_designer_101',
         dossierNumber: 'DOSSIER-1403-999', // Only dossier number, no licenseNumber!
         checkerName: 'مهندس کریمی',
+        checkerUserId: 'usr_checker_202',
         checkerLicense: 'REV-98765'
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // Case E: Distinct names but IDENTICAL User ID -> MUST FAIL (AUTH-02)
+    const stampIdenticalUserId = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس رضایی',
+        designerUserId: 'usr_same_id_999',
+        licenseNumber: 'ENG-12345',
+        checkerName: 'مهندس کریمی',
+        checkerUserId: 'usr_same_id_999', // Identical user ID!
+        checkerLicense: 'REV-98765'
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // Case F: Missing User IDs -> MUST FAIL (AUTH-02)
+    const stampMissingUserId = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس رضایی',
+        licenseNumber: 'ENG-12345',
+        checkerName: 'مهندس کریمی',
+        checkerLicense: 'REV-98765'
+        // Missing designerUserId and checkerUserId
       } as any,
       mockCalcResult,
       '2024-05-01',
@@ -228,13 +263,17 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       stampSelfCheck.status === 'REVIEW REQUIRED' &&
       stampSelfCheck.isSafe === false &&
       stampDossierOnly.status === 'REVIEW REQUIRED' &&
-      stampDossierOnly.isSafe === false;
+      stampDossierOnly.isSafe === false &&
+      stampIdenticalUserId.status === 'REVIEW REQUIRED' &&
+      stampIdenticalUserId.isSafe === false &&
+      stampMissingUserId.status === 'REVIEW REQUIRED' &&
+      stampMissingUserId.isSafe === false;
 
     results.push({
       id: 'unit-dual-signoff-c06',
-      name: 'Stage 8 Audit C-06: 4-Eyes Principle mandates independent licensed checker & distinct professional license',
+      name: 'Stage 8 Audit C-06 / AUTH-02: 4-Eyes Principle mandates independent licensed checker & distinct user IDs',
       passed: dualSignoffPassed,
-      evidence: `WithoutChecker=${stampWithoutChecker.status}, WithBoth=${stampWithBoth.status}, SelfCheckBlocked=${stampSelfCheck.status === 'REVIEW REQUIRED'}, DossierNotLicense=${stampDossierOnly.status === 'REVIEW REQUIRED'}`
+      evidence: `WithoutChecker=${stampWithoutChecker.status}, WithBoth=${stampWithBoth.status}, SelfCheckBlocked=${stampSelfCheck.status === 'REVIEW REQUIRED'}, DossierNotLicense=${stampDossierOnly.status === 'REVIEW REQUIRED'}, IdenticalUserIdBlocked=${stampIdenticalUserId.status === 'REVIEW REQUIRED'}, MissingUserIdBlocked=${stampMissingUserId.status === 'REVIEW REQUIRED'}`
     });
   }
 
@@ -298,13 +337,36 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       negativeLoadCaught = true;
     }
 
-    const c01Passed = missingLoadCaught && negativeLoadCaught;
+    // Case 3: Bolted moment connection missing bolt pitch/spacing (CALC-02)
+    let missingPitchCaught = false;
+    const noPitchInput = {
+      connectionCategory: 'moment',
+      momentConnectionType: 'EndPlate',
+      beamProfile: { d: 400, bf: 180, tf: 14, tw: 8.6, fy: 355, fu: 490 },
+      columnProfile: { d: 300, bf: 300, tf: 19, tw: 11, fy: 355, fu: 490 },
+      material: { fy: 355, fu: 490 },
+      shearForce: 100,
+      momentForce: 250,
+      boltRows: 4,
+      boltCols: 2,
+      bolt: { diameter: 24, grade: '8.8' },
+      endPlateThickness: 20,
+      endPlateWidth: 200,
+      endPlateHeight: 500,
+      // boltPitch and boltGage missing!
+    } as any;
+    const noPitchRes = calculateConnectionUnified(noPitchInput, 'fa');
+    if (!noPitchRes.isPass && noPitchRes.status === 'INVALID_INPUT') {
+      missingPitchCaught = true;
+    }
+
+    const c01Passed = missingLoadCaught && negativeLoadCaught && missingPitchCaught;
 
     results.push({
       id: 'unit-mandatory-loads-c01-c02',
-      name: 'Stage 10 Audit C-01 & C-02: Enforce mandatory loads, reject negative demand, avoid silent defaulting',
+      name: 'Stage 10 Audit C-01 & C-02 / CALC-02: Enforce mandatory loads & reject missing bolt pitch/gage',
       passed: c01Passed,
-      evidence: `MissingLoadCaught=${missingLoadCaught}, NegativeLoadCaught=${negativeLoadCaught}`
+      evidence: `MissingLoadCaught=${missingLoadCaught}, NegativeLoadCaught=${negativeLoadCaught}, MissingPitchCaught=${missingPitchCaught}`
     });
   }
 

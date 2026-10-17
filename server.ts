@@ -802,129 +802,6 @@ export async function createServerApp(includeVite: boolean = true) {
         orderBy: [desc(schema.inventoryItems.updatedAt)],
       });
 
-      // Auto-seed initial standard steel items for tenant if empty
-      if (items.length === 0) {
-        const seedItems = [
-          {
-            tenantId,
-            category: 'plate',
-            itemCode: 'PL-20-ST52',
-            name: 'ورق فولادی ضخامت ۲۰ میلی‌متر St52-3',
-            specification: '20x1500x6000 mm, EN 10025-2 S355JR',
-            unit: 'kg',
-            quantity: 28500,
-            reservedQuantity: 4200,
-            minStockLevel: 5000,
-            unitCost: '485000',
-            heatNumber: 'MSC-94812',
-            millCertificateNo: 'MTR-2024-11849',
-            location: 'انبار ورق سوله ۱ - ردیف C4',
-            supplier: 'فولاد مبارکه اصفهان',
-            status: 'in_stock',
-            notes: 'کنترل ضخامت آلتراسونیک انجام شده و فاقد تورق است.',
-          },
-          {
-            tenantId,
-            category: 'plate',
-            itemCode: 'PL-15-ST37',
-            name: 'ورق فولادی ضخامت ۱۵ میلی‌متر St37-2',
-            specification: '15x1500x6000 mm, S235JR',
-            unit: 'kg',
-            quantity: 14200,
-            reservedQuantity: 1800,
-            minStockLevel: 3000,
-            unitCost: '445000',
-            heatNumber: 'MSC-93201',
-            millCertificateNo: 'MTR-2024-10732',
-            location: 'انبار ورق سوله ۱ - ردیف B2',
-            supplier: 'فولاد مبارکه اصفهان',
-            status: 'in_stock',
-            notes: 'مناسب لچکی‌ها و ورق‌های جان تیر.',
-          },
-          {
-            tenantId,
-            category: 'profile',
-            itemCode: 'IPE-270-ST37',
-            name: 'تیرآهن نورد گرم IPE 270 طول ۱۲ متر',
-            specification: 'IPE 270, DIN 1025-5, St37-2',
-            unit: 'kg',
-            quantity: 19440,
-            reservedQuantity: 7200,
-            minStockLevel: 4000,
-            unitCost: '470000',
-            heatNumber: 'ZOB-84920',
-            millCertificateNo: 'MTR-2024-9182',
-            location: 'محوطه دپوی روباز - سکوی ۵',
-            supplier: 'ذوب‌آهن اصفهان',
-            status: 'in_stock',
-            notes: '۴۵ شاخه ۱۲ متری فابریک.',
-          },
-          {
-            tenantId,
-            category: 'profile',
-            itemCode: 'IPB-240-ST37',
-            name: 'هاش سنگین نورد گرم IPB 240 (HEB 240)',
-            specification: 'HEB 240, DIN 1025-2, St37-2',
-            unit: 'kg',
-            quantity: 16600,
-            reservedQuantity: 0,
-            minStockLevel: 5000,
-            unitCost: '560000',
-            heatNumber: 'ZOB-77812',
-            millCertificateNo: 'MTR-2024-7621',
-            location: 'محوطه دپوی روباز - سکوی ۲',
-            supplier: 'ذوب‌آهن اصفهان',
-            status: 'in_stock',
-            notes: 'مخصوص ستون‌های باربر قاب خمشی.',
-          },
-          {
-            tenantId,
-            category: 'fastener',
-            itemCode: 'BOLT-M24-10.9',
-            name: 'پیچ پرمقاومت اصطکاکی M24x80 رده 10.9',
-            specification: 'M24x80 HV DIN 6914 / ASTM A490 + Nut + 2 Washers',
-            unit: 'pcs',
-            quantity: 3400,
-            reservedQuantity: 650,
-            minStockLevel: 500,
-            unitCost: '185000',
-            heatNumber: 'BPL-109-641',
-            millCertificateNo: 'QC-BOLT-2024-41',
-            location: 'قفسه‌بندی اتصالات سوله ۲ - قفسه D12',
-            supplier: 'صنایع پیچ و مهره ایران',
-            status: 'in_stock',
-            notes: 'آزمون کشش و ضریب اصطکاک کالیبره شده است.',
-          },
-          {
-            tenantId,
-            category: 'electrode',
-            itemCode: 'WELD-E7018-3.2',
-            name: 'الکترود جوشکاری کم‌هیدروژن E7018 قطر ۳.۲',
-            specification: 'AWS A5.1 E7018-1 H4R, بسته ۵ کیلویی',
-            unit: 'kg',
-            quantity: 850,
-            reservedQuantity: 120,
-            minStockLevel: 200,
-            unitCost: '320000',
-            heatNumber: 'AMA-7018-992',
-            millCertificateNo: 'WELD-CERT-884',
-            location: 'گرم‌خانه الکترود - کمد ۴',
-            supplier: 'صنایع جوش آما',
-            status: 'in_stock',
-            notes: 'دمای خشک‌کن قبل از مصرف: ۳۵۰ درجه سلسیوس به مدت ۲ ساعت.',
-          },
-        ];
-
-        for (const item of seedItems) {
-          await db.insert(schema.inventoryItems).values(item);
-        }
-
-        items = await db.query.inventoryItems.findMany({
-          where: eq(schema.inventoryItems.tenantId, tenantId),
-          orderBy: [desc(schema.inventoryItems.updatedAt)],
-        });
-      }
-
       res.json(items);
     } catch (err) {
       console.error('Failed to fetch inventory items:', err);
@@ -1177,74 +1054,98 @@ export async function createServerApp(includeVite: boolean = true) {
         }
       }
 
-      const parsedQty = parseInt(quantity);
-      let updatedItem = targetItem;
-
-      if (type === 'issue') {
-        // Atomic conditional update preventing overdraft race condition (INV-01):
-        // Only updates if quantity >= parsedQty. If concurrent requests occur, whichever request makes quantity < parsedQty updates 0 rows!
-        const updatedItems = await db.update(schema.inventoryItems)
-          .set({
-            quantity: sql`${schema.inventoryItems.quantity} - ${parsedQty}`,
-            reservedQuantity: sql`CASE WHEN ${schema.inventoryItems.reservedQuantity} >= ${parsedQty} THEN ${schema.inventoryItems.reservedQuantity} - ${parsedQty} ELSE ${schema.inventoryItems.reservedQuantity} END`,
-            status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
-            updatedAt: new Date(),
-          })
-          .where(and(
-            eq(schema.inventoryItems.id, targetItem.id),
-            eq(schema.inventoryItems.tenantId, tenantId),
-            gte(schema.inventoryItems.quantity, parsedQty)
-          ))
-          .returning();
-
-        if (!updatedItems || updatedItems.length === 0) {
-          return res.status(400).json({
-            error: `کسری موجودی انبار: موجودی فعلی کافی نیست یا توسط تراکنش هم‌زمان دیگری مصرف شده است.`
+      // INV-02: Check idempotency and duplicate request prevention if referenceNo is provided
+      if (referenceNo && String(referenceNo).trim().length > 0) {
+        const existingTx = await db.query.inventoryTransactions.findFirst({
+          where: and(
+            eq(schema.inventoryTransactions.tenantId, tenantId),
+            eq(schema.inventoryTransactions.referenceNo, String(referenceNo).trim())
+          )
+        });
+        if (existingTx) {
+          return res.status(409).json({
+            error: `تراکنش تکراری: تراکنشی با شماره عطف '${String(referenceNo).trim()}' قبلاً در سیستم ثبت گردیده است.`
           });
         }
-        updatedItem = updatedItems[0];
-      } else if (type === 'receipt' || type === 'return') {
-        const [atomicUpdated] = await db.update(schema.inventoryItems)
-          .set({
-            quantity: sql`${schema.inventoryItems.quantity} + ${parsedQty}`,
-            status: sql`CASE WHEN (${schema.inventoryItems.quantity} + ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
-            updatedAt: new Date(),
-          })
-          .where(and(
-            eq(schema.inventoryItems.id, targetItem.id),
-            eq(schema.inventoryItems.tenantId, tenantId)
-          ))
-          .returning();
-        updatedItem = atomicUpdated;
-      } else if (type === 'adjustment') {
-        const [atomicUpdated] = await db.update(schema.inventoryItems)
-          .set({
-            quantity: parsedQty,
-            status: parsedQty <= 0 ? 'out_of_stock' : (parsedQty <= targetItem.minStockLevel ? 'low_stock' : 'in_stock'),
-            updatedAt: new Date(),
-          })
-          .where(and(
-            eq(schema.inventoryItems.id, targetItem.id),
-            eq(schema.inventoryItems.tenantId, tenantId)
-          ))
-          .returning();
-        updatedItem = atomicUpdated;
       }
 
-      // Record transaction
-      const [newTrans] = await db.insert(schema.inventoryTransactions).values({
-        tenantId,
-        itemId: targetItem.id,
-        dossierId: validatedDossierId,
-        type,
-        quantity: parseInt(quantity),
-        referenceNo: referenceNo?.trim() || null,
-        performedBy: authData.userId,
-        notes: notes?.trim() || null,
-      }).returning();
+      const parsedQty = parseInt(quantity);
+      let updatedItem = targetItem;
+      let newTrans: any = null;
+
+      // INV-02: Strict ACID Transaction covering both stock decrement and ledger insertion
+      await db.transaction(async (tx) => {
+        if (type === 'issue') {
+          // Atomic conditional update preventing overdraft race condition (INV-01 & INV-02):
+          // Only updates if quantity >= parsedQty. If concurrent requests occur, whichever request makes quantity < parsedQty updates 0 rows!
+          const updatedItems = await tx.update(schema.inventoryItems)
+            .set({
+              quantity: sql`${schema.inventoryItems.quantity} - ${parsedQty}`,
+              reservedQuantity: sql`CASE WHEN ${schema.inventoryItems.reservedQuantity} >= ${parsedQty} THEN ${schema.inventoryItems.reservedQuantity} - ${parsedQty} ELSE ${schema.inventoryItems.reservedQuantity} END`,
+              status: sql`CASE WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= 0 THEN 'out_of_stock' WHEN (${schema.inventoryItems.quantity} - ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+              updatedAt: new Date(),
+            })
+            .where(and(
+              eq(schema.inventoryItems.id, targetItem.id),
+              eq(schema.inventoryItems.tenantId, tenantId),
+              gte(schema.inventoryItems.quantity, parsedQty)
+            ))
+            .returning();
+
+          if (!updatedItems || updatedItems.length === 0) {
+            throw new Error(`INSUFFICIENT_STOCK: کسری موجودی انبار: موجودی فعلی کافی نیست یا توسط تراکنش هم‌زمان دیگری مصرف شده است.`);
+          }
+          updatedItem = updatedItems[0];
+        } else if (type === 'receipt' || type === 'return') {
+          const [atomicUpdated] = await tx.update(schema.inventoryItems)
+            .set({
+              quantity: sql`${schema.inventoryItems.quantity} + ${parsedQty}`,
+              status: sql`CASE WHEN (${schema.inventoryItems.quantity} + ${parsedQty}) <= ${schema.inventoryItems.minStockLevel} THEN 'low_stock' ELSE 'in_stock' END`,
+              updatedAt: new Date(),
+            })
+            .where(and(
+              eq(schema.inventoryItems.id, targetItem.id),
+              eq(schema.inventoryItems.tenantId, tenantId)
+            ))
+            .returning();
+          updatedItem = atomicUpdated;
+        } else if (type === 'adjustment') {
+          const [atomicUpdated] = await tx.update(schema.inventoryItems)
+            .set({
+              quantity: parsedQty,
+              status: parsedQty <= 0 ? 'out_of_stock' : (parsedQty <= targetItem.minStockLevel ? 'low_stock' : 'in_stock'),
+              updatedAt: new Date(),
+            })
+            .where(and(
+              eq(schema.inventoryItems.id, targetItem.id),
+              eq(schema.inventoryItems.tenantId, tenantId)
+            ))
+            .returning();
+          updatedItem = atomicUpdated;
+        }
+
+        // Record transaction in immutable ledger inside the same ACID transaction
+        const [insertedTrans] = await tx.insert(schema.inventoryTransactions).values({
+          tenantId,
+          itemId: targetItem.id,
+          dossierId: validatedDossierId,
+          type,
+          quantity: parseInt(quantity),
+          referenceNo: referenceNo?.trim() || null,
+          performedBy: authData.userId,
+          notes: notes?.trim() || null,
+        }).returning();
+
+        newTrans = insertedTrans;
+      });
 
       res.status(201).json({ success: true, transaction: newTrans, item: updatedItem });
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.message?.includes('INSUFFICIENT_STOCK')) {
+        return res.status(400).json({
+          error: 'کسری موجودی انبار: موجودی فعلی کافی نیست یا توسط تراکنش هم‌زمان دیگری مصرف شده است.'
+        });
+      }
       console.error('Failed to create inventory transaction:', err);
       res.status(500).json({ error: sanitizeClientError(err) });
     }
@@ -1267,99 +1168,6 @@ export async function createServerApp(includeVite: boolean = true) {
         },
         orderBy: [desc(schema.workOrders.updatedAt)],
       });
-
-      // Auto-seed initial work orders for tenant if empty
-      if (orders.length === 0) {
-        const seedOrders = [
-          {
-            tenantId,
-            orderNumber: 'WO-1403-101',
-            title: 'برش و پخ‌زنی ورق‌های پیوستگی و لچکی‌های ستون‌های طبقه اول',
-            station: 'cutting',
-            priority: 'urgent',
-            plannedWeightKg: 8500,
-            completedWeightKg: 6200,
-            partsCount: 48,
-            completedPartsCount: 36,
-            status: 'in_progress',
-            assignedLead: 'مهندس حسینی (سرپرست ایستگاه برش CNC)',
-            targetDate: new Date(Date.now() + 5 * 86400000),
-            notes: 'برش با دستگاه پلاسما CNC، کنترل زاویه پخ ۴۵ درجه جوش نفوذی کامل',
-          },
-          {
-            tenantId,
-            orderNumber: 'WO-1403-102',
-            title: 'سوراخ‌کاری ورق‌های زیرسری و روسری اتصالات فلنجی گیردار',
-            station: 'drilling',
-            priority: 'normal',
-            plannedWeightKg: 4200,
-            completedWeightKg: 4200,
-            partsCount: 64,
-            completedPartsCount: 64,
-            status: 'completed',
-            assignedLead: 'استاد مرادی (ایستگاه دریل مگنت و دریل رادیال)',
-            targetDate: new Date(Date.now() - 2 * 86400000),
-            notes: 'سوراخ استاندارد قطر ۲۷ برای پیچ‌های پرمقاومت M24 رده 10.9',
-          },
-          {
-            tenantId,
-            orderNumber: 'WO-1403-103',
-            title: 'مونتاژ تیرهای اصلی IPE 300 با ورق‌های تقویت بال و اتصالات صلب',
-            station: 'assembly',
-            priority: 'high',
-            plannedWeightKg: 14500,
-            completedWeightKg: 9800,
-            partsCount: 24,
-            completedPartsCount: 16,
-            status: 'in_progress',
-            assignedLead: 'مهندس اکبری (سرپرست خط مونتاژ شاسی و فیکسچر)',
-            targetDate: new Date(Date.now() + 8 * 86400000),
-            notes: 'کنترل دقیق خیز منفی (Camber) و هم‌محوری خط مرکزی تیرها',
-          },
-          {
-            tenantId,
-            orderNumber: 'WO-1403-104',
-            title: 'جوشکاری نفوذی شیاری CJP بال ستون‌های باکس و ورق‌های چشمه اتصال',
-            station: 'welding',
-            priority: 'urgent',
-            plannedWeightKg: 22000,
-            completedWeightKg: 15400,
-            partsCount: 18,
-            completedPartsCount: 12,
-            status: 'in_progress',
-            assignedLead: 'مهندس یوسفی (کنترل کیفی و جوش CWI)',
-            targetDate: new Date(Date.now() + 12 * 86400000),
-            notes: 'انجام پیش‌گرمایش ۱۰۰ درجه، جوش چندپاسه با الکترود E7018 و تست UT صد در صد',
-          },
-          {
-            tenantId,
-            orderNumber: 'WO-1403-105',
-            title: 'سندبلاست Sa 2.5 و اعمال رنگ لایه اول زینک ریچ اپوکسی',
-            station: 'sandblast_paint',
-            priority: 'normal',
-            plannedWeightKg: 18000,
-            completedWeightKg: 0,
-            partsCount: 20,
-            completedPartsCount: 0,
-            status: 'pending',
-            assignedLead: 'واحد سندبلاست و رنگ سالن ۴',
-            targetDate: new Date(Date.now() + 18 * 86400000),
-            notes: 'ضخامت فیلم خشک DFT لایه اول حداقل ۶۰ میکرون',
-          },
-        ];
-
-        for (const order of seedOrders) {
-          await db.insert(schema.workOrders).values(order);
-        }
-
-        orders = await db.query.workOrders.findMany({
-          where: eq(schema.workOrders.tenantId, tenantId),
-          with: {
-            dossier: true,
-          },
-          orderBy: [desc(schema.workOrders.updatedAt)],
-        });
-      }
 
       res.json(orders);
     } catch (err) {
@@ -1550,62 +1358,6 @@ export async function createServerApp(includeVite: boolean = true) {
         },
         orderBy: [desc(schema.invoices.updatedAt)],
       });
-
-      // Auto-seed sample invoices for tenant if empty
-      if (invs.length === 0) {
-        const seedInvoices = [
-          {
-            tenantId,
-            invoiceNumber: 'INV-1403-501',
-            title: 'صورت‌وضعیت کارکرد موقت شماره ۱ - ساخت و مونتاژ اسکلت فلزی پروژه آسمان',
-            type: 'progress_claim',
-            totalAmount: '4250000000',
-            currency: 'IRR',
-            tonnageBilled: 85,
-            status: 'approved',
-            issueDate: new Date(Date.now() - 10 * 86400000),
-            dueDate: new Date(Date.now() + 20 * 86400000),
-            itemsList: [
-              { desc: 'برش، سوراخ‌کاری و مونتاژ ستون‌های مقطع باکس با ورق St52', qty: 45, unit: 'ton', unitPrice: '28000000', total: '1260000000' },
-              { desc: 'ساخت و جوشکاری نفوذی تیرهای صلب گیردار WUF-W با پلیت تقویتی', qty: 30, unit: 'ton', unitPrice: '31000000', total: '930000000' },
-              { desc: 'سندبلاست درجه Sa2.5 و رنگ‌آمیزی اپوکسی دوجزئی زینک ریچ', qty: 1850, unit: 'sqm', unitPrice: '520000', total: '962000000' },
-              { desc: 'تأمین و نصب پیچ‌های پرمقاومت اصطکاکی M24 رده 10.9', qty: 1800, unit: 'pcs', unitPrice: '220000', total: '396000000' },
-            ],
-            notes: 'تأییدیه کنترل کیفی NDT ناظر سازه پیوست گردیده است.',
-          },
-          {
-            tenantId,
-            invoiceNumber: 'PRO-1403-102',
-            title: 'پیش‌فاکتور ساخت و نصب اتصالات پای‌ستون و اسکلت سوله کاسپین',
-            type: 'proforma',
-            totalAmount: '2800000000',
-            currency: 'IRR',
-            tonnageBilled: 60,
-            status: 'submitted',
-            issueDate: new Date(Date.now() - 3 * 86400000),
-            dueDate: new Date(Date.now() + 15 * 86400000),
-            itemsList: [
-              { desc: 'ساخت و تحویل شابلون و انکربولت‌های فونداسیون F1554', qty: 48, unit: 'pcs', unitPrice: '4500000', total: '216000000' },
-              { desc: 'ساخت بیس‌پلیت‌ها با ورق ضخامت ۳۰ میلی‌متر و لچکی‌ها', qty: 12, unit: 'ton', unitPrice: '32000000', total: '384000000' },
-              { desc: 'ساخت قاب‌های شیبدار سوله دهانه ۳۶ متر', qty: 48, unit: 'ton', unitPrice: '29000000', total: '1392000000' },
-            ],
-            notes: 'پیش‌پرداخت ۵۰ درصد در زمان عقد قرارداد، الباقی بر اساس صورت‌وضعیت‌های کارکرد.',
-          },
-        ];
-
-        for (const inv of seedInvoices) {
-          await db.insert(schema.invoices).values(inv);
-        }
-
-        invs = await db.query.invoices.findMany({
-          where: eq(schema.invoices.tenantId, tenantId),
-          with: {
-            dossier: true,
-            client: true,
-          },
-          orderBy: [desc(schema.invoices.updatedAt)],
-        });
-      }
 
       res.json(invs);
     } catch (err) {
@@ -1814,110 +1566,6 @@ export async function createServerApp(includeVite: boolean = true) {
         },
         orderBy: [desc(schema.siteInspections.updatedAt)],
       });
-
-      // Auto-seed sample QA/QC inspection records for tenant if empty
-      if (records.length === 0) {
-        const seedInspections = [
-          {
-            tenantId,
-            inspectionNumber: 'QC-1403-801',
-            title: 'بازرسی چشمی (VT) و ابعادی مونتاژ قطعات ستون باکس و ورق‌های پیوستگی',
-            inspectionType: 'visual_vt',
-            location: 'workshop',
-            inspectorName: 'مهندس رضایی (سطح II بازرسی جوش ASNT)',
-            inspectorOrg: 'واحد کنترل کیفیت (QC) کارخانه',
-            licenseNumber: 'ASNT-VT-84920',
-            status: 'passed',
-            checklist: {
-              profilesMatch: true,
-              weldPrepBevel: true,
-              rootGapWithinTolerance: true,
-              surfaceCleaning: true,
-              tackWeldsQuality: true
-            },
-            defectsSummary: 'تمامی قطعات مطابق نقشه‌های شاپ‌دراویینگ تراز و مونتاژ شده‌اند. پخ ۴۵ درجه استاندارد است.',
-            digitalHash: 'SHA256:7a9f82d1c4e9b88301fa62b084920eef91823019',
-            notes: 'مجوز انتقال به ایستگاه جوشکاری اتوماتیک زیرپودری (SAW) صادر گردید.',
-          },
-          {
-            tenantId,
-            inspectionNumber: 'QC-1403-802',
-            title: 'تست التراسونیک (UT) جوش نفوذی کامل (CJP) اتصال فلنجی گیردار تیر به ستون',
-            inspectionType: 'ultrasonic_ut',
-            location: 'workshop',
-            inspectorName: 'مهندس صادقی (سطح III آزمون‌های غیرمخرب)',
-            inspectorOrg: 'شرکت مهندسی بازرسی کاوشگران جوش سازه',
-            licenseNumber: 'NDT-UT-55219',
-            status: 'passed',
-            checklist: {
-              calibrationEcho: true,
-              straightBeamScanning: true,
-              angleBeamScanning45: true,
-              angleBeamScanning60: true,
-              angleBeamScanning70: true,
-              noPlanarDefects: true
-            },
-            defectsSummary: 'هیچ‌گونه نشانه خطی، ترک (Crack) یا عدم ذوب ریشه (Lack of Fusion) طبق استاندارد AWS D1.1 مشاهده نشد.',
-            digitalHash: 'SHA256:3e218cb74a019ff8820c71a3992149bfe38201a4',
-            notes: 'کیفیت جوش نفوذی کامل اتصال گیردار در کلاس A تایید گردید.',
-          },
-          {
-            tenantId,
-            inspectionNumber: 'QC-1403-803',
-            title: 'کنترل پیش‌تنیدگی و تست گشتاور (Torque Test) پیچ‌های پرمقاومت M24 رده 10.9',
-            inspectionType: 'torque_test',
-            location: 'site_erection',
-            inspectorName: 'مهندس کامرانی (ناظر مقیم سازه)',
-            inspectorOrg: 'مهندسین مشاور سازه‌گستر پایدار',
-            licenseNumber: 'ENG-NEZAM-48201',
-            status: 'conditional',
-            checklist: {
-              boltGradeVerified: true,
-              hardenedWashersUsed: true,
-              torqueWrenchCalibrated: true,
-              snugTightAchieved: true,
-              finalTorqueMet: false
-            },
-            defectsSummary: 'از ۳۶ عدد پیچ اتصال تیر قاب ۲ در تراز طبقه دوم، ۴ عدد پیچ به گشتاور حداقل ۸۵۰ نیوتن‌متر نرسیده بودند.',
-            reinspectionDate: new Date(Date.now() + 2 * 86400000),
-            digitalHash: 'SHA256:88fa2901c27e8b91230bf91a82746193048201ef',
-            notes: 'دستور آچارکشی مجدد با ترکمتر کالیبره صادر شد. پس از سفت‌کاری نهایی بازرسی مجدد الزامی است.',
-          },
-          {
-            tenantId,
-            inspectionNumber: 'QC-1403-804',
-            title: 'کنترل شاقولی ستون‌ها و رواداری‌های نصب سازه طبق AISC 303 Code of Standard Practice',
-            inspectionType: 'erection_plumb',
-            location: 'site_erection',
-            inspectorName: 'مهندس یوسفی (نقشه‌بردار و ناظر نصب)',
-            inspectorOrg: 'تیم کنترل نصب و مونتاژ کارگاهی',
-            licenseNumber: 'MAP-SURV-30114',
-            status: 'passed',
-            checklist: {
-              columnPlumbnessWithinL500: true,
-              basePlateLevelChecked: true,
-              beamSweepWithinTolerance: true,
-              expansionJointGapVerified: true
-            },
-            defectsSummary: 'حداکثر انحراف شاقولی ستون C3 برابر ۸ میلی‌متر در ارتفاع ۱۲ متر ثبت شد که کمتر از رواداری مجاز ۲۴ میلی‌متر است.',
-            digitalHash: 'SHA256:d48102fae9102c4889201bc6784910ef73910284',
-            notes: 'پایداری جانبی سازه، بادبندها و تراز سقف‌ها مورد تایید نهایی قرار گرفت.',
-          },
-        ];
-
-        for (const item of seedInspections) {
-          await db.insert(schema.siteInspections).values(item);
-        }
-
-        records = await db.query.siteInspections.findMany({
-          where: eq(schema.siteInspections.tenantId, tenantId),
-          with: {
-            dossier: true,
-            workOrder: true,
-          },
-          orderBy: [desc(schema.siteInspections.updatedAt)],
-        });
-      }
 
       res.json(records);
     } catch (err) {
@@ -2240,16 +1888,27 @@ export async function createServerApp(includeVite: boolean = true) {
       }
 
       // Strict 4-Eyes Principle check: Self-approval is strictly forbidden (AUTH-02 & C-06)
-      if (workflowState === 'APPROVED' && authData.userId === existingProject.userId) {
-        return res.status(403).json({
-          error: 'تخلف اصل چهار چشم: مهندس طراح نمی‌تواند پروژه محاسباتی خود را رأساً تأیید و مهر نهایی نماید.'
-        });
-      }
-
-      if (workflowState === 'APPROVED' && (!licenseNumber || String(licenseNumber).trim().length === 0)) {
-        return res.status(400).json({
-          error: 'شماره پروانه اشتغال به کار مهندسی بازبین (Checker License) جهت تأیید نهایی الزامی است.'
-        });
+      if (workflowState === 'APPROVED') {
+        if (!existingProject.userId) {
+          return res.status(400).json({
+            error: 'شناسه کاربر طراح اولیه پروژه مشخص نیست. تأیید نهایی بدون احراز هویت طراح امکان‌پذیر نمی‌باشد.'
+          });
+        }
+        if (!authData.userId) {
+          return res.status(401).json({
+            error: 'کاربر بازبین احراز هویت نشده است.'
+          });
+        }
+        if (authData.userId === existingProject.userId) {
+          return res.status(403).json({
+            error: 'تخلف اصل چهار چشم: مهندس طراح نمی‌تواند پروژه محاسباتی خود را رأساً تأیید و مهر نهایی نماید.'
+          });
+        }
+        if (!licenseNumber || String(licenseNumber).trim().length === 0) {
+          return res.status(400).json({
+            error: 'شماره پروانه اشتغال به کار مهندسی بازبین (Checker License) جهت تأیید نهایی الزامی است.'
+          });
+        }
       }
 
       // Update project input data with auditable review log
@@ -2430,9 +2089,9 @@ export async function createServerApp(includeVite: boolean = true) {
 
       let record: any = null;
 
-      // 1. Query persistent PostgreSQL DB first
+      // 1. Persistent PostgreSQL DB is the authoritative Single Source of Truth (VERIFY-02)
       const db = getDb();
-      if (db) {
+      if (db && isDbConnected()) {
         try {
           const dbRecord = await db.query.verificationRecords.findFirst({
             where: eq(schema.verificationRecords.verificationHash, hash),
@@ -2457,10 +2116,8 @@ export async function createServerApp(includeVite: boolean = true) {
         } catch (dbErr) {
           console.warn('DB query error in /api/verify:', dbErr);
         }
-      }
-
-      // 2. Fallback to server in-memory registry
-      if (!record) {
+      } else {
+        // Fallback only if database is completely absent (offline test runner)
         record = lookupVerificationRecord(hash);
       }
 
@@ -2517,7 +2174,7 @@ export async function createServerApp(includeVite: boolean = true) {
 
       const db = getDb();
       let dbUpdated = false;
-      if (db) {
+      if (db && isDbConnected()) {
         try {
           const resRows = await db.update(schema.verificationRecords)
             .set({
@@ -2532,11 +2189,15 @@ export async function createServerApp(includeVite: boolean = true) {
         } catch (dbErr) {
           console.warn('DB update failed for revocation:', dbErr);
         }
-      }
-
-      const memUpdated = revokeVerificationRecord(hash, reason);
-      if (!dbUpdated && !memUpdated) {
-        return res.status(404).json({ error: 'Record not found to revoke' });
+        revokeVerificationRecord(hash, reason);
+        if (!dbUpdated) {
+          return res.status(404).json({ error: 'Record not found in database to revoke' });
+        }
+      } else {
+        const memUpdated = revokeVerificationRecord(hash, reason);
+        if (!memUpdated) {
+          return res.status(404).json({ error: 'Record not found to revoke' });
+        }
       }
 
       res.json({ success: true, message: `Verification stamp ${hash} has been revoked successfully` });
