@@ -1169,40 +1169,107 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     /* PAGE 11: GUIDE - COLUMN BASE PLATES                           */
     /* ------------------------------------------------------------- */
+    /* ------------------------------------------------------------- */
+    /* PAGE 11: GUIDE - COLUMN BASE PLATES & ANCHOR RODS             */
+    /* ------------------------------------------------------------- */
     case 11:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <FileCheck2 className="w-5 h-5 text-emerald-400" />
-              <span>{isFa ? 'راهنمای طراحی اتصالات صفحه ستون (Base Plates)' : 'Guide: Column Base Plate Design'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام طراحی صفحه ستون و انکربولت‌ها (Base Plates)' : 'Step-by-Step Guide: Column Base Plates & Anchor Rods'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'طراحی صفحات کف‌ستون مفصلی و گیردار بر اساس AISC Design Guide 1 و مبحث ۱۰' : 'Axial compression, uplift, base plate thickness and anchor rod design.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'روند گام‌به‌گام محاسبات LRFD بر اساس AISC Design Guide 1، ACI 318 Chapter 17 و مبحث ۱۰ مقررات ملی' : 'Comprehensive step-by-step design procedure per AISC DG 1, ACI 318-19, and INBC 10.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? '۱. محاسبه ضخامت صفحه ستون (tp)' : '1. Base Plate Thickness Calculation'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                محاسبه ابعاد کنسول صفحه نسبت به بال ستون (m)، نسبت به جان ستون (n) و کنسول معادل (n'). فرمولاسیون تسلیم خمشی صفحه بر مبنای تنش مجاز تکیه‌گاهی بتن فونداسیون (Pp = 0.85 * f'c * A1 * √(A2/A1)).
-              </p>
-            </div>
+          {/* Section A: Mathematical Calculation Algorithm */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-emerald-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-emerald-500" />
+              <span>{isFa ? 'الگوریتم گام‌به‌گام محاسبات مهندسی (Engineering Calculation Engine)' : 'Engineering Limit States Calculation Steps'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۱: خروج از مرکزیت بار و تعیین رژیم عملکرد (e = Mu / Pu)</span>
+                <p className="text-slate-300">
+                  محاسبه نسبت خروج از مرکزیت e و مقایسه با e_crit مطابق AISC DG 1. تعیین رژیم عملکرد: فشار محوری خالص، لنگر کوچک بدون کشش در میل‌مهارها، یا لنگر بزرگ نیازمند کشش انکربولت‌ها.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? '۲. طراحی میل‌مهارها و انکربولت‌ها (Anchor Rods)' : '2. Anchor Rod Design'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                بررسی کشش ناشی از لنگر خمشی یا بار بالابرنده باد/زلزله (Uplift) و برش ناشی از پای ستون. انتقال برش از طریق اصطکاک، برش انکربولت‌ها یا کلید برشی (Shear Lug).
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۲: طول اتکای بتن (Y) و تنش لهیدگی فونداسیون (fp)</span>
+                <p className="text-slate-300">
+                  تعیین طول بلوک تنش بتن (Y) و کنترل تنش تکیه‌گاهی زیر صفحه:
+                  <span className="font-mono text-emerald-400 block mt-0.5 dir-ltr text-center">fp ≤ φc · 0.85 · f'c · sqrt(A2/A1) ≤ 1.7 · f'c</span>
+                  ضریب محصورشدگی بتن فونداسیون sqrt(A2/A1) حداکثر تا ۲.۰ اعمال می‌گردد.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? '۳. لچکی‌های تقویت صفحه ستون (Base Plate Stiffeners)' : '3. Gusset & Rib Stiffeners'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                در ستون‌های با لنگر خمشی سنگین، تعبیه لچکی‌های قائم باعث کاهش شدید ضخامت صفحه ستون و ممانعت از کمانش بال ستون می‌گردد.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۳: کشش انکربولت‌ها و کنترل گسیختگی بتن (Tu per ACI 318)</span>
+                <p className="text-slate-300">
+                  محاسبه کشش طراحی انکرها از تعادل نیروها (Tu = q · Y - Pu). کنترل تسلیم کششی فولاد انکربولت (ASTM F1554)، گسیختگی مخروطی بتن (Concrete Breakout) و طول گیرداری.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۴: محاسبه کنسول‌ها و ضخامت ورق کف‌ستون (tp)</span>
+                <p className="text-slate-300">
+                  محاسبه لنگر کنسولی در فواصل m (نسبت به بال) و n (نسبت به جان ستون) و فاصله بحرانی n':
+                  <span className="font-mono text-emerald-400 block mt-0.5 dir-ltr text-center">tp,req = l · sqrt((2 · Pu) / (φ · Fy · B · N))</span>
+                  کنترل تسلیم خمشی صفحه ستون در لنگرهای بزرگ با بازوی انکرها.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۵: انتقال نیروی برشی پای ستون (Shear Friction & Lug)</span>
+                <p className="text-slate-300">
+                  ارزیابی انتقال برش از طریق اصطکاک سطح بتن (μ = 0.55 per AISC DG 1)، برش اتکایی انکربولت‌ها یا کلید برشی (Shear Lug) در ستون‌های باربر جانبی زلزله.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۶: بعد جوش اتصال ستون به صفحه و لچکی‌ها (Ribs)</span>
+                <p className="text-slate-300">
+                  طراحی جوش گوشه یا نفوذی کامل اتصال مقطع ستون به ورق. در صورت وجود لنگرهای بسیار سنگین، تعبیه لچکی‌های سخت‌کننده جهت کاهش ضخامت صفحه ستون.
+                </p>
+              </div>
             </div>
+          </div>
+
+          {/* Section B: User Step-by-Step Actions */}
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-1.5">
+            <span className="font-bold text-emerald-300 text-xs block">
+              {isFa ? 'اقدامات گام‌به‌گام کاربر در استودیوی Xvira PRO:' : 'Step-by-Step User Actions in Xvira Studio:'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-200">
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-emerald-400 block">۱. ورود هندسه و مشخصات بتن</span>
+                <p className="text-slate-400">
+                  مقطع ستون، ابعاد پدستال (Bp × Np)، گرید بتن (f'c) و ضخامت گروت زیر صفحه را در گام ۲ مشخص کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-emerald-400 block">۲. نیروهای ثقلی و لنگر پایه</span>
+                <p className="text-slate-400">
+                  نیروی محوری فشاری/کششی (Pu)، لنگر خمشی (Mu) و برش پایه (Vu) را از تحلیل سازه وارد کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-emerald-400 block">۳. آرایش انکرها و خروجی شیت DXF</span>
+                <p className="text-slate-400">
+                  قطر، گرید و فواصل انکربولت‌ها را تنظیم کرده، نسبت‌های DCR را تایید و شیت اجرایی با سوراخ‌ها را دریافت کنید.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-300 text-[11px] flex items-center justify-between">
+            <span className="text-slate-400">استاندارد مرجع: AISC Design Guide 1 (2nd Ed) & ACI 318-19 Chapter 17 & مبحث ۱۰ بند ۱۰-۲-۹-۱۴-۲</span>
+            <span className="text-emerald-400 font-bold font-mono">EN 1993-1-8 / AISC 360-16</span>
           </div>
         </div>
       );
@@ -1210,40 +1277,106 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     /* PAGE 12: GUIDE - MEMBER SPLICES                               */
     /* ------------------------------------------------------------- */
+    /* ------------------------------------------------------------- */
+    /* PAGE 12: GUIDE - MEMBER SPLICES (BEAM & COLUMN)               */
+    /* ------------------------------------------------------------- */
     case 12:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <FileCheck2 className="w-5 h-5 text-indigo-400" />
-              <span>{isFa ? 'راهنمای طراحی وصله اعضای سازه‌ای (Splices)' : 'Guide: Member Splices Design'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام طراحی وصله اعضای سازه‌ای (Member Splices)' : 'Step-by-Step Guide: Beam & Column Member Splices'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'طراحی وصله پیچی و جوشی برای تیرهای ممتد، شاه‌تیرها و ستون‌های طبقات' : 'Beam and column splices for flexure, axial and shear continuity.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'روند گام‌به‌گام محاسبات LRFD وصله‌های پیچی و جوشی مطابق AISC 360-16 Part 14، AISC 341 و مبحث ۱۰' : 'Step-by-step calculation workflow for flange and web splices per AISC 360 Part 14.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'وصله پیچی بال تیر (Flange Splice)' : 'Flange Splice Plates'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                انتقال کل لنگر خمشی از طریق ورق‌های بیرونی و داخلی بال. کنترل گسیختگی مقطع خالص (Net Section Rupture)، لهیدگی پیچ‌ها و توزیع متقارن نیروی کششی.
-              </p>
-            </div>
+          {/* Section A: Mathematical Calculation Algorithm */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-indigo-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-indigo-500" />
+              <span>{isFa ? 'الگوریتم گام‌به‌گام محاسبات مهندسی وصله (Limit States Engine)' : 'Splice Limit States Calculation Engine'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۱: تعیین لنگر و نیروی محوری طراحی وصله (Mf,req & Pu)</span>
+                <p className="text-slate-300">
+                  بر اساس الزامات آیین‌نامه، وصله باید حداقل برای درصدی از ظرفیت پلاستیک مقطع کوچکتر یا نیروهای طراحی ناشی از زلزله کنترل شود: Mf,req = max(Mu, 0.50 · φ · Mp).
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'وصله جان تیر (Web Splice Plates)' : 'Web Splice Plates'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                انتقال نیروی برشی اتصال به همراه لنگر خروج از مرکزیت حاصل از بازوی پیچ‌ها. طراحی ورق دوبل جان برای جلوگیری از پیچش جان.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۲: نیروی ورق‌های بال و برش پیچ‌ها (Flange Splice)</span>
+                <p className="text-slate-300">
+                  انتقال لنگر خمشی به ورق‌های بال به صورت زوج نیروی کششی-فشاری: Ff = Mf / (d - tf). کنترل برش پیچ‌های بال در برش یک‌رویه یا دورویه (Single/Double Shear per J3.6).
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'وصله ستون‌ها با مقاطع متغیر (Column Transition Splices)' : 'Column Transition Splices'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                استفاده از ورق‌های پرکننده (Filler Plates) و لچکی‌های انتقال ضخامت، کنترل تماس مستقیم فشاری (Milled Surface Contact) و جوش‌های نفوذی کامل و شیاری.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۳: گسیختگی مقطع خالص ورق بال (AISC Eq. J4-2)</span>
+                <p className="text-slate-300">
+                  کنترل گسیختگی کششی مقطع خالص ورق‌های وصله بال:
+                  <span className="font-mono text-indigo-400 block mt-0.5 dir-ltr text-center">φ · Pn = 0.75 · Fu · An</span>
+                  کنترل رابطه مقاومت تسلیم ناخالص (J4.1) و اثر اهرمی پیچ‌های انتهایی.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۴: وصله جان و لنگر برون‌محوری (Web Splice Plates)</span>
+                <p className="text-slate-300">
+                  انتقال نیروی برشی Vu به همراه لنگر خارج از مرکز حاصل از بازوی پیچ‌ها تا خط درز وصله (e). محاسبه ظرفیت پیچ‌ها با روش مرکز دوران لحظه‌ای (ICR per AISC Manual Table 7-7).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۵: برش قالبی ورق‌های بال و جان (Block Shear per J4.3)</span>
+                <p className="text-slate-300">
+                  کنترل بحرانی گسیختگی قالبی در پیرامون خطوط پیچ‌های بال و جان تیر/ستون:
+                  <span className="font-mono text-indigo-400 block mt-0.5 dir-ltr text-center">Rn = 0.60 · Fu · Anv + Ubs · Fu · Ant ≤ 0.60 · Fy · Agv + Ubs · Fu · Ant</span>
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۶: تغییر مقطع ستون‌ها و ورق‌های پرکننده (Fillers)</span>
+                <p className="text-slate-300">
+                  در وصله ستون‌های با ابعاد متفاوت در طبقات، طراحی ورق‌های پرکننده (Filler Plates per AISC J5) و لچکی‌های شیب‌دار ۱ به ۲.۵ جهت انتقال تدریجی تنش‌ها.
+                </p>
+              </div>
             </div>
+          </div>
+
+          {/* Section B: User Step-by-Step Actions */}
+          <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-1.5">
+            <span className="font-bold text-indigo-300 text-xs block">
+              {isFa ? 'اقدامات گام‌به‌گام کاربر در استودیوی Xvira PRO:' : 'Step-by-Step User Actions in Xvira Studio:'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-200">
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-indigo-400 block">۱. انتخاب نوع وصله و مقاطع دو طرف</span>
+                <p className="text-slate-400">
+                  وصله تیر پیچی یا ستون طبقات را انتخاب و مقطع بالا/پایین یا چپ/راست را از دیتابیس انتخاب کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-indigo-400 block">۲. ابعاد ورق‌های پوشش و پیچ‌ها</span>
+                <p className="text-slate-400">
+                  ضخامت ورق‌های بال و جان، گرید پیچ‌ها (A325/A490/10.9) و تعداد ردیف‌ها و ستون‌ها را وارد کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-indigo-400 block">۳. بررسی حرارت‌سنج DCR و شیت DXF</span>
+                <p className="text-slate-400">
+                  تنش‌های گسیختگی خالص، لهیدگی و برش قالبی را بررسی و نقشه شیت‌بندی اجرایی را صادر نمایید.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-300 text-[11px] flex items-center justify-between">
+            <span className="text-slate-400">استاندارد مرجع: AISC 360-16 Part 14 Table 14-1 & AISC 341-16 & مبحث ۱۰ بند ۱۰-۲-۹-۱۳</span>
+            <span className="text-indigo-400 font-bold font-mono">EN 1993-1-8 Clause 6.2.7</span>
           </div>
         </div>
       );
@@ -1251,40 +1384,105 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     /* PAGE 13: GUIDE - BRACING & GUSSET PLATES (UFM)                */
     /* ------------------------------------------------------------- */
+    /* ------------------------------------------------------------- */
+    /* PAGE 13: GUIDE - BRACING & GUSSET PLATES (UFM)                */
+    /* ------------------------------------------------------------- */
     case 13:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <FileCheck2 className="w-5 h-5 text-rose-400" />
-              <span>{isFa ? 'راهنمای طراحی اتصالات بادبندی و ورق گاست (UFM)' : 'Guide: Bracing & Gusset Plates (UFM)'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام اتصالات بادبندی و ورق گاست (Uniform Force Method)' : 'Step-by-Step Guide: Bracing & Gusset Plates (UFM)'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'تحلیل تحلیلی به روش نیروهای یکنواخت AISC DG 29 و مقطع بحرانی ویتمور' : 'Uniform Force Method, Whitmore section, and compressive buckling verification.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'تحلیل دقیق به روش نیروهای یکنواخت AISC Design Guide 29، مقطع ویتمور و الزامات لرزه‌ای AISC 341' : 'Uniform Force Method, Whitmore section, and compressive buckling per AISC DG 29.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'روش نیروهای یکنواخت (Uniform Force Method)' : 'The Uniform Force Method (UFM)'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                توزیع دقیق نیروی محوری بادبند (کشش یا فشار) به دو مؤلفه اتصال گاست به تیر و گاست به ستون به‌گونه‌ای که هیچ لنگر خمش ثانویه‌ای بر وجوه اتصال تحمیل نشود.
-              </p>
-            </div>
+          {/* Section A: Mathematical Calculation Algorithm */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-rose-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-rose-500" />
+              <span>{isFa ? 'الگوریتم گام‌به‌گام تحلیل گاست به روش UFM (Calculation Engine)' : 'UFM Limit States Calculation Engine'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۱: تعیین زاویه اثر و هندسه اتصال (WP & θ)</span>
+                <p className="text-slate-300">
+                  انطباق نقطه تقاطع محور بادبند، تیر و ستون (Working Point) و محاسبه زوایای هندسی α و β جهت برقراری شرط تعادل بدون لنگر ثانویه: α - β · tan(θ) = eb · tan(θ) - ec.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'کنترل مقطع بحرانی ویتمور (Whitmore Section)' : 'Whitmore Section Verification'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                تعیین پهنای مؤثر انتقال تنش با زاویه گسترش ۳۰ درجه از اولین ردیف اتصال بادبند. کنترل هم‌زمان تسلیم کششی و کمانش فشاری غیرالاستیک ورق گاست.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۲: تفکیک نیروهای بادبند به وجوه تیر و ستون (Hb, Vb, Hc, Vc)</span>
+                <p className="text-slate-300">
+                  توزیع نیروی محوری کششی یا فشاری بادبند (Pu) به وجوه اتصال:
+                  <span className="font-mono text-rose-400 block mt-0.5 dir-ltr text-center">Vc = (β / r) · Pu ,  Hb = (α / r) · Pu</span>
+                  بدون تحمیل لنگر پیچشی به تیر یا ستون سازه.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'اتصال لرزه‌ای بادبند ویژه (AISC 341)' : 'Special Seismic Bracing Connections'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                تأمین خط لولای پلاستیک در ورق گاست با رعایت فاصله ۲ برابر ضخامت ورق (2tg) برای تضمین دوران و استهلاک انرژی زلزله بدون گسیختگی زودهنگام جوش‌ها.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۳: پهنای مقطع مؤثر ویتمور (Whitmore Effective Width)</span>
+                <p className="text-slate-300">
+                  تعیین پهنای انتقال تنش با زاویه گسترش ۳۰ درجه از دو سمت اتصال: Lw = wb + 2 · Lc · tan(30°). محاسبه ظرفیت تسلیم کششی مقطع: φ · Pn = 0.90 · Fy · Lw · tg.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۴: کمانش فشاری غیرالاستیک ورق گاست (Thornton Buckling)</span>
+                <p className="text-slate-300">
+                  مدلسازی ستون نواری فرضی با طول موثر Lavg بین انتهای بادبند تا خط اتکای ورق. محاسبه ضریب لاغری (KL/r per AISC J4.4) و تعیین تنش کمانش فشاری Fcr.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۵: طراحی جوش‌های اتصال گاست به تیر و ستون</span>
+                <p className="text-slate-300">
+                  محاسبه بعد ساق جوش گوشه یا نفوذی در وجوه اتصال در برابر برآیند هم‌زمان برش و نیروی عمود بر خط جوش با روش بردار تنش قطبی (AISC J2.4).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۶: تأمین خط لولای پلاستیک لرزه‌ای (AISC 341 Clearance 2tg)</span>
+                <p className="text-slate-300">
+                  در قاب‌های مهاربندی کمانش‌تاب (SCBF)، تضمین فاصله آزاد حداقل ۲ برابر ضخامت ورق (2tg) عمود بر محور بادبند برای دوران بدون شکست ورق در زلزله‌های شدید.
+                </p>
+              </div>
             </div>
+          </div>
+
+          {/* Section B: User Step-by-Step Actions */}
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-1.5">
+            <span className="font-bold text-rose-300 text-xs block">
+              {isFa ? 'اقدامات گام‌به‌گام کاربر در استودیوی Xvira PRO:' : 'Step-by-Step User Actions in Xvira Studio:'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-200">
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-rose-400 block">۱. انتخاب نوع بادبند و مقاطع</span>
+                <p className="text-slate-400">
+                  نوع بادبند (تک قطری، شورون ۷ یا ۸، ضربدری) و مقطع بادبند (2UNP, BOX, PIPE) را انتخاب کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-rose-400 block">۲. نیروهای کششی و فشاری</span>
+                <p className="text-slate-400">
+                  بحرانی‌ترین نیروی محوری کششی و فشاری را وارد کرده یا از خروجی اکسل ETABS بچسبانید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-rose-400 block">۳. ابعاد بهینه گاست و شیت DXF</span>
+                <p className="text-slate-400">
+                  سامانه به صورت هوشمند ابعاد طول، عرض و ضخامت گاست را بهینه‌سازی کرده و شیت برش را تولید می‌کند.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-300 text-[11px] flex items-center justify-between">
+            <span className="text-slate-400">استاندارد مرجع: AISC Design Guide 29 (UFM) & AISC 341-16 & مبحث ۱۰ بند ۱۰-۳-۱۱</span>
+            <span className="text-rose-400 font-bold font-mono">Thornton / UFM Engine</span>
           </div>
         </div>
       );
@@ -1333,60 +1531,103 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     /* PAGE 15: GUIDE - 3D INTERACTIVE VISUALIZATION & TEKLA EXPORT  */
     /* ------------------------------------------------------------- */
+    /* ------------------------------------------------------------- */
+    /* PAGE 15: GUIDE - 3D INTERACTIVE VISUALIZATION & TEKLA EXPORT  */
+    /* ------------------------------------------------------------- */
     case 15:
       return (
         <div className="space-y-4 text-xs leading-relaxed">
           <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Layers className="w-5 h-5 text-cyan-400" />
-              <span>{isFa ? 'راهنمای گام‌به‌گام مدلسازی ۳بعدی و ماکرو Tekla Structures' : 'Step-by-Step Guide: 3D Visualization & Tekla C# Macro'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام مدلسازی ۳بعدی و ماکرو Tekla Structures Open API' : 'Step-by-Step Guide: 3D Visualization & Tekla C# Macro'}</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              {isFa ? 'تولید اسکریپت سی‌شارپ Tekla Open API و پیاده‌سازی خودکار اتصالات در مدل BIM' : 'Zero manual modeling: Automated C# script generation for Tekla Structures BIM models.'}
+              {isFa ? 'تولید اسکریپت سی‌شارپ خودکار بر مبنای Tekla Open API و مدلسازی بدون دخالت دست در محیط BIM' : 'Zero manual modeling: Automated C# script generation for Tekla Structures BIM models.'}
             </p>
           </div>
 
-          {/* Section A: Tekla Step-by-Step Execution Workflow */}
-          <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-2">
-            <span className="font-bold text-cyan-300 text-xs block">
-              {isFa ? 'مراحل گام‌به‌گام پیاده‌سازی اتصال در نرم‌افزار Tekla Structures:' : 'Step-by-Step Execution in Tekla Structures:'}
-            </span>
-            <div className="space-y-1.5 text-[11px] text-slate-200">
-              <div className="flex items-start gap-2 p-1.5 rounded-lg bg-slate-900/50">
-                <span className="w-5 h-5 rounded-md bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۱</span>
-                <div>
-                  <strong>گام اول (در Xvira):</strong> از منوی ابزارهای اتصال یا بازشوی عملیات، روی دکمه <code>ماکرو Tekla Structures</code> کلیک کنید. پنجره نمایش کد C# با متغیرهای واقعی اتصال شما باز می‌شود.
-                </div>
+          {/* Section A: Tekla C# Open API Automation Engine */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-cyan-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-cyan-500" />
+              <span>{isFa ? 'معماری و الگوریتم تولید کد سی‌شارپ (C# Open API Automation)' : 'Tekla Open API Architecture & Code Generation'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۱. ترسیم پارامتریک ورق‌ها (Tekla ContourPlate)</span>
+                <p className="text-slate-300">
+                  تولید رئوس چندضلعی ورق اتصال با کلاس <code>ContourPoint</code> و تخصیص متریال سازه‌ای (ST37 / S275 / ST52) و پیشوند پلاک‌گذاری قطعه (Part Mark: PL).
+                </p>
               </div>
-              <div className="flex items-start gap-2 p-1.5 rounded-lg bg-slate-900/50">
-                <span className="w-5 h-5 rounded-md bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۲</span>
-                <div>
-                  <strong>گام دوم:</strong> دکمه «کپی کد C#» یا «دانلود فایل .cs» را بزنید. کد شامل فراخوانی توابع <code>Tekla.Structures.Model.ContourPlate</code>، <code>BoltArray</code> و <code>Weld</code> است.
-                </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۲. آرایه پیچ‌ها و سوراخ‌کاری (Tekla BoltArray)</span>
+                <p className="text-slate-300">
+                  تعریف گروه پیچ‌ها بر اساس قطر مته، استاندارد پیچ (DIN 6914 / ISO 4014 / A325) و لیست فواصل گام و گیج: <code>boltGroup.DistanceListX</code> و <code>boltGroup.DistanceListY</code>.
+                </p>
               </div>
-              <div className="flex items-start gap-2 p-1.5 rounded-lg bg-slate-900/50">
-                <span className="w-5 h-5 rounded-md bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۳</span>
-                <div>
-                  <strong>گام سوم (در Tekla Structures):</strong> فایل را در مسیر <code>macros/modeling</code> مدل تکلا قرار داده و از منوی <code>Applications & Components</code> اجرا کنید؛ ورق‌ها، سوراخ‌ها و جوش‌ها بلافاصله مدل می‌شوند.
-                </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۳. جوش‌های کارگاهی و مونتاژ (Tekla Weld Object)</span>
+                <p className="text-slate-300">
+                  ایجاد جوش گوشه یا نفوذی کامل بین ورق اتصال و عضو اصلی با تعیین بعد ساق جوش (SizeAbove/SizeBelow)، نوع آماده‌سازی لبه و تنظیم جوش در کارخانه (ShopWeld).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۴. یکپارچه‌سازی قطعات در اسمبلی سازه‌ای (Assembly Tree)</span>
+                <p className="text-slate-300">
+                  پیوست خودکار لچکی‌ها، ورق‌های زیرسری و روسری به شاه‌تیر یا ستون با متد <code>assembly.AddSecondaries()</code> جهت تهیه نقشه‌های شاپ‌دراویینگ بدون مغایرت قطعات.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۵. کنترل تداخل و فضای آچارکشی (Clash & Clearance)</span>
+                <p className="text-slate-300">
+                  بررسی خودکار فاصله مجاز آچار بکس و ترک‌متر مطابق AISC Manual Table 7-15 برای اطمینان از بسته شدن مطمئن پیچ‌ها در کارگاه یا ارتفاعات اسکلت.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۶. تزریق متادیتای مهندسی (UDA Parameters)</span>
+                <p className="text-slate-300">
+                  ثبت شناسه اتصال، شماره دفترچه محاسبات Xvira PRO، تاریخ طراحی و کنترلر در متغیرهای کاربری (User-Defined Attributes) مدل تکلا جهت پیگیری کیفیت (QA/QC).
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Section B: Clash Detection & 3D WebGL Features */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-            <div className="p-2.5 rounded-xl bg-slate-800/40 border border-slate-700 space-y-1">
-              <span className="font-bold text-white block">کنترل تداخل و فضای آچارکشی (Clash & Clearance)</span>
-              <p className="text-slate-300">
-                بررسی فیزیکی فاصله آزاد مهره‌ها و سر پیچ‌ها از لبه بال یا لچکی‌ها مطابق استاندارد AISC Manual Table 7-15 برای اطمینان از قرارگیری آچار بکس یا ترک‌متر.
-              </p>
+          {/* Section B: Tekla Step-by-Step Execution Workflow */}
+          <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/25 space-y-1.5">
+            <span className="font-bold text-cyan-300 text-xs block">
+              {isFa ? 'راهنمای گام‌به‌گام پیاده‌سازی اتصال در نرم‌افزار Tekla Structures:' : 'Step-by-Step Execution in Tekla Structures:'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-200">
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-cyan-400 block">۱. دریافت ماکروی C# در Xvira</span>
+                <p className="text-slate-400">
+                  از زبانه «مدل ۳بعدی و تکلا» در نتایج محاسبات، روی «تولید ماکروی C# تکلا» کلیک کرده و فایل را دانلود کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-cyan-400 block">۲. انتقال به پوشه ماکروهای تکلا</span>
+                <p className="text-slate-400">
+                  فایل .cs را در پوشه macros/modeling مسیر پروژه مدل Tekla Structures کپی کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-cyan-400 block">۳. اجرای خودکار از منوی تکلا</span>
+                <p className="text-slate-400">
+                  از پنل Applications & Components نام ماکرو را جستجو و اجرا کنید؛ اتصال با دقت ۱۰۰٪ در مدل ۳بعدی درج می‌شود.
+                </p>
+              </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-slate-800/40 border border-slate-700 space-y-1">
-              <span className="font-bold text-white block">نمای انفجاری مونتاژ (Exploded View Animation)</span>
-              <p className="text-slate-300">
-                جداسازی سه‌بعدی قطعات، مهره‌ها، واشرها و ورق‌ها در راستای محورهای اتصال جهت تهیه انیمیشن و دستورالعمل مصور مونتاژ کارگاهی برای تکنسین‌های خط تولید.
-              </p>
-            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-300 text-[11px] flex items-center justify-between">
+            <span className="text-slate-400">سازگاری با نسخه‌های Tekla Structures 2020 الی 2024 / 2025 با معماری Tekla Open API .NET</span>
+            <span className="text-cyan-400 font-bold font-mono">BIM Level 3 Automation</span>
           </div>
         </div>
       );
