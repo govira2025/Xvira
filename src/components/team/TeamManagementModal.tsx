@@ -38,11 +38,13 @@ import {
   updateTenantMember, 
   deleteTenantMember 
 } from '../../services/neonProjectsService';
+import { Language } from '../../types';
+import { SectionHelpButton } from '../common/SectionHelpButton';
 
 interface TeamManagementModalProps {
   isOpen: boolean;
   onClose: () => void;
-  lang: string;
+  lang: Language;
   currentUser: UserProfile | null;
   currentTenant: TenantInfo | null;
   onTenantChange?: (tenant: TenantInfo) => void;
@@ -332,6 +334,7 @@ export const TeamManagementModal: React.FC<TeamManagementModalProps> = ({
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-amber-500' : ''}`} />
             </button>
+            <SectionHelpButton sectionKey="team_rbac" lang={lang} variant="pill" />
             <button
               onClick={onClose}
               className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"

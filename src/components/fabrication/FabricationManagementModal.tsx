@@ -63,6 +63,7 @@ import {
 import { useProjectConnectionsStore, TotalProjectMTO } from '../../core/store/projectConnectionsStore';
 import { useAppStore } from '../../store';
 import { Language } from '../../types';
+import { SectionHelpButton } from '../common/SectionHelpButton';
 import { formatCurrencyAmount, getActiveCurrency, CurrencyCode } from '../../core/currency/currencyManager';
 
 interface FabricationManagementModalProps {
@@ -513,6 +514,8 @@ export const FabricationManagementModal: React.FC<FabricationManagementModalProp
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
+
+            <SectionHelpButton sectionKey="erp_fabrication" lang={lang} variant="pill" />
 
             <button
               onClick={onClose}

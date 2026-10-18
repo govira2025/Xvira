@@ -11,6 +11,7 @@ import {
   Flame, Zap, ArrowDownUp, RefreshCw, X, Table, HelpCircle, Layers, Check
 } from 'lucide-react';
 import { t } from '../locales';
+import { SectionHelpButton } from './common/SectionHelpButton';
 
 interface EtabsLoadImporterProps {
   isOpen: boolean;
@@ -294,12 +295,15 @@ export const EtabsLoadImporter: React.FC<EtabsLoadImporterProps> = ({ isOpen, on
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <SectionHelpButton sectionKey="etabs_bridge" lang={lang} variant="pill" />
+            <button
+              onClick={onClose}
+              className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Modal Body */}

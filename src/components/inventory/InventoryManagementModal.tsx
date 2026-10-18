@@ -50,6 +50,7 @@ import {
 } from '../../services/neonProjectsService';
 import { useProjectConnectionsStore, TotalProjectMTO } from '../../core/store/projectConnectionsStore';
 import { Language } from '../../types';
+import { SectionHelpButton } from '../common/SectionHelpButton';
 
 interface InventoryManagementModalProps {
   isOpen: boolean;
@@ -427,6 +428,8 @@ export const InventoryManagementModal: React.FC<InventoryManagementModalProps> =
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
+
+            <SectionHelpButton sectionKey="erp_fabrication" lang={lang} variant="pill" />
 
             <button
               onClick={onClose}

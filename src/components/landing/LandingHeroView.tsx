@@ -138,8 +138,22 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               className="p-4 rounded-2xl bg-slate-800/40 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/50 transition-all cursor-pointer group shadow-sm flex flex-col justify-between"
             >
               <div className="space-y-2">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform">
-                  <Zap className="w-4 h-4" />
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenCatalog(9);
+                    }}
+                    title={isFa ? 'مشاهده راهنمای محاسباتی گام‌به‌گام در کاتالوگ' : 'View calculation guide in catalog'}
+                    className="p-1 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-colors text-[10px] font-bold flex items-center gap-1"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{isFa ? 'ص ۹' : 'p.9'}</span>
+                  </button>
                 </div>
                 <h3 className="font-bold text-white text-sm group-hover:text-amber-400 transition-colors">
                   {isFa ? 'اتصالات گیردار لنگری' : 'Moment Connections'}
@@ -160,8 +174,22 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               className="p-4 rounded-2xl bg-slate-800/40 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/50 transition-all cursor-pointer group shadow-sm flex flex-col justify-between"
             >
               <div className="space-y-2">
-                <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
-                  <Layers className="w-4 h-4" />
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenCatalog(10);
+                    }}
+                    title={isFa ? 'مشاهده راهنمای محاسباتی گام‌به‌گام در کاتالوگ' : 'View calculation guide in catalog'}
+                    className="p-1 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-cyan-500/10 transition-colors text-[10px] font-bold flex items-center gap-1"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>{isFa ? 'ص ۱۰' : 'p.10'}</span>
+                  </button>
                 </div>
                 <h3 className="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors">
                   {isFa ? 'اتصالات برشی جان تیر' : 'Shear Connections'}
@@ -182,8 +210,22 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               className="p-4 rounded-2xl bg-slate-800/40 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/50 transition-all cursor-pointer group shadow-sm flex flex-col justify-between"
             >
               <div className="space-y-2">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
-                  <Building2 className="w-4 h-4" />
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenCatalog(11);
+                    }}
+                    title={isFa ? 'مشاهده راهنمای محاسباتی گام‌به‌گام در کاتالوگ' : 'View calculation guide in catalog'}
+                    className="p-1 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors text-[10px] font-bold flex items-center gap-1"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{isFa ? 'ص ۱۱' : 'p.11'}</span>
+                  </button>
                 </div>
                 <h3 className="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors">
                   {isFa ? 'اتصالات صفحه ستون' : 'Column Base Plates'}
@@ -204,8 +246,22 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               className="p-4 rounded-2xl bg-slate-800/40 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/50 transition-all cursor-pointer group shadow-sm flex flex-col justify-between"
             >
               <div className="space-y-2">
-                <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-105 transition-transform">
-                  <Boxes className="w-4 h-4" />
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-105 transition-transform">
+                    <Boxes className="w-4 h-4" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenCatalog(12);
+                    }}
+                    title={isFa ? 'مشاهده راهنمای محاسباتی گام‌به‌گام در کاتالوگ' : 'View calculation guide in catalog'}
+                    className="p-1 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors text-[10px] font-bold flex items-center gap-1"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>{isFa ? 'ص ۱۲' : 'p.12'}</span>
+                  </button>
                 </div>
                 <h3 className="font-bold text-white text-sm group-hover:text-indigo-400 transition-colors">
                   {isFa ? 'وصله تیرها و ستون‌ها' : 'Member Splices'}
@@ -226,8 +282,22 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               className="p-4 rounded-2xl bg-slate-800/40 hover:bg-slate-800/80 border border-slate-800 hover:border-orange-500/50 transition-all cursor-pointer group shadow-sm flex flex-col justify-between"
             >
               <div className="space-y-2">
-                <div className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 group-hover:scale-105 transition-transform">
-                  <Cpu className="w-4 h-4" />
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 group-hover:scale-105 transition-transform">
+                    <Cpu className="w-4 h-4" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenCatalog(13);
+                    }}
+                    title={isFa ? 'مشاهده راهنمای محاسباتی گام‌به‌گام در کاتالوگ' : 'View calculation guide in catalog'}
+                    className="p-1 rounded-lg text-slate-400 hover:text-orange-400 hover:bg-orange-500/10 transition-colors text-[10px] font-bold flex items-center gap-1"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-orange-400" />
+                    <span>{isFa ? 'ص ۱۳' : 'p.13'}</span>
+                  </button>
                 </div>
                 <h3 className="font-bold text-white text-sm group-hover:text-orange-400 transition-colors">
                   {isFa ? 'بادبند و ورق گاست' : 'Bracing & Gusset'}

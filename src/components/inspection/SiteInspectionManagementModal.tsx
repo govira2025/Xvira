@@ -50,6 +50,7 @@ import {
 } from '../../services/neonProjectsService';
 import { useAppStore } from '../../store';
 import { Language } from '../../types';
+import { SectionHelpButton } from '../common/SectionHelpButton';
 
 interface SiteInspectionManagementModalProps {
   isOpen: boolean;
@@ -360,11 +361,12 @@ export const SiteInspectionManagementModal: React.FC<SiteInspectionManagementMod
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
             </button>
+            <SectionHelpButton sectionKey="site_inspection" lang={lang} variant="pill" />
             <button
               onClick={onClose}
               className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer border border-slate-700"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
