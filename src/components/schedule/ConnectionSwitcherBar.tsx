@@ -172,13 +172,19 @@ export function ConnectionSwitcherBar({
               className={`absolute top-full mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
                 isRTL ? 'right-0 sm:right-0 left-auto' : 'left-0 sm:left-0 right-auto'
               }`}
+              style={{ overscrollBehavior: 'contain' }}
+              onWheel={(e) => e.stopPropagation()}
             >
               <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 mb-1">
                 <span>{lang === 'fa' ? 'اتصالات ثبت‌شده در این پروژه' : 'Connections in this Project'}</span>
                 <span className="text-[10px] font-mono text-amber-500">{connections.length} {lang === 'fa' ? 'مورد' : 'total'}</span>
               </div>
 
-              <div className="max-h-64 overflow-y-auto space-y-1">
+              <div 
+                className="max-h-64 overflow-y-auto overscroll-contain touch-pan-y space-y-1"
+                style={{ scrollbarWidth: 'thin', overscrollBehavior: 'contain' }}
+                onWheel={(e) => e.stopPropagation()}
+              >
                 {connections.map(conn => {
                   const isSelected = conn.id === activeConn.id;
                   const itemDCR = Math.round(conn.dcrMax * 100);

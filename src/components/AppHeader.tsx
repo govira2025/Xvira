@@ -378,10 +378,11 @@ export function AppHeader({
 
             {langMenuOpen && (
               <div 
-                className={`absolute top-full mt-2 w-44 max-h-80 overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
+                className={`absolute top-full mt-2 w-44 max-h-[min(80vh,380px)] overflow-y-auto overscroll-contain touch-pan-y bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
                   isRTL ? 'left-0 sm:left-1 right-auto' : 'right-0 sm:right-1 left-auto'
                 }`}
-                style={isRTL ? { left: 0, right: 'auto' } : { right: 0, left: 'auto' }}
+                style={isRTL ? { left: 0, right: 'auto', scrollbarWidth: 'thin' } : { right: 0, left: 'auto', scrollbarWidth: 'thin' }}
+                onWheel={(e) => e.stopPropagation()}
               >
                 {LANGUAGES.map(item => (
                   <button

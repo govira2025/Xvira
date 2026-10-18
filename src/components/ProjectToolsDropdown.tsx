@@ -145,7 +145,7 @@ export function ProjectToolsDropdown({
             isRTL ? 'left-0 sm:left-0 right-auto' : 'right-0 sm:right-0 left-auto'
           }`}
           dir={isRTL ? 'rtl' : 'ltr'}
-          style={{ scrollbarWidth: 'thin' }}
+          style={{ scrollbarWidth: 'thin', overscrollBehavior: 'contain' }}
           onWheel={(e) => e.stopPropagation()}
         >
           {/* SECTION 1: CORE PROJECT & FILE OPERATIONS */}
@@ -303,7 +303,11 @@ export function ProjectToolsDropdown({
                 {projects.length} {t('countProjects', lang)}
               </span>
             </div>
-            <div className="max-h-32 overflow-y-auto space-y-1 mt-1 px-1">
+            <div 
+              className="max-h-36 overflow-y-auto overscroll-contain touch-pan-y space-y-1 mt-1 px-1"
+              style={{ scrollbarWidth: 'thin', overscrollBehavior: 'contain' }}
+              onWheel={(e) => e.stopPropagation()}
+            >
               {projects.map((proj) => {
                 const isActive = proj.id === activeProjectId;
                 const connsCount = proj.connections?.length || 0;

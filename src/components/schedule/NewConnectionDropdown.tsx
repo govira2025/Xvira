@@ -178,10 +178,12 @@ export const NewConnectionDropdown: React.FC<NewConnectionDropdownProps> = ({
       {/* 5-Model Context Dropdown Menu */}
       {isOpen && (
         <div 
-          className={`absolute top-full mt-2 w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-[100] animate-in fade-in zoom-in-95 duration-150 ${
+          className={`absolute top-full mt-2 w-72 sm:w-80 max-h-[min(82vh,540px)] overflow-y-auto overscroll-contain touch-pan-y bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-[100] animate-in fade-in zoom-in-95 duration-150 ${
             isRTL ? 'right-0 sm:right-0 left-auto' : 'left-0 sm:left-0 right-auto'
           }`}
           dir={isRTL ? 'rtl' : 'ltr'}
+          style={{ scrollbarWidth: 'thin', overscrollBehavior: 'contain' }}
+          onWheel={(e) => e.stopPropagation()}
         >
           {/* Header Banner */}
           <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800/80 mb-1 flex items-center justify-between">
