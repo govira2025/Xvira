@@ -142,7 +142,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {lang === 'fa' ? 'تنظیمات مهندسی Xvira PRO' : (lang === 'ar' ? 'إعدادات Xvira PRO الهندسية' : (lang === 'tr' ? 'Xvira PRO Mühendislik Ayarları' : 'Xvira PRO Engineering Settings'))}
                 </h2>
                 <span className="text-[10px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded">
-                  v4.2
+                  v4.3
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

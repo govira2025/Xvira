@@ -138,13 +138,15 @@ export function ProjectToolsDropdown({
         />
       </button>
 
-      {/* Floating Dropdown Panel */}
+      {/* Floating Dropdown Panel with internal scroll and overscroll containment */}
       {isOpen && (
         <div 
-          className={`absolute top-full mt-2 w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-[100] animate-in fade-in slide-in-from-top-2 duration-150 text-slate-800 dark:text-slate-100 ${
+          className={`absolute top-full mt-2 w-80 max-h-[min(82vh,560px)] overflow-y-auto overscroll-contain touch-pan-y rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-2 z-[100] animate-in fade-in slide-in-from-top-2 duration-150 text-slate-800 dark:text-slate-100 ${
             isRTL ? 'left-0 sm:left-0 right-auto' : 'right-0 sm:right-0 left-auto'
           }`}
           dir={isRTL ? 'rtl' : 'ltr'}
+          style={{ scrollbarWidth: 'thin' }}
+          onWheel={(e) => e.stopPropagation()}
         >
           {/* SECTION 1: CORE PROJECT & FILE OPERATIONS */}
           <div className="px-2 py-1 text-[11px] font-bold text-slate-400 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 mb-1">

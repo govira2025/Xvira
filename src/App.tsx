@@ -21,6 +21,7 @@ import { InventoryManagementModal } from './components/inventory/InventoryManage
 import { FabricationManagementModal } from './components/fabrication/FabricationManagementModal';
 import { SiteInspectionManagementModal } from './components/inspection/SiteInspectionManagementModal';
 import { SoftwareCatalogModal } from './components/catalog/SoftwareCatalogModal';
+import { LandingHeroView } from './components/landing/LandingHeroView';
 import { useAppStore } from "./store";
 import { 
   Download, Settings, Save, FolderOpen, X, Check, Palette, Type, Trash2, 
@@ -283,6 +284,10 @@ export default function App() {
   const [showFabricationModal, setShowFabricationModal] = useState(false);
   const [showInspectionModal, setShowInspectionModal] = useState(false);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const [catalogInitialPage, setCatalogInitialPage] = useState<number>(1);
+  const [activeMainView, setActiveMainView] = useState<'landing' | 'studio'>(() => {
+    return localStorage.getItem('xvira_skip_landing') === 'true' ? 'studio' : 'landing';
+  });
   const [reviewingProject, setReviewingProject] = useState<SavedProject | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [isSavingToDrive, setIsSavingToDrive] = useState(false);
@@ -892,7 +897,10 @@ export default function App() {
         onOpenInventoryModal={() => setShowInventoryModal(true)}
         onOpenFabricationModal={() => setShowFabricationModal(true)}
         onOpenInspectionModal={() => setShowInspectionModal(true)}
-        onOpenCatalogModal={() => setShowCatalogModal(true)}
+        onOpenCatalogModal={() => {
+          setCatalogInitialPage(1);
+          setShowCatalogModal(true);
+        }}
         onOpenEtabsModal={() => setShowEtabsModal(true)}
         onOpenProjectModal={() => setShowProjectModal(true)}
         onOpenInspectionMode={() => setIsInspectionMode(true)}
@@ -904,37 +912,60 @@ export default function App() {
         onSaveToGoogleDrive={handleSaveToGoogleDrive}
         onOpenDrivePickerModal={() => setShowDrivePickerModal(true)}
         isSavingToDrive={isSavingToDrive}
+        activeMainView={activeMainView}
+        setActiveMainView={setActiveMainView}
       />
 
-      {/* Main Studio Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 md:p-5 space-y-3 sm:space-y-3.5">
-        {/* Multi-Connection Quick Switcher Bar */}
-        <ConnectionSwitcherBar
+      {/* Main Viewport: Landing Hero View or Design Studio */}
+      {activeMainView === 'landing' ? (
+        <LandingHeroView
           lang={lang}
-          onOpenScheduleModal={() => setScheduleModalOpen(true)}
-          onConnectionSwitched={handleConnectionSwitched}
+          onEnterStudio={(preferredCategory) => {
+            if (preferredCategory) {
+              setConnectionCategory(preferredCategory);
+            }
+            setActiveMainView('studio');
+            setWorkflowStage('input');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenCatalog={(page = 1) => {
+            setCatalogInitialPage(page);
+            setShowCatalogModal(true);
+          }}
+          onOpenTeamModal={() => setShowTeamModal(true)}
+          onOpenEtabsModal={() => setShowEtabsModal(true)}
         />
-
-        {workflowStage === 'input' ? (
-          <ModernInputStudio 
-            onRunAction={handleRunAction} 
-            isCalculating={isCalculating} 
-          />
-        ) : (
-          <ModernResultsStudio
-            result={results}
-            input={calcInput}
+      ) : (
+        /* Main Studio Viewport */
+        <main className="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 md:p-5 space-y-3 sm:space-y-3.5">
+          {/* Multi-Connection Quick Switcher Bar */}
+          <ConnectionSwitcherBar
             lang={lang}
-            onModifyInputs={() => {
-              setWorkflowStage('input');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onReCalculate={handleRunAction}
-            isCalculating={isCalculating}
-            envelopeResult={envelopeAnalysis}
+            onOpenScheduleModal={() => setScheduleModalOpen(true)}
+            onConnectionSwitched={handleConnectionSwitched}
           />
-        )}
-      </main>
+
+          {workflowStage === 'input' ? (
+            <ModernInputStudio 
+              onRunAction={handleRunAction} 
+              isCalculating={isCalculating} 
+            />
+          ) : (
+            <ModernResultsStudio
+              result={results}
+              input={calcInput}
+              lang={lang}
+              onModifyInputs={() => {
+                setWorkflowStage('input');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onReCalculate={handleRunAction}
+              isCalculating={isCalculating}
+              envelopeResult={envelopeAnalysis}
+            />
+          )}
+        </main>
+      )}
 
       {/* Global Status Footer - Industrial Neumorphic bar */}
       <footer className="h-8 bg-[#e8ecf1] dark:bg-slate-900 border-t border-[#c8cdd6] dark:border-slate-800 flex items-center px-4 md:px-6 justify-between text-xs text-[#555555] dark:text-slate-400 shrink-0 shadow-inner">
@@ -943,7 +974,7 @@ export default function App() {
             <span className="w-2 h-2 rounded-full bg-[#d6b659] shadow-xs inline-block"></span>
             <span>Xvira PRO</span>
             <span className="text-[10px] font-mono font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 px-1 py-0.2 rounded leading-none">
-              v4.2
+              v4.3
             </span>
             <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 inline-block opacity-60" />
             <span>Steel Connection Design</span>
@@ -1149,6 +1180,7 @@ export default function App() {
         isOpen={showCatalogModal}
         onClose={() => setShowCatalogModal(false)}
         lang={lang}
+        initialPage={catalogInitialPage}
       />
 
       {/* Global Toast Notification */}

@@ -1596,7 +1596,7 @@ export function EngineeringCalculatorModal({
         <div className="px-5 py-3 bg-slate-950/80 border-t border-slate-800 flex items-center justify-between shrink-0 text-xs">
           <div className="text-slate-500 flex items-center gap-1.5 font-mono">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Xvira PRO v4.2 Structural Engineering Engine</span>
+            <span>Xvira PRO v4.3 Structural Engineering Engine</span>
           </div>
 
           <button

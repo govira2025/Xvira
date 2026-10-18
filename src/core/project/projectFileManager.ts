@@ -120,7 +120,7 @@ export function validateXviraFileContent(
   // Clean and conform data
   const normalizedData: XviraProjectPayload = {
     app: parsed.app || 'Xvira PRO',
-    version: parsed.version || '4.2',
+    version: parsed.version || '4.3',
     exportedAt: parsed.exportedAt || new Date().toISOString(),
     projectInfo: {
       projectName: parsed.projectInfo?.projectName || 'پروژه سازه فولادی',
@@ -161,7 +161,7 @@ export function buildCurrentProjectPayload(customProjectName?: string): XviraPro
 
   return {
     app: 'Xvira PRO',
-    version: '4.2',
+    version: '4.3',
     exportedAt: new Date().toISOString(),
     projectInfo: {
       projectName: safeProjectName,

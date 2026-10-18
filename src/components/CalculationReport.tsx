@@ -195,7 +195,7 @@ export default function CalculationReport({
                   <span>Xvira</span>
                   <span className="text-[#8C7326] font-bold">PRO</span>
                   <span className="text-xs font-mono font-bold bg-amber-500/20 text-amber-700 border border-amber-500/30 px-1.5 py-0.5 rounded">
-                    v4.2
+                    v4.3
                   </span>
                 </h1>
                 <h2 className="text-xs text-slate-500 font-bold tracking-widest uppercase mt-0.5 flex items-center gap-1.5">
@@ -241,7 +241,7 @@ export default function CalculationReport({
               </div>
               <div className="flex items-center gap-2 text-xs flex-wrap">
                 <span className="font-extrabold text-sm tracking-wide text-white">Xvira PRO</span>
-                <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-400/15 border border-amber-400/30 px-1 py-0.2 rounded">v4.2</span>
+                <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-400/15 border border-amber-400/30 px-1 py-0.2 rounded">v4.3</span>
                 <span className="text-slate-400">|</span>
                 <span className="text-slate-300 font-bold">{lang === 'fa' ? 'دفترچه محاسبات فنی اتصال فولادی' : 'Steel Joint Calculation Report'}</span>
                 {connectionMark && (

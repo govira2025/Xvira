@@ -1,0 +1,5 @@
+{
+  "summary": "Detailed engineering evaluation, architectural decisions, and complete implementation roadmap for Xvira PRO v4.3:\n1. Fix for dropdown scrolling & event propagation.\n2. Multilingual translation architecture for the 24-page catalog.\n3. In-depth step-by-step calculation procedures and CNC/Tekla export guides across catalog chapters.\n4. Universal contextual Section Help micro-modals.\n5. Landing page strategy and hybrid toggle implementation.\n6. Upgrade to version 4.3.0.",
+  "updatedAt": "2026-10-17T15:21:55.840537473Z",
+  "userFacing": true
+}

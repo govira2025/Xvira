@@ -31,6 +31,7 @@ import { Scale1to1TemplateModal } from './tools/Scale1to1TemplateModal';
 import { extractConnectionParts } from '../utils/dstvExporter';
 import { generateDXF } from '../dxfExport';
 import { bolts } from '../data';
+import { SectionHelpButton } from './common/SectionHelpButton';
 
 interface ModernResultsStudioProps {
   result: CalcResult | null;
@@ -431,15 +432,16 @@ export const ModernResultsStudio: React.FC<ModernResultsStudioProps> = ({
         </div>
 
         {/* View Mode Tabs - Industrial Tactile Buttons */}
-        <div className="flex items-center gap-2 mt-6 pt-4 border-t border-[#c8cdd6] dark:border-slate-800 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'overview'
-                ? 'btn-tactile-gold shadow-md'
-                : 'btn-tactile-steel'
-            }`}
-          >
+        <div className="flex items-center justify-between gap-2 mt-6 pt-4 border-t border-[#c8cdd6] dark:border-slate-800 flex-wrap">
+          <div className="flex items-center gap-2 overflow-x-auto">
+            <button
+              onClick={() => setActiveTab('overview')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                activeTab === 'overview'
+                  ? 'btn-tactile-gold shadow-md'
+                  : 'btn-tactile-steel'
+              }`}
+            >
             <CheckCircle2 className="w-4 h-4" />
             <span>{t('overviewTab', lang)}</span>
           </button>
@@ -562,14 +564,23 @@ export const ModernResultsStudio: React.FC<ModernResultsStudioProps> = ({
             <span>{t('reportTab', lang)}</span>
           </button>
 
-          <button
-            onClick={() => setShowFieldModal(true)}
-            className="ms-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold btn-tactile-steel text-[#8C7326] dark:text-[#F4E2A6] hover:bg-amber-500/10 transition-colors shrink-0"
-            title={lang === 'fa' ? 'اشتراک‌گذاری QR نظارت زنده کارگاهی' : 'Live Field Verification QR'}
-          >
-            <Smartphone className="w-4 h-4 text-[#d6b659]" />
-            <span>{lang === 'fa' ? 'QR نظارت کارگاهی' : 'Field QR Code'}</span>
-          </button>
+            <button
+              onClick={() => setShowFieldModal(true)}
+              className="ms-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold btn-tactile-steel text-[#8C7326] dark:text-[#F4E2A6] hover:bg-amber-500/10 transition-colors shrink-0"
+              title={lang === 'fa' ? 'اشتراک‌گذاری QR نظارت زنده کارگاهی' : 'Live Field Verification QR'}
+            >
+              <Smartphone className="w-4 h-4 text-[#d6b659]" />
+              <span>{lang === 'fa' ? 'QR نظارت کارگاهی' : 'Field QR Code'}</span>
+            </button>
+          </div>
+
+          <div className="shrink-0">
+            <SectionHelpButton 
+              sectionKey={activeTab === 'heatmap' ? 'fea_stress' : activeTab === '3d' || activeTab === 'fabrication' ? 'tekla_cad' : 'results_dcr'} 
+              lang={lang} 
+              variant="pill" 
+            />
+          </div>
         </div>
       </div>
 

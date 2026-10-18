@@ -34,26 +34,41 @@ import {
   KeyRound,
   Eye,
   FileCheck2,
-  RotateCcw
+  RotateCcw,
+  Globe
 } from 'lucide-react';
 
 interface SoftwareCatalogModalProps {
   isOpen: boolean;
   onClose: () => void;
   lang: string;
+  initialPage?: number;
 }
 
 export const SoftwareCatalogModal: React.FC<SoftwareCatalogModalProps> = ({
   isOpen,
   onClose,
   lang,
+  initialPage = 1,
 }) => {
-  const isFa = lang === 'fa' || lang === 'ar' || lang === 'ku';
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [catalogLang, setCatalogLang] = useState<string>(lang);
+  const [currentPage, setCurrentPage] = useState<number>(initialPage);
   const [viewMode, setViewMode] = useState<'reader' | 'thumbnails'>('reader');
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const totalPages = 24;
+
+  useEffect(() => {
+    setCatalogLang(lang);
+  }, [lang]);
+
+  useEffect(() => {
+    if (initialPage && initialPage >= 1 && initialPage <= totalPages) {
+      setCurrentPage(initialPage);
+    }
+  }, [initialPage, isOpen]);
+
+  const isFa = catalogLang === 'fa' || catalogLang === 'ar' || catalogLang === 'ku' || catalogLang === 'ur';
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -182,6 +197,25 @@ export const SoftwareCatalogModal: React.FC<SoftwareCatalogModalProps> = ({
                 <Grid className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{isFa ? 'فهرست صفحات' : 'All Pages'}</span>
               </button>
+            </div>
+
+            {/* Catalog Dynamic Language Selector */}
+            <div className="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 rounded-lg px-2 py-1">
+              <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <select
+                value={catalogLang}
+                onChange={(e) => setCatalogLang(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-200 focus:outline-none cursor-pointer"
+                title={isFa ? 'تغییر زبان کاتالوگ' : 'Catalog Language'}
+              >
+                <option value="fa" className="bg-slate-900 text-white">فارسی (FA)</option>
+                <option value="en" className="bg-slate-900 text-white">English (EN)</option>
+                <option value="tr" className="bg-slate-900 text-white">Türkçe (TR)</option>
+                <option value="ar" className="bg-slate-900 text-white">العربية (AR)</option>
+                <option value="de" className="bg-slate-900 text-white">Deutsch (DE)</option>
+                <option value="fr" className="bg-slate-900 text-white">Français (FR)</option>
+                <option value="ru" className="bg-slate-900 text-white">Русский (RU)</option>
+              </select>
             </div>
 
             {/* Print / Save PDF Button */}
@@ -947,37 +981,90 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 9:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <FileCheck2 className="w-5 h-5 text-amber-400" />
-              <span>{isFa ? 'راهنمای طراحی اتصالات گیردار فلنجی و جوشی' : 'Guide: Moment Connections Design'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام طراحی اتصالات گیردار لنگری (Moment Connections)' : 'Guide: Moment Connections Design & Step-by-Step Procedure'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'طراحی اتصالات 4E, 4ES, BFP و WUF-B مطابق AISC 358 و ضوابط لرزه‌ای AISC 341' : 'Prequalified moment connection workflows and seismic checks.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'روند گام‌به‌گام محاسبات LRFD و کنترل‌های لرزه‌ای AISC 358-16 / AISC 360-16 / مبحث ۱۰' : 'Step-by-step calculation workflow, limit states, and seismic prequalification.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/80">
-              <h4 className="font-bold text-amber-400 text-sm">{isFa ? '۱. کنترل‌های تسلیم خمشی ورق انتهایی (End-Plate Yielding)' : '1. Plate Flexural Yielding'}</h4>
-              <p className="text-slate-300 text-[11px] mt-1">
-                محاسبه خطوط تسلیم پلاستیک (Yield Line Mechanism) برای ردیف‌های پیچی کششی. در صورت استفاده از ورق ضخیم، نیاز به لچکی برطرف می‌شود. حداقل ضخامت ورق برای حذف رفتار اهرمی (No-Prying) به‌صورت هوشمند تعیین می‌گردد.
-              </p>
-            </div>
+          {/* Section A: Mathematical Calculation Algorithm */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-amber-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-amber-500" />
+              <span>{isFa ? 'الگوریتم گام‌به‌گام محاسبات مهندسی (Engineering Limit States Workflow)' : 'Step-by-Step Engineering Calculation Engine'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۱: محاسبه لنگر محتمل مفصل پلاستیک (Mpr)</span>
+                <p className="text-slate-300">
+                  تعیین فاصله تشکیل مفصل پلاستیک از بر ستون (Sh) و محاسبه لنگر تسلیم احتمالی:
+                  <span className="font-mono text-amber-400 block mt-0.5 dir-ltr text-center">Mpr = Cpr · Ry · Fy · Ze</span>
+                  ضریب Cpr = min(1.20, (Fy + Fu) / (2Fy)) و Ry بر اساس گرید فولادی.
+                </p>
+              </div>
 
-            <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/80">
-              <h4 className="font-bold text-amber-400 text-sm">{isFa ? '۲. ظرفیت کششی پیچ‌های پرمقاومت (A325 / A490 / گرید ۱۰.۹)' : '2. High-Strength Bolt Tension'}</h4>
-              <p className="text-slate-300 text-[11px] mt-1">
-                توزیع لنگر خمشی به نیروهای کششی معادل در پیچ‌ها، محاسبه فاصله بازوی لنگر (Moment Arm) و کنترل هم‌زمان برش و کشش پیچ‌ها در ردیف‌های بیرونی و درونی فلنج تیر.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۲: نیروی برشی طراحی در بر ستون (Vu)</span>
+                <p className="text-slate-300">
+                  انتقال لنگر مفصل پلاستیک به بر اتصال و برآیند برش ناشی از بار ثقلی تیر:
+                  <span className="font-mono text-amber-400 block mt-0.5 dir-ltr text-center">Vu = (2 · Mpr / Lh) + Vgravity</span>
+                  تضمین شکست انعطاف‌پذیر و عدم تسلیم برشی اتصال قبل از مفصل پلاستیک.
+                </p>
+              </div>
 
-            <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/80">
-              <h4 className="font-bold text-amber-400 text-sm">{isFa ? '۳. کنترل ناحیه چشمه اتصال ستون (Panel Zone Shear)' : '3. Column Panel Zone'}</h4>
-              <p className="text-slate-300 text-[11px] mt-1">
-                محاسبه برش پانل زون ستون، نیاز به ورق مضاعف جان (Doubler Plate) و ورق‌های پیوستگی بال ستون (Continuity Plates / Stiffeners) بر مبنای ضوابط لرزه‌ای AISC 341.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۳: کنترل ضخامت ورق انتهایی یا ورق‌های روسری (tp)</span>
+                <p className="text-slate-300">
+                  محاسبه خطوط تسلیم پلاستیک ورق (Yield Line Mechanism per AISC 358 Chapter 6) و ضخامت بدون اثر اهرمی: tp,req ≥ sqrt(1.11 · γ · Mpr / (φ · Fy · Y)).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۴: کشش و برش پیچ‌های پرمقاومت (A325/A490/10.9)</span>
+                <p className="text-slate-300">
+                  توزیع کشش به ردیف‌های بیرونی و درونی بال (Tu = Mpr / (d - tf))، کنترل اثر اهرمی (Prying Action per AISC Manual Part 9) و ترکیب هم‌زمان کشش و برش.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۵: چشمه اتصال ستون و ورق مضاعف (Panel Zone)</span>
+                <p className="text-slate-300">
+                  برش پانل زون ستون (V_pz = T_b - V_col) در برابر ظرفیت مجاز AISC J10.6؛ در صورت نیاز، محاسبه خودکار ضخامت ورق دوبل جان ستون (Doubler Plate).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۶: ورق‌های پیوستگی ستون (Continuity Plates)</span>
+                <p className="text-slate-300">
+                  کنترل تسلیم موضعی بال ستون (J10.1)، تسلیم جان ستون (J10.2) و کمانش جانبی جان ستون (J10.3) و تعیین ضخامت سخت‌کننده‌های روبه‌روی بال‌های تیر.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Section B: User Step-by-Step Actions */}
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-1.5">
+            <span className="font-bold text-amber-300 text-xs block">
+              {isFa ? 'اقدامات گام‌به‌گام کاربر در نرم‌افزار (User Action Steps):' : 'Step-by-Step User Actions:'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-200">
+              <div className="flex items-start gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center shrink-0">۱</span>
+                <span>انتخاب تیپ گیردار (BFP یا Bolted End-Plate 4E/4ES) در گام ۱</span>
+              </div>
+              <div className="flex items-start gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center shrink-0">۲</span>
+                <span>تخصیص مقطع تیر و ستون و بارگذاری تقاضای لنگر/برش در گام ۳</span>
+              </div>
+              <div className="flex items-start gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center shrink-0">۳</span>
+                <span>مشاهده داشبورد DCR، مهر دیجیتال و خروجی ماکروی Tekla Structures</span>
+              </div>
             </div>
           </div>
         </div>
@@ -988,42 +1075,93 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 10:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <FileCheck2 className="w-5 h-5 text-cyan-400" />
-              <span>{isFa ? 'راهنمای طراحی اتصالات برشی جان تیر' : 'Guide: Simple Shear Connections Design'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام طراحی اتصالات برشی جان تیر (Shear Connections)' : 'Guide: Shear Connections Design & Step-by-Step Procedure'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'طراحی نبشی جان، ورق تک جان (Fin Plate) و نشیمن‌های نشیمن‌گاهی (Seat Angles)' : 'Shear transfer, block shear rupture, and bolt bearing verification.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'طراحی نبشی جان، ورق تک جان Fin Plate و نشیمن مطابق AISC 360-16 / مبحث ۱۰' : 'Step-by-step bolt shear, bearing, block shear, and plate coped limits.'}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700/80 space-y-1.5">
-              <h4 className="font-bold text-white text-sm">{isFa ? 'ورق تک جان (Fin Plate)' : 'Single Plate / Fin'}</h4>
-              <p className="text-slate-400 text-[11px]">
-                اقتصادی‌ترین و سریع‌ترین اتصال برشی کارگاهی. محاسبه خروج از مرکزیت، برش قالبی، جوش نبشی به جان ستون یا تیر اصلی.
-              </p>
-            </div>
+          {/* Section A: Mathematical Calculation Algorithm */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-cyan-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-cyan-500" />
+              <span>{isFa ? 'الگوریتم گام‌به‌گام محاسبات مهندسی (Engineering Limit States Workflow)' : 'Step-by-Step Engineering Calculation Engine'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۱: مقاومت برشی پیچ‌ها در برش خالص (AISC J3.6)</span>
+                <p className="text-slate-300">
+                  محاسبه ظرفیت برشی بر اساس وضعیت رزوه در صفحه برش (Threads Included / Excluded) و تعداد صفحات برش:
+                  <span className="font-mono text-cyan-400 block mt-0.5 dir-ltr text-center">φ Rn = φ · m · Fnv · Ab</span>
+                  ضریب φ = 0.75 و مقایسه با برش ضریب‌دار Vu.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700/80 space-y-1.5">
-              <h4 className="font-bold text-white text-sm">{isFa ? 'نبشی جان دوبل (Double Angle)' : 'Double Web Angles'}</h4>
-              <p className="text-slate-400 text-[11px]">
-                مناسب برای بارهای برشی سنگین. پیچ‌کاری یا جوش‌کاری دوطرفه جان با کنترل فاصله لبه، گام پیچ‌ها و گسیختگی کششی خالص.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۲: لهیدگی و پارگی جداره سوراخ پیچ (AISC J3.10)</span>
+                <p className="text-slate-300">
+                  کنترل لهیدگی (Bearing) و پارگی لبه (Tearout) برای هر سوراخ بر مبنای فاصله خالص لبه (lc):
+                  <span className="font-mono text-cyan-400 block mt-0.5 dir-ltr text-center">Rn = 1.2 · lc · t · Fu ≤ 2.4 · d · t · Fu</span>
+                  محاسبه همزمان در جان تیر و ورق اتصال.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/50 border border-slate-700/80 space-y-1.5">
-              <h4 className="font-bold text-white text-sm">{isFa ? 'اتصال نشیمن (Seat Angle)' : 'Seated Connection'}</h4>
-              <p className="text-slate-400 text-[11px]">
-                بدون تقویت یا لچکی‌دار (Stiffened). انتقال مستقیم بار برشی از زیر بال تحتانی تیر به ستون بدون ممانعت در دوران مفصلی.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۳: گسیختگی برش قالبی جان تیر و ورق (AISC J4.3)</span>
+                <p className="text-slate-300">
+                  محاسبه مسیر بحرانی برش و کشش همزمان و فرمول دوگانه مقاومت:
+                  <span className="font-mono text-cyan-400 block mt-0.5 dir-ltr text-center">Rn = 0.60 Fu Anv + Ubs Fu Ant ≤ 0.60 Fy Agv + Ubs Fu Ant</span>
+                  ضریب توزیع تنش Ubs = 1.0 (یا 0.5 برای تنش غیریکنواخت).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۴: تسلیم و گسیختگی برشی ورق اتصال (AISC J4.2)</span>
+                <p className="text-slate-300">
+                  تسلیم مقطع ناخالص ورق (Vn = 0.60 · Fy · Ag با φ = 1.00) و گسیختگی برشی مقطع خالص (Vn = 0.60 · Fu · Anv با φ = 0.75).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۵: خمش و کمانش موضعی بال بریده تیر (Coped Web)</span>
+                <p className="text-slate-300">
+                  در صورت برش بال تیر جهت عبور از ستون، کنترل تنش خمشی جان بریده (AISC Manual Part 9) و ضریب کمانش موضعی جان (fbc ≤ φ · Fcr).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۶: بعد خط جوش گوشه اتصال به بال یا جان ستون (AISC J2.4)</span>
+                <p className="text-slate-300">
+                  محاسبه طول و بعد جوش گوشه با الکترود E70XX و لحاظ اثر زاویه بارگذاری نسبت به محور طولی جوش (1.0 + 0.50 · sin^1.5(θ)).
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-800/30 border border-slate-700 text-slate-300">
-            <strong>کنترل‌های حیاتی:</strong> گسیختگی برش قالبی جان تیر (Block Shear Rupture AISC Eq. J4-5)، تسلیم برشی مقطع ناخالص، لهیدگی سوراخ پیچ (Bolt Tearout) و دوران آزاد تیر در شرایط بارهای بهره‌برداری.
+          {/* Section B: User Step-by-Step Actions */}
+          <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/25 space-y-1.5">
+            <span className="font-bold text-cyan-300 text-xs block">
+              {isFa ? 'اقدامات گام‌به‌گام کاربر در نرم‌افزار (User Action Steps):' : 'Step-by-Step User Actions:'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-200">
+              <div className="flex items-start gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۱</span>
+                <span>انتخاب تیپ برشی (نبشی دوبل، Fin Plate یا نشیمن)</span>
+              </div>
+              <div className="flex items-start gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۲</span>
+                <span>تنظیم قطر، تعداد ردیف و گام پیچ‌ها و بعد جوش در گام ۴</span>
+              </div>
+              <div className="flex items-start gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۳</span>
+                <span>بررسی نمودار DCR و صدور فایل NC1 برش CNC و نقشه اتوکد DXF</span>
+              </div>
+            </div>
           </div>
         </div>
       );
@@ -1197,36 +1335,56 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 15:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Layers className="w-5 h-5 text-cyan-400" />
-              <span>{isFa ? 'راهنمای مدلسازی سه‌بعدی و ماکرو Tekla Structures' : 'Guide: 3D Visualization & Tekla Export'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام مدلسازی ۳بعدی و ماکرو Tekla Structures' : 'Step-by-Step Guide: 3D Visualization & Tekla C# Macro'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'محیط سه‌بعدی تعاملی با موتور WebGL و صدور مستقیم کد ماکرو به Tekla' : 'Interactive 3D viewport, section cuts, exploded view and Tekla macro generation.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'تولید اسکریپت سی‌شارپ Tekla Open API و پیاده‌سازی خودکار اتصالات در مدل BIM' : 'Zero manual modeling: Automated C# script generation for Tekla Structures BIM models.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'محیط گرافیکی سه‌بعدی تعاملی (Interactive 3D)' : 'Interactive WebGL 3D Engine'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                چرخش ۳۶۰ درجه، زوم عمیق روی رزوه‌های پیچ، بررسی فیزیکی تداخل ابعادی (Clash Detection)، برش مقطعی و حالت انفجاری (Exploded View) برای آموزش اکیپ مونتاژ کارگاه.
+          {/* Section A: Tekla Step-by-Step Execution Workflow */}
+          <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-2">
+            <span className="font-bold text-cyan-300 text-xs block">
+              {isFa ? 'مراحل گام‌به‌گام پیاده‌سازی اتصال در نرم‌افزار Tekla Structures:' : 'Step-by-Step Execution in Tekla Structures:'}
+            </span>
+            <div className="space-y-1.5 text-[11px] text-slate-200">
+              <div className="flex items-start gap-2 p-1.5 rounded-lg bg-slate-900/50">
+                <span className="w-5 h-5 rounded-md bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۱</span>
+                <div>
+                  <strong>گام اول (در Xvira):</strong> از منوی ابزارهای اتصال یا بازشوی عملیات، روی دکمه <code>ماکرو Tekla Structures</code> کلیک کنید. پنجره نمایش کد C# با متغیرهای واقعی اتصال شما باز می‌شود.
+                </div>
+              </div>
+              <div className="flex items-start gap-2 p-1.5 rounded-lg bg-slate-900/50">
+                <span className="w-5 h-5 rounded-md bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۲</span>
+                <div>
+                  <strong>گام دوم:</strong> دکمه «کپی کد C#» یا «دانلود فایل .cs» را بزنید. کد شامل فراخوانی توابع <code>Tekla.Structures.Model.ContourPlate</code>، <code>BoltArray</code> و <code>Weld</code> است.
+                </div>
+              </div>
+              <div className="flex items-start gap-2 p-1.5 rounded-lg bg-slate-900/50">
+                <span className="w-5 h-5 rounded-md bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center shrink-0">۳</span>
+                <div>
+                  <strong>گام سوم (در Tekla Structures):</strong> فایل را در مسیر <code>macros/modeling</code> مدل تکلا قرار داده و از منوی <code>Applications & Components</code> اجرا کنید؛ ورق‌ها، سوراخ‌ها و جوش‌ها بلافاصله مدل می‌شوند.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section B: Clash Detection & 3D WebGL Features */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+            <div className="p-2.5 rounded-xl bg-slate-800/40 border border-slate-700 space-y-1">
+              <span className="font-bold text-white block">کنترل تداخل و فضای آچارکشی (Clash & Clearance)</span>
+              <p className="text-slate-300">
+                بررسی فیزیکی فاصله آزاد مهره‌ها و سر پیچ‌ها از لبه بال یا لچکی‌ها مطابق استاندارد AISC Manual Table 7-15 برای اطمینان از قرارگیری آچار بکس یا ترک‌متر.
               </p>
             </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'تولید ماکرو اختصاصی Tekla Structures (.cs / API)' : 'Automated Tekla Structures Macro'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                تنها با کلیک روی دکمه «خروجی به تکلا»، یک اسکریپت سی‌شارپ خودکار تولید می‌شود. کافیست این اسکریپت را در تکلا اجرا کنید تا اتصال دقیقاً با همان ورق‌ها، سوراخ‌ها و بُعد جوش‌ها مدل شود.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'جلوگیری از خطاهای انسانی در مدل‌سازی BIM' : 'BIM Integrity & Zero Manual Modeling Errors'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                انتقال مستقیم ابعاد محاسباتی به مدل Tekla خطای انسانی مدل‌سازان و بازبینی‌های مکرر دفتر فنی را به صفر می‌رساند.
+            <div className="p-2.5 rounded-xl bg-slate-800/40 border border-slate-700 space-y-1">
+              <span className="font-bold text-white block">نمای انفجاری مونتاژ (Exploded View Animation)</span>
+              <p className="text-slate-300">
+                جداسازی سه‌بعدی قطعات، مهره‌ها، واشرها و ورق‌ها در راستای محورهای اتصال جهت تهیه انیمیشن و دستورالعمل مصور مونتاژ کارگاهی برای تکنسین‌های خط تولید.
               </p>
             </div>
           </div>
@@ -1234,42 +1392,61 @@ function renderPageContent(pageNum: number, isFa: boolean) {
       );
 
     /* ------------------------------------------------------------- */
-    /* PAGE 16: GUIDE - 2D DRAFTING & AUTOCAD DXF EXPORT             */
+    /* PAGE 16: GUIDE - 2D DRAFTING & AUTOCAD DXF / CNC NC1 EXPORT   */
     /* ------------------------------------------------------------- */
     case 16:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Printer className="w-5 h-5 text-amber-400" />
-              <span>{isFa ? 'راهنمای صدور نقشه‌های اجرایی و فایل اتوکد DXF' : 'Guide: 2D Drafting & AutoCAD DXF Export'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام نقشه‌های اتوکد DXF و فایل‌های برش CNC' : 'Step-by-Step Guide: AutoCAD DXF & CNC DSTV NC1 Export'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'نقشه‌های دیسکی با لایه‌بندی رنگی استاندارد، ابعادگذاری خودکار و جدول مصالح (BOM)' : 'Production-ready DXF shop drawings with bill of materials and weld notes.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'تولید شیت‌های مقیاس ۱:۱ کارگاهی، لایه‌بندی تفکیکی، جدول مصالح و فایل‌های DSTV NC1' : '1:1 scale drawings, standard CAD layering, BOM schedules and CNC plate drilling files.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'لایه‌بندی استاندارد مهندسی (Layer Structure)' : 'Standard CAD Layering'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                تفکیک لایه‌های ورق‌ها (PLATES)، پروفیل‌ها (SECTIONS)، پیچ‌ها (BOLTS)، نمادهای جوشکاری (WELDS) و اندازه‌گذاری‌ها (DIMS) با رنگ‌بندی استاندارد جهت پرینت بدون نیاز به اصلاح دستی.
-              </p>
-            </div>
+          {/* Step-by-Step Guide for CAD & CNC */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-amber-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-amber-500" />
+              <span>{isFa ? 'روند گام‌به‌گام صدور خروجی‌های ساخت و برش CNC:' : 'Step-by-Step CAD & CNC Production Workflow:'}</span>
+            </h3>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'جدول مقادیر مصالح، پیچ‌ها و احجام (BOM / MTO Table)' : 'Bill of Materials (BOM) Table'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                درج جدول دقیق مشخصات ورق‌ها (طول، عرض، ضخامت، وزن قطعه)، تعداد و طول پیچ‌ها و متراژ جوش‌ها در حاشیه نقشه جهت برشکاری در کارخانه.
-              </p>
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۱. خروجی شیت اجرایی اتوکد DXF با مقیاس ۱:۱</span>
+                <p className="text-slate-300">
+                  کلیک بر روی دکمه «خروجی شیت DXF» ← تولید فایل حاوی پلان، نما، مقطع و جزئیات پیچ‌ها با لایه‌های تفکیک‌شده <code>XVIRA_OUTLINE</code>, <code>XVIRA_HOLES</code>, <code>XVIRA_DIMS</code>, <code>XVIRA_BOM</code>.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'سازگاری کامل با تمامی نسخه‌های AutoCAD' : 'Full AutoCAD Compatibility'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                فایل‌های DXF تولیدشده توسط تمامی نسخه‌های اتوکد (۲۰۰۰ تا ۲۰۲۵) و نرم‌افزارهای CNC برش لیزر و پلاسما بدون هیچ‌گونه خطا باز می‌شوند.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۲. خروجی استاندارد ماشین‌های برش CNC (DSTV NC1)</span>
+                <p className="text-slate-300">
+                  تولید فایل متنی استاندارد DSTV NC1 برای ورق‌ها و مقاطع؛ شامل بلوک <code>ST</code> (ضخامت و متریال)، بلوک <code>BO</code> (مختصات مرکز سوراخ‌ها و قطر مته)، و <code>SI</code> (پلاک‌گذاری شناسه قطعه).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۳. شیت‌بندی کارگاهی و جدول قطعات (BOM Schedule)</span>
+                <p className="text-slate-300">
+                  جدول مصالح حاشیه نقشه شامل: شناسه قطعه (Mark)، تعداد، طول و عرض برش، ضخامت، وزن تکی و کل، گرید متریال (ST37/ST52)، و بعد جوش‌های گوشه و نفوذی.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۴. بارگذاری مستقیم در دستگاه‌های برش پلاسما و لیزر</span>
+                <p className="text-slate-300">
+                  فایل‌های DXF و NC1 خروجی Xvira مستقیماً در نرم‌افزارهای چیدمان برش (Nesting مانند ProNest, FastCAM, SigmaNEST) ایمپورت شده و نیاز به هیچ‌گونه ترسیم دستی مجدد ندارند.
+                </p>
+              </div>
             </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px]">
+            <strong>تضمین دقت ابعادی:</strong> تلرانس سوراخ‌کاری و ابعاد ورق در خروجی‌های CAD/CAM کمتر از ۰.۱ میلی‌متر بوده و کاملاً منطبق بر استاندارد ساخت سازه‌های فولادی EN 1090-2 و AISC Code of Standard Practice است.
           </div>
         </div>
       );

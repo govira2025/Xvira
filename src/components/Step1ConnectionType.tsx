@@ -30,6 +30,7 @@ import { useAppStore } from '../store';
 import { t } from '../locales';
 import { DESIGN_CODES, getDesignCodeDefinition } from '../core/database/ConnectionDesignCodes';
 import { DesignCodeInfoButton } from './common/DesignCodeInfoButton';
+import { SectionHelpButton } from './common/SectionHelpButton';
 
 export type TopologyType = 'beam_to_column' | 'beam_to_beam' | 'column_base' | 'bracing_gusset' | 'member_splice';
 export type StructuralBehaviorOption = 'SHEAR' | 'MOMENT' | 'SEMI_RIGID' | 'PINNED' | 'MOMENT_BASE' | 'AXIAL';
@@ -298,6 +299,11 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
               spliceType={spliceType}
               lang={lang}
               size="md"
+            />
+            <SectionHelpButton
+              sectionKey="step1_connection_type"
+              lang={lang}
+              variant="pill"
             />
           </div>
 

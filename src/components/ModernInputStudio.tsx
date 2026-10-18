@@ -36,6 +36,7 @@ import {
 } from '../core/calculations/autoSectionSelector';
 import { calculateOptimalBraceFilletWeld, checkSeismicClearance2tg } from '../core/calculations/gussetAutoSizing';
 import { AutoSelectionStatusBanner } from './common/AutoSelectionStatusBanner';
+import { SectionHelpButton } from './common/SectionHelpButton';
 import { UnitSelectorField } from './common/UnitSelectorField';
 import { 
   ForceUnit, 
@@ -524,8 +525,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                       </div>
                     </div>
                   </div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-800/80 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 shrink-0">
-                    AISC 360 / SI Conversion
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-800/80 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                      AISC 360 / SI Conversion
+                    </div>
+                    <SectionHelpButton sectionKey="step2_profiles" lang={lang} variant="pill" />
                   </div>
                 </div>
               );
@@ -1913,14 +1917,17 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                   <Zap className="w-5 h-5 text-amber-500" />
                   <span>{t('appliedForcesDemand', lang)}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowEtabsModal(true)}
-                  className="flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-800 text-white hover:border-[#d6b659] border border-slate-700 shadow-sm transition-all hover:scale-102 active:scale-95"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-[#d6b659]" />
-                  <span>{lang === 'fa' ? 'وارد کردن بارهای طراحی از ETABS / اکسل' : 'Import Loads from ETABS / Excel'}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <SectionHelpButton sectionKey="step3_loads" lang={lang} variant="pill" />
+                  <button
+                    type="button"
+                    onClick={() => setShowEtabsModal(true)}
+                    className="flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-slate-900 dark:bg-slate-800 text-white hover:border-[#d6b659] border border-slate-700 shadow-sm transition-all hover:scale-102 active:scale-95"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#d6b659]" />
+                    <span>{lang === 'fa' ? 'وارد کردن بارهای طراحی از ETABS / اکسل' : 'Import Loads from ETABS / Excel'}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Quick Callout for ETABS Import */}
@@ -2379,7 +2386,14 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
 
         {/* STEP 4: Fasteners, Welds & Plates */}
         {activeStep === 4 && (
-          <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in duration-200">
+          <div className="max-w-4xl mx-auto space-y-4 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80">
+              <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm">
+                <Wrench className="w-4 h-4 text-amber-500" />
+                <span>{t('fastenersWeldsPlates', lang)}</span>
+              </div>
+              <SectionHelpButton sectionKey="step4_detailing" lang={lang} variant="pill" />
+            </div>
             {((connectionCategory === 'moment' && momentConnectionType === 'EndPlate') || connectionFamily === 'end_plate') ? (
               <Step4BoltedEndPlate lang={lang} inputClass={inputClass} labelClass={labelClass} />
             ) : connectionCategory === 'base_plate' ? (

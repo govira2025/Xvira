@@ -491,7 +491,7 @@ export function composeDXFSheet(options: SheetComposerOptions): string {
   // Title block native CAD texts
   const textScale = scaleMult * 3.5;
   allTexts.push({
-    text: 'XVIRA PRO V4.2 - STRUCTURAL STEEL CONNECTION DETAILS',
+    text: 'XVIRA PRO V4.3 - STRUCTURAL STEEL CONNECTION DETAILS',
     x: tbX + tbW / 2,
     y: tbY + tbH * 0.83,
     height: textScale * 1.3,

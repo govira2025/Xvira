@@ -50,11 +50,15 @@ export interface AppHeaderProps {
   onSaveToGoogleDrive?: () => void;
   onOpenDrivePickerModal?: () => void;
   isSavingToDrive?: boolean;
+  activeMainView?: 'landing' | 'studio';
+  setActiveMainView?: (view: 'landing' | 'studio') => void;
 }
 
 export function AppHeader({
   workflowStage,
   setWorkflowStage,
+  activeMainView = 'studio',
+  setActiveMainView,
   lang,
   setLang,
   isDarkMode,
@@ -173,36 +177,63 @@ export function AppHeader({
       {/* ------------------------------------------------------------- */}
       {/* 1. START SECTION: Brand Logo & Unified Title */}
       {/* ------------------------------------------------------------- */}
+      {/* 1. START SECTION: Logo & Version */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 sm:gap-2" dir="ltr">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center filter drop-shadow-md shrink-0">
+        <button
+          onClick={() => setActiveMainView?.(activeMainView === 'landing' ? 'studio' : 'landing')}
+          className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group text-start focus:outline-none"
+          title={lang === 'fa' ? 'سوئیچ بین صفحه معرفی و استودیوی طراحی' : 'Toggle Landing / Design Studio'}
+          dir="ltr"
+        >
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center filter drop-shadow-md shrink-0 group-hover:scale-105 transition-transform">
             <XviraLogo className="w-7 h-7 sm:w-8 sm:h-8" showText={false} />
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5" dir="ltr">
-            <span className="text-sm sm:text-base md:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-amber-200 to-amber-400 select-none">
+            <span className="text-sm sm:text-base md:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-100 via-amber-200 to-amber-400 select-none group-hover:text-amber-300 transition-colors">
               Xvira
             </span>
             <span className="text-[9px] font-mono font-black uppercase bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 border border-amber-600/40 px-1.5 py-0.2 rounded shadow-xs tracking-wider whitespace-nowrap">
-              PRO V4.2
+              PRO V4.3
             </span>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* ------------------------------------------------------------- */}
-      {/* 2. CENTER SECTION: Compact Workflow Switcher & History */}
+      {/* 2. CENTER SECTION: Landing / Studio & Workflow Switcher */}
       {/* ------------------------------------------------------------- */}
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        {/* Landing vs Studio Toggle Button */}
+        {setActiveMainView && (
+          <button
+            onClick={() => setActiveMainView(activeMainView === 'landing' ? 'studio' : 'landing')}
+            className={`h-7 sm:h-7.5 px-2 sm:px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs ${
+              activeMainView === 'landing'
+                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-amber-500/20'
+                : 'bg-slate-800/80 hover:bg-slate-750 text-slate-300 hover:text-white border-slate-700 hover:border-amber-500/50'
+            }`}
+            title={lang === 'fa' ? 'صفحه فرود و معرفی قابلیت‌های سامانه' : 'Landing Page & System Overview'}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">
+              {lang === 'fa' ? (activeMainView === 'landing' ? 'صفحه معرفی' : 'معرفی نرم‌افزار') : 'Landing'}
+            </span>
+          </button>
+        )}
+
         <nav 
           aria-label="Workflow Navigation"
           className="flex items-center p-0.5 bg-slate-900/90 dark:bg-slate-900 border border-slate-700/60 rounded-lg shadow-inner gap-0.5"
         >
           {/* Tab 1: Inputs */}
           <button
-            onClick={() => setWorkflowStage('input')}
+            onClick={() => {
+              setActiveMainView?.('studio');
+              setWorkflowStage('input');
+            }}
             className={`flex items-center gap-1 sm:gap-1.5 py-1 px-2 sm:px-2.5 md:px-3 h-7 sm:h-7.5 rounded-md text-[11px] sm:text-xs whitespace-nowrap transition-all cursor-pointer ${
-              workflowStage === 'input'
+              activeMainView === 'studio' && workflowStage === 'input'
                 ? 'font-bold bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs'
                 : 'font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
@@ -214,9 +245,12 @@ export function AppHeader({
 
           {/* Tab 2: Results */}
           <button
-            onClick={() => setWorkflowStage('results')}
+            onClick={() => {
+              setActiveMainView?.('studio');
+              setWorkflowStage('results');
+            }}
             className={`flex items-center gap-1 sm:gap-1.5 py-1 px-2 sm:px-2.5 md:px-3 h-7 sm:h-7.5 rounded-md text-[11px] sm:text-xs whitespace-nowrap transition-all cursor-pointer ${
-              workflowStage === 'results'
+              activeMainView === 'studio' && workflowStage === 'results'
                 ? 'font-bold bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-xs'
                 : 'font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
@@ -406,13 +440,14 @@ export function AppHeader({
                 <ChevronRight className={`w-3 h-3 text-slate-400 transition-transform ${profileMenuOpen ? 'rotate-90 text-amber-400' : ''}`} />
               </button>
 
-              {/* Connected Neon Workspace Popup Menu */}
+              {/* Connected Neon Workspace Popup Menu with internal scroll containment */}
               {profileMenuOpen && (
                 <div 
-                  className={`absolute top-full mt-2 w-72 max-w-[calc(100vw-16px)] bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-slate-100 ${
+                  className={`absolute top-full mt-2 w-72 max-w-[calc(100vw-16px)] max-h-[min(82vh,540px)] overflow-y-auto overscroll-contain touch-pan-y bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-slate-100 ${
                     isRTL ? 'left-0 sm:left-1 right-auto' : 'right-0 sm:right-1 left-auto'
                   }`}
-                  style={isRTL ? { left: 0, right: 'auto' } : { right: 0, left: 'auto' }}
+                  style={isRTL ? { left: 0, right: 'auto', scrollbarWidth: 'thin' } : { right: 0, left: 'auto', scrollbarWidth: 'thin' }}
+                  onWheel={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center gap-2.5 pb-2.5 border-b border-slate-800">
                     <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-xs font-bold shrink-0">
@@ -585,13 +620,14 @@ export function AppHeader({
               <MoreHorizontal className="w-4 h-4" />
             </button>
 
-            {/* Overflow Popover Dropdown Panel */}
+            {/* Overflow Popover Dropdown Panel with internal scroll containment */}
             {overflowMenuOpen && (
               <div 
-                className={`absolute top-full mt-2 w-64 sm:w-72 max-w-[calc(100vw-16px)] bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-slate-100 ${
+                className={`absolute top-full mt-2 w-64 sm:w-72 max-w-[calc(100vw-16px)] max-h-[min(82vh,540px)] overflow-y-auto overscroll-contain touch-pan-y bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-slate-100 ${
                   isRTL ? 'left-0 sm:left-1 right-auto origin-top-left' : 'right-0 sm:right-1 left-auto origin-top-right'
                 }`}
-                style={isRTL ? { left: 0, right: 'auto' } : { right: 0, left: 'auto' }}
+                style={isRTL ? { left: 0, right: 'auto', scrollbarWidth: 'thin' } : { right: 0, left: 'auto', scrollbarWidth: 'thin' }}
+                onWheel={(e) => e.stopPropagation()}
               >
               {/* Header inside popover */}
               <div className="px-2 py-1 text-[11px] font-bold text-slate-400 flex items-center justify-between border-b border-slate-800 mb-2">
@@ -1414,7 +1450,7 @@ export function AppHeader({
 
               {/* Drawer Footer */}
               <div className="p-3 bg-slate-950/80 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 shrink-0">
-                <span className="font-mono text-slate-400">Xvira PRO v4.2</span>
+                <span className="font-mono text-slate-400">Xvira PRO v4.3</span>
                 <span className="flex items-center gap-1 text-emerald-400 font-mono">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>AISC 360-22</span>
