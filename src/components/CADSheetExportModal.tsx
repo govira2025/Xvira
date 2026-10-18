@@ -11,6 +11,7 @@ import {
 import { useAppStore } from '../store';
 import { CalcInput, Language } from '../types';
 import { columnProfiles, beamProfiles, angleProfiles, plateProfiles, materials, bolts, electrodes } from '../data';
+import { SectionHelpButton } from './common/SectionHelpButton';
 
 interface CADSheetExportModalProps {
   isOpen: boolean;
@@ -172,12 +173,15 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
                 </p>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <SectionHelpButton sectionKey="tekla_cad" lang={lang} variant="pill" />
+              <button
+                onClick={onClose}
+                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Modal Body */}

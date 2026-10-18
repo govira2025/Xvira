@@ -7,6 +7,7 @@ import { Language } from '../types';
 import { useAppStore } from '../store';
 import { useProjectConnectionsStore } from '../core/store/projectConnectionsStore';
 import { generateTeklaMacro, downloadTeklaMacro } from '../core/cad/teklaMacroGenerator';
+import { SectionHelpButton } from './common/SectionHelpButton';
 
 interface TeklaMacroModalProps {
   isOpen: boolean;
@@ -87,12 +88,15 @@ export const TeklaMacroModal: React.FC<TeklaMacroModalProps> = ({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <SectionHelpButton sectionKey="tekla_cad" lang={lang} variant="pill" />
+            <button
+              onClick={onClose}
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Step-by-Step Instructions Banner */}

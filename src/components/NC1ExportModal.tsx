@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { NC1Part, generateNC1File, downloadNC1 } from '../utils/dstvExporter';
 import { ProjectMetadata, Language } from '../types';
+import { SectionHelpButton } from './common/SectionHelpButton';
 
 interface Props {
   isOpen: boolean;
@@ -83,12 +84,15 @@ export function NC1ExportModal({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <SectionHelpButton sectionKey="tekla_cad" lang={lang} variant="pill" />
+            <button
+              onClick={onClose}
+              className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Parts Tabs (if multiple parts exist, e.g. 2 web angles) */}

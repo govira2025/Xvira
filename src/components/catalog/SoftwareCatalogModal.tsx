@@ -1490,40 +1490,103 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     /* PAGE 14: GUIDE - ETABS INTEGRATION & BATCH IMPORT             */
     /* ------------------------------------------------------------- */
+    /* ------------------------------------------------------------- */
+    /* PAGE 14: GUIDE - ETABS INTEGRATION & BATCH IMPORT             */
+    /* ------------------------------------------------------------- */
     case 14:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Database className="w-5 h-5 text-amber-400" />
-              <span>{isFa ? 'راهنمای اتصال به ETABS و بارگذاری گروهی' : 'Guide: ETABS Integration & Batch Import'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام اتصال به ETABS و بارگذاری گروهی' : 'Step-by-Step Guide: ETABS Integration & Batch Import'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'استخراج خودکار بحرانی‌ترین نیروهای طراحی از جداول سازه و اعمال یکپارچه' : 'Direct API connector & clipboard batch loader for thousands of load combos.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'استخراج پوش نیروهای طراحی، تحلیل هزاران ترکیب بار لرزه‌ای و گروه‌بندی خودکار تیپ اتصالات' : 'Batch ingestion, governing load envelope determination, and connection clustering.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'روش ۱: اتصال زنده از طریق کانکتور Open API' : 'Method 1: Direct Open API Connector'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                اتصال مستقیم به نرم‌افزار ETABS در حال اجرا بر روی سیستم شما. با یک کلیک، هندسه گره‌ها، مقاطع متصل و پوش بارهای طراحی مستقیماً به Xvira واکشی می‌شوند.
-              </p>
-            </div>
+          {/* Section A: Algorithmic Ingestion & Envelope Engine */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-amber-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-amber-500" />
+              <span>{isFa ? 'موتور الگوریتمی پردازش بارهای سازه‌ای (Envelope Calculation Engine)' : 'Structural Load Envelope & Ingestion Engine'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۱. پارس هوشمند جداول چندستونه کلیپ‌بورد و اکسل</span>
+                <p className="text-slate-300">
+                  شناسایی خودکار هدرها: <code>Story</code>, <code>Beam</code>, <code>LoadCombo</code>, <code>Station</code>, <code>P</code>, <code>V2</code>, <code>V3</code>, <code>T</code>, <code>M2</code>, <code>M3</code> با پشتیبانی از فرمت‌های فارسی، انگلیسی و تب‌های جداکننده.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'روش ۲: کپی جدول بارهای طراحی از کلیپ‌بورد یا اکسل' : 'Method 2: Clipboard & Excel Table Loader'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                در ETABS، از مسیر <code>Display &gt; Show Tables &gt; Element Output &gt; Beam Forces</code> جدول نیروها را کپی کرده و مستقیماً در پنجره بازشونده Xvira بچسبانید (Paste). سامانه فوراً بحرانی‌ترین ترکیب بارها (Governing Cases) را شناسایی می‌کند.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۲. تفکیک ایستگاه‌های بحرانی سر و ته تیر (Station 0.0 & L)</span>
+                <p className="text-slate-300">
+                  فیلتر ایستگاه ابتدای تیر (بر ستون مبدا) و انتهای تیر (بر ستون مقصد) جهت حذف ردیف‌های میانی و استخراج نیروهای وارد بر تکیه‌گاه‌های اتصال.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'دسته‌بندی خودکار تیپ اتصالات (Auto-Clustering)' : 'Auto-Clustering & Grouping'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                سامانه به‌صورت خودکار تیرها و ستون‌های مشابه با نیروهای نزدیک را در قالب تیپ‌های استاندارد (مانند M1, M2, S1, S2) گروه‌بندی می‌کند تا تعداد نقشه‌های اجرایی به حداقل برسد.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۳. تشکیل پوش چندمحوره (Simultaneous Envelope Formation)</span>
+                <p className="text-slate-300">
+                  استخراج سه ترکیب بار بحرانی مستقل: بیشینه قدرمطلق برش (|V2|max) با لنگر و نیروی محوری همزمان، بیشینه قدرمطلق لنگر (|M3|max) با برش همزمان، و بیشینه کشش محوری (Pmax tension).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۴. تبدیل واحدهای SI، مهندسی و متریک</span>
+                <p className="text-slate-300">
+                  تبدیل خودکار مقادیر از تن، کیلوگرم، کیپ، پوند و فوت به واحدهای محاسباتی استاندارد (kN, kN·m, N, mm) بدون افت دقت اعشاری.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۵. تیپ‌بندی و دسته‌بندی خودکار (Auto-Clustering)</span>
+                <p className="text-slate-300">
+                  گروه‌بندی اتصالات مشابه بر اساس تقارب نیروهای طراحی و هندسه یکسان تیر/ستون (مانند M-01, M-02, S-01) جهت بهینه‌سازی تولید و کاهش هزینه‌های قالب‌بندی.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۶. همگام‌سازی لحظه‌ای با استودیوی طراحی</span>
+                <p className="text-slate-300">
+                  انتقال خودکار ترکیب بار حاکم به متغیرهای ورودی استودیو به طوری که مهندس بدون نیاز به تایپ مجدد، نسبت‌های DCR را در کسری از ثانیه مشاهده می‌کند.
+                </p>
+              </div>
             </div>
+          </div>
+
+          {/* Section B: Step-by-Step User Actions in ETABS & Xvira */}
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-1.5">
+            <span className="font-bold text-amber-300 text-xs block">
+              {isFa ? 'راهنمای گام‌به‌گام اقدامات کاربر در نرم‌افزار ETABS و Xvira:' : 'Step-by-Step User Actions in ETABS & Xvira:'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-200">
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-amber-400 block">۱. کپی از ETABS</span>
+                <p className="text-slate-400">
+                  در ETABS، از مسیر <code>Display &gt; Show Tables &gt; Element Output &gt; Beam Forces</code> جدول نیروها را کپی (Ctrl+C) کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-amber-400 block">۲. چسباندن در پنجره بارگذاری</span>
+                <p className="text-slate-400">
+                  در استودیوی Xvira روی دکمه «ایمپورت از ETABS» کلیک کرده و با فشردن Ctrl+V یا انتخاب فایل اکسل، داده‌ها را وارد کنید.
+                </p>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 space-y-0.5">
+                <span className="font-bold text-amber-400 block">۳. اعمال پوش بحرانی</span>
+                <p className="text-slate-400">
+                  خلاصه ترکیب بارهای حاکم را بازبینی کرده و با زدن «اعمال بارهای بحرانی»، محاسبات را با پوش نهایی آغاز کنید.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-300 text-[11px] flex items-center justify-between">
+            <span className="text-slate-400">سازگار با تمامی نسخه‌های ETABS v18, v19, v20, v21, v22 و فایل‌های Microsoft Excel XLSX/CSV</span>
+            <span className="text-amber-400 font-bold font-mono">ASCE 7-16 & مبحث ششم</span>
           </div>
         </div>
       );
@@ -1697,38 +1760,70 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 17:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <FileText className="w-5 h-5 text-emerald-400" />
-              <span>{isFa ? 'راهنمای صدور دفترچه محاسبات فنی و گزارش تاییدیه' : 'Guide: Technical Report & Calculation Book'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام صدور دفترچه محاسبات فنی و راستی‌آزمایی دیجیتال' : 'Step-by-Step Guide: Calculation Report & Digital Verification'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'تولید دفترچه محاسبات مهندسی رسمی با درج تمام فرمول‌ها، ارجاعات آیین‌نامه‌ای و QR استعلام' : 'Formal step-by-step calculation report with live QR verification.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'تولید دفترچه محاسبات رسمی بدون جعبه سیاه با فرمول‌های بسط‌یافته، جدول امضای مهندسی و QR استعلام' : 'Transparent limit state equations, professional title block, 256-bit SHA hash and live QR audit.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'شفافیت کامل فرمول‌ها (No Black-Box)' : 'Full Formulation Transparency'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                برخلاف نرم‌افزارهای جعبه سیاه، Xvira تک‌تک فرمول‌ها، جایگذاری اعداد، ارجاع بند آیین‌نامه و نتیجه DCR را نمایش می‌دهد تا برای سازمان نظام مهندسی و شهرداری کاملاً قابل استناد باشد.
-              </p>
-            </div>
+          {/* Section A: Step-by-Step Report Generation Engine */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-emerald-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-emerald-500" />
+              <span>{isFa ? 'الگوریتم گام‌به‌گام تدوین دفترچه محاسبات رسمی (Reporting Engine)' : 'Report Compilation & Validation Engine'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۱: بسط فرمول‌های تحلیلی و مقادیر متناظر (No Black-Box)</span>
+                <p className="text-slate-300">
+                  درج فرمول نمادین آیین‌نامه‌ای، جایگذاری تک‌تک متغیرها با واحدهای مهندسی، و استخراج ظرفیت اسمی (Rn) و نهایی (phi*Rn) با شفافیت کامل.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'جلد رسمی و جدول امضاهای مهندسی' : 'Professional Cover & Signatures Block'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                درج خودکار مشخصات پروژه، کارفرما، نام مهندس طراح، نام مهندس کنترل مضاعف، تاریخ و مشخصات پروانه اشتغال در سربرگ گزارش.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۲: تعیین وضعیت حاکم و تحلیل حساسیت DCR</span>
+                <p className="text-slate-300">
+                  تفکیک تمامی مدهای گسیختگی برشی، کششی، لهیدگی، خمش و کمانش، و هایلایت بحرانی‌ترین نسبت تقاضا به ظرفیت همراه با نشانگر رنگی وضعیت ایمنی.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'خروجی PDF آماده پرینت با استایل استاندارد' : 'Vector PDF Output with Live QR'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                تولید خروجی برداری با وضوح چاپ بالا به همراه نشان رسمی مهر و امضای دیجیتال ۲۵۶ بیتی و QR Code اختصاصی راستی‌آزمایی آنلاین.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۳: جدول مشخصات پروژه و اطلاعات ثبتی مهندسان (Title Block)</span>
+                <p className="text-slate-300">
+                  درج نام پروژه، کارفرما، نام مهندس محاسب، شماره پروانه نظام مهندسی، نام مهندس کنترل مضاعف و تاریخ بازبینی در سربرگ استاندارد.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۴: تولید هش رمزنگاری‌شده ۲۵۶ بیتی SHA-256 و اصل چهار-چشم</span>
+                <p className="text-slate-300">
+                  ایجاد شناسه هش یکتا از تمامی پارامترهای اتصال؛ در صورت تایید مهندس مستقل (Reviewer)، نشان تایید رسمی «APPROVED &amp; SAFE» ثبت می‌گردد.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۵: صدور بارکد QR استعلام زنده برای سازمان نظام مهندسی</span>
+                <p className="text-slate-300">
+                  تولید خودکار QR Code اختصاصی متصل به آدرس اینترنتی اصالت‌سنجی جهت اسکن توسط ناظران کارگاهی و کارشناسان شهرداری با موبایل.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۶: خروجی استاندارد وکتور PDF سازگار با چاپ قطع A4</span>
+                <p className="text-slate-300">
+                  تولید فایل پی‌دی‌اف وکتور شارپ با صفحه‌بندی استاندارد، حاشیه‌بندی مهندسی و نمودارهای توزیع تنش جهت بایگانی قانونی و اخذ مجوز ساخت.
+                </p>
+              </div>
             </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-200 text-[11px]">
+            <strong>شفافیت حقوقی و استناد قضایی:</strong> دفترچه‌های صادرشده توسط Xvira به دلیل درج دقیق متن بندهای آیین‌نامه و محاسبات شفاف جایگذاری متغیرها، در مراجع ذیصلاح نظام مهندسی و کارشناسی دادگستری قابل دفاع و استناد مستقیم است.
           </div>
         </div>
       );
@@ -1738,38 +1833,70 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 18:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Boxes className="w-5 h-5 text-amber-400" />
-              <span>{isFa ? 'ماژول ERP: انبار کارگاهی مقاطع، ورق‌ها و مصالح' : 'ERP Module: Workshop Steel Inventory'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام ماژول ERP انبار کارگاهی مقاطع، ورق‌ها و مصالح' : 'Step-by-Step Guide: Workshop Steel Inventory ERP'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'مدیریت موجودی فیزیکی، ثبت شماره ذوب و سرتیفیکیت کارخانه، و کنترل اتمیک کسری کالا' : 'Traceable heat numbers, mill certificates, and atomic overdraft protection.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'مدیریت ردیابی شماره ذوب، سرتیفیکیت MTC کارخانه، رزرواسیون اتمیک و بهینه‌سازی الگوهای برش' : 'Mill Test Certificates, traceable heat numbers, atomic anti-overdraft and cutting scrap minimization.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'ثبت ورود محموله‌های فولادی و سرتیفیکیت ذوب (MTC)' : 'Mill Test Certificates (MTC) & Heat Numbers'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                ثبت مشخصات دقیق شیت‌های ورق و شاخه‌های تیرآهن ورودی همراه با شماره ذوب (Heat No)، کارخانه تولیدکننده (ذوب‌آهن، فولاد مبارکه، اکسین) و بارگذاری فایل سرتیفیکیت آزمایشگاه مکانیک متالورژی.
-              </p>
-            </div>
+          {/* Section A: Workshop Inventory Cycle */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-amber-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-amber-500" />
+              <span>{isFa ? 'فرآیند گام‌به‌گام زنجیره تامین و انبارداری کارگاه اسکلت فلزی:' : 'Workshop Steel Inventory Protocol:'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۱. ثبت محموله ورودی با شماره ذوب (Heat No) و سرتیفیکیت MTC</span>
+                <p className="text-slate-300">
+                  ثبت مشخصات شیت‌های ورق و شاخه‌های پروفیل همراه با گواهی آزمون متالورژی کارخانه (EN 10204 3.1) شامل ترکیب شیمیایی و تست کشش.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'حواله خروج مقاطع به خط برش و مونتاژ' : 'Material Requisition & Issue to Shop Floor'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                صدور حواله انبار متصل به پرونده فنی پروژه (Dossier). قطعات برش‌خورده مستقیماً از موجودی کسر شده و سوابق آن در دفترکل دوطرفه ثبت می‌گردد.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۲. ضخامت‌سنجی التراسونیک و الصاق بارکد رهگیری QR</span>
+                <p className="text-slate-300">
+                  راستی‌آزمایی ضخامت واقعی ورق‌ها در مبدا انبار و الصاق برچسب‌های متالیک بارکددار جهت رهگیری در خطوط برش و ساخت.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'قفل اتمیک و جلوگیری از کسری انبار (Anti-Overdraft)' : 'Atomic Anti-Overdraft Guard (INV-01)'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                موتور دیتابیس Neon به‌صورت اتمیک از صدور حواله برای مقاطعی که موجودی کافی ندارند یا توسط تراکنش‌های هم‌زمان دیگری مصرف شده‌اند جلوگیری می‌کند (خطای ۴۰۰ کسری موجودی).
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۳. رزرواسیون اتمیک قطعات اتصال و جلوگیری از کسری موجودی</span>
+                <p className="text-slate-300">
+                  رزرو لحظه‌ای متریال در دیتابیس؛ موتور امنیتی INV-01 از تخصیص همزمان یک شیت ورق یا مقطع به دو پروژه مختلف جلوگیری می‌کند.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۴. بهینه‌سازی چیدمان و الگوی برش (Nesting Engine)</span>
+                <p className="text-slate-300">
+                  الگوریتم خودکار چیدمان قطعات روی شیت‌های استاندارد جهت کاهش پرت ورق به کمتر از ۳٪ و دسته‌بندی ضایعات بازیافتی.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۵. صدور حواله خروج مکانیزه به خطوط برش کارخانه</span>
+                <p className="text-slate-300">
+                  ارسال مستقیم دستور خروج به سرپرست انبار متصل به پارت‌نامبر قطعه، نوع دستگاه برش و اپراتور مسئول.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۶. گزارش دفترکل دوطرفه و ارزش‌گذاری موجودی انبار</span>
+                <p className="text-slate-300">
+                  ثبت دائمی تراکنش‌های ورودی و مصرفی، برآورد ریالی ارزش انبار به روش میانگین موزون و هشدار پیشگیرانه اتمام موجودی.
+                </p>
+              </div>
             </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px]">
+            <strong>ردیابی بدون نقص تا ساختمان نهایی:</strong> با استفاده از سیستم ردیابی Heat Number، در صورتی که پس از ۱۰ سال مشکلی در یکی از اتصالات سازه رخ دهد، می‌توان فوراً مشخص کرد ورق آن از کدام محموله ذوب کارخانه و با چه تست متالورژی تولید شده است.
           </div>
         </div>
       );
@@ -1779,49 +1906,70 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 19:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Factory className="w-5 h-5 text-indigo-400" />
-              <span>{isFa ? 'ماژول ERP: ردیابی خط تولید و دستور کارهای ساخت' : 'ERP Module: Fabrication Line & Work Orders'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام ماژول ERP خط تولید و ردیابی ایستگاه‌های ساخت' : 'Step-by-Step Guide: Fabrication Line & Shop Floor Operations'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'تعریف کارت قطعه، ایستگاه‌های برش، سوراخ‌کاری، مونتاژ، جوشکاری و رنگ‌آمیزی' : 'Tracking work orders across cutting, drilling, assembly, welding, and painting stations.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'ردیابی دستور کارهای کارگاهی در ۵ ایستگاه تخصصی برش، سوراخ‌کاری، مونتاژ، جوشکاری و رنگ' : 'Live tracking of work orders across cutting, drilling, fit-up, certified welding and sandblast/paint.'}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80 space-y-1.5">
-              <h4 className="font-bold text-white text-sm">{isFa ? 'ایستگاه ۱: برش و پخ‌زنی' : 'Station 1: Cutting & Beveling'}</h4>
-              <p className="text-slate-400 text-[11px]">
-                ثبت متراژ برش ورق‌ها با دستگاه CNC گیوتین و پلاسما، پخ‌زنی لبه‌ها برای نفوذ کامل جوش طبق WPS.
-              </p>
-            </div>
+          {/* Section A: Fabrication Stations Workflow */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-indigo-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-indigo-500" />
+              <span>{isFa ? 'مراحل گام‌به‌گام عملیات ساخت کارگاهی در ۵ ایستگاه صنعتی:' : 'Fabrication Shop Floor Workflow:'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">ایستگاه ۱: برش و پخ‌زنی لبه‌ها (Cutting &amp; Beveling)</span>
+                <p className="text-slate-300">
+                  برش ورق‌ها با گیوتین هیدرولیک و پلاسما CNC بر اساس نقشه DXF؛ پخ‌زنی V شکل لبه‌ها مطابق دستورالعمل WPS با زاویه ۴۵ تا ۶۰ درجه و ریشه ۲ میلی‌متر.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80 space-y-1.5">
-              <h4 className="font-bold text-white text-sm">{isFa ? 'ایستگاه ۲: سوراخ‌کاری و پانچ' : 'Station 2: Drilling & Punching'}</h4>
-              <p className="text-slate-400 text-[11px]">
-                سوراخ‌کاری با دریل رادیال یا پانچ CNC، کنترل فاصله مرکز به مرکز و فواصل آزاد لبه‌ها.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">ایستگاه ۲: سوراخ‌کاری و پانچ CNC (Drilling &amp; Punching)</span>
+                <p className="text-slate-300">
+                  اجرای سوراخ‌های استاندارد یا لوبیایی با دریلینگ CNC و مته‌های کارباید؛ کنترل گام سوراخ‌ها و فاصله آزاد از لبه برش‌خورده طبق AISC Table J3.4.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80 space-y-1.5">
-              <h4 className="font-bold text-white text-sm">{isFa ? 'ایستگاه ۳: جفت‌کاری و مونتاژ' : 'Station 3: Fit-up & Tacking'}</h4>
-              <p className="text-slate-400 text-[11px]">
-                جفت‌کاری قطعات با خال‌جوش، کنترل گونیا بودن زاویه‌ها، راستایی بال‌ها و رواداری‌های ساخت.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">ایستگاه ۳: جفت‌کاری، فیت‌آپ و شابلون‌بندی (Assembly &amp; Tacking)</span>
+                <p className="text-slate-300">
+                  استقرار قطعات روی فیکسچر و شابلون‌های ساخت، اجرای خال‌جوش‌های موقت، کنترل گونیا بودن زاویه بال و جان، و ممیزی رواداری‌های جفت‌کاری.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80 space-y-1.5">
-              <h4 className="font-bold text-white text-sm">{isFa ? 'ایستگاه ۴: جوشکاری نهایی' : 'Station 4: Final Welding (SMAW/FCAW/SAW)'}</h4>
-              <p className="text-slate-400 text-[11px]">
-                اجرای جوش‌های نفوذی و گوشه توسط جوشکاران دارای کد سرتیفیکیت معتبر همراه با ثبت شناسه الکترود.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">ایستگاه ۴: جوشکاری نهایی کددار (Certified Welding)</span>
+                <p className="text-slate-300">
+                  اجرای جوش‌های شیاری نفوذی کامل (CJP) و گوشه با فرآیندهای SMAW, FCAW یا SAW توسط جوشکاران دارای تاییدیه صلاحیت و ثبت شناسه الکترود.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">ایستگاه ۵: تمیزکاری، شات‌بلاست و رنگ‌آمیزی (Blasting &amp; Coating)</span>
+                <p className="text-slate-300">
+                  زنگ‌زدایی و سندبلاست سطوح تا درجه تمیزی SA 2.5، اعمال پرایمر غنی از روی (Zinc Rich) و لایه نهایی رنگ صنعتی اپوکسی یا پلی‌یورتان با ضخامت کنترل‌شده DFT.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">مانیتورینگ بلادرنگ راندمان و اسکن بارکد قطعات</span>
+                <p className="text-slate-300">
+                  ثبت خروج هر قطعه از ایستگاه با اسکنر بارکد اپراتور و به‌روزرسانی لحظه‌ای نمودار پیشرفت فیزیکی و تناژ تولیدی کارخانه.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700 text-slate-300">
-            <strong>داشبورد زنده پیشرفت وزنی:</strong> نمایش لحظه‌ای درصد پیشرفت فیزیکی کل تناژ اسکلت فلزی پروژه به تفکیک قطعات تکمیل‌شده و قطعات در حال ساخت.
+          <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-200 text-[11px]">
+            <strong>کنترل خطای تولید در مبدا:</strong> هر قطعه پیش از خروج از هر ایستگاه ملزم به پاس کردن گیت کنترلی آن بخش است؛ این امر از انتقال قطعه معیوب به مراحل پرهزینه بعدی (مانند رنگ‌آمیزی قطعه‌ای با سوراخ جابجا) جلوگیری قطعی به عمل می‌آورد.
           </div>
         </div>
       );
@@ -1831,38 +1979,70 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 20:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <ClipboardCheck className="w-5 h-5 text-emerald-400" />
-              <span>{isFa ? 'ماژول ERP: نظارت نصب، آچارکشی و بازرسی کیفی QA/QC' : 'ERP Module: Site Erection & QA/QC Inspections'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام ماژول ERP نظارت نصب، آچارکشی و بازرسی کیفی QA/QC' : 'Step-by-Step Guide: Site Erection & QA/QC Inspections'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'چک‌لیست‌های بازرسی چشمی جوش (VT)، تست‌های غیرمخرب NDT و کنترل رواداری‌های شاقولی AISC 303' : 'Welding inspection checklists, NDT records, bolt torque audits and erection tolerances.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'چک‌لیست‌های بازرسی چشمی جوش (VT)، تست‌های التراسونیک UT، کالیبراسیون ترک‌متر و رواداری نصب AISC 303' : 'Welding NDT records, bolt tension calibrations, column plumbness audits and erection tolerances.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'فرم‌های تست‌های غیرمخرب جوش (NDT: VT, PT, MT, UT, RT)' : 'Non-Destructive Testing (NDT) Records'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                ثبت گزارش‌های بازرسی چشمی (VT)، مایعات نافذ (PT)، ذرات مغناطیسی (MT) و التراسونیک جوش (UT) با ثبت نام بازرس بین‌المللی Level II و اعلام وضعیت قبولی یا رد (Accepted / Rejected).
-              </p>
-            </div>
+          {/* Section A: QA/QC Inspection Protocols */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-emerald-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-emerald-500" />
+              <span>{isFa ? 'پروتکل گام‌به‌گام بازرسی‌های کیفی و تست‌های غیرمخرب (QA/QC):' : 'QA/QC & NDT Inspection Protocols:'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۱: بازرسی چشمی جوش (VT) طبق آیین‌نامه AWS D1.1</span>
+                <p className="text-slate-300">
+                  کنترل بعد جوش با گیج کمبریج، عدم وجود بریدگی کناره جوش (Undercut &gt; 0.5mm)، سرریز، تخلخل سطحی یا ترک‌های حرارتی.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'کالیبراسیون و کنترل گشتاور آچارکشی پیچ‌ها (Bolt Torque)' : 'Bolt Tension & Torque Calibrations'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                ثبت تست‌های ترک‌متر، کنترل روش چرخش اضافی مهره (Turn-of-Nut Method) و واشرهای نشانگر مستقیم کشش (DTI) مطابق استاندارد RCSC.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۲: آزمون‌های غیرمخرب التراسونیک (UT) و ذرات مغناطیسی (MT)</span>
+                <p className="text-slate-300">
+                  انجام تست التراسونیک ۱۰۰٪ برای جوش‌های نفوذی بال تیر به ستون و تست ذرات مغناطیسی برای ورق‌های اتصال گیردار توسط بازرس Level II.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'کنترل شاقولی و رواداری‌های نصب سازه (AISC 303 Code of Standard Practice)' : 'Erection Tolerances (AISC 303)'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                جدول کنترل رواداری انحراف مجاز ستون‌ها (H/500)، تراز ارتفاعی طبقات و تطابق هندسه بیس‌پلیت‌ها قبل از تزریق گروت اپوکسی یا سیمانی.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۳: کنترل پیش‌تنیدگی پیچ‌ها به روش چرخش اضافی مهره (RCSC)</span>
+                <p className="text-slate-300">
+                  کالیبراسیون دستگاه اسکمور (Skidmore-Wilhelm)، علامت‌گذاری زاویه مهره و چرخش ۱/۳ یا ۱/۲ دور اضافی طبق مشخصات اتصال اصطکاکی.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۴: ممیزی شاقولی ستون‌ها و رواداری نصب سازه (AISC 303)</span>
+                <p className="text-slate-300">
+                  کنترل دوربین توتال استیشن جهت مهار انحراف محوری ستون‌ها در محدوده مجاز H/500 و حداکثر ۲۵ میلی‌متر تا ارتفاع طبقات.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۵: بازرسی گروت‌ریزی زیر صفحه ستون‌ها و مهره‌های قفل</span>
+                <p className="text-slate-300">
+                  تضمین عدم وجود حفره‌های هوا زیر بیس‌پلیت، مصرف گروت منبسط‌شونده بدون جمع‌شدگی (Non-shrink) و سفت کردن مهره‌های دوبل انکربولت‌ها.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">گام ۶: صدور سرتیفیکیت دیجیتال تحویل موقت اسکلت فلزی</span>
+                <p className="text-slate-300">
+                  ثبت تاییدیه الکترونیکی ناظران دستگاه نظارت، امضای دیجیتال سرپرست کارگاه و بایگانی در پرونده فنی جهت آزادسازی مراحل پرداخت.
+                </p>
+              </div>
             </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-200 text-[11px]">
+            <strong>اپ موبایل بازرسی در کارگاه:</strong> بازرسان می‌توانند بدون نیاز به اینترنت، با گوشی هوشمند فرم‌های بازرسی را پر کرده، عکس‌های تست جوش را پیوست نمایند و به محض اتصال به شبکه، اطلاعات همگام‌سازی شود.
           </div>
         </div>
       );
@@ -1872,38 +2052,70 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 21:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <FileText className="w-5 h-5 text-amber-400" />
-              <span>{isFa ? 'ماژول ERP: صورت‌وضعیت مالی و فاکتور تجمیعی وزنی' : 'ERP Module: Financial Invoicing & Project Billing'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام ماژول ERP صورت‌وضعیت مالی و فاکتور تجمیعی وزنی' : 'Step-by-Step Guide: Financial Invoicing & Progress Billing'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'تولید صورت‌وضعیت‌های کارکرد، اجرت ساخت و متریال بر مبنای تناژ واقعی و تاییدشده QC' : 'Milestone billing, price-per-kg tracking, and cumulative progress invoicing.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'محاسبه بهای تمام‌شده، صورت‌وضعیت قطعی بر اساس تناژ خالص تاییدشده و کسورات قانونی' : 'Weight-based billing, QC-gated milestone approvals, tax/insurance deductions and financial PDF export.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'محاسبه بهای تمام‌شده و صورت‌وضعیت بر اساس وزن خالص (Kg)' : 'Weight-Based Progress Billing'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                محاسبه مستقیم مبلغ قرارداد بر اساس کیلوگرم قطعات ساخته‌شده و تاییدشده در خط تولید؛ تفکیک اجرت برش، مونتاژ، جوشکاری، تمیزکاری و رنگ.
-              </p>
-            </div>
+          {/* Section A: Financial Invoicing Workflow */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-amber-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-amber-500" />
+              <span>{isFa ? 'فرآیند گام‌به‌گام صدور صورت‌وضعیت مالی و فاکتور کارکرد:' : 'Financial Invoicing & Billing Workflow:'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۱. استخراج وزن خالص قطعات (Net MTO) از دیتابیس اتصالات</span>
+                <p className="text-slate-300">
+                  محاسبه وزن دقیق تیرها، ستون‌ها، ورق‌های اتصال، لچکی‌ها و پیچ‌ها بر پایه چگالی استاندارد فولاد ۷۸۵۰ کیلوگرم بر متر مکعب.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'اتصال خودکار صورت‌وضعیت به تاییدیه‌های کنترل کیفی QC' : 'QC-Gated Invoicing Approval'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                هیچ قطعه‌ای پیش از صدور برگه تاییدیه بازرس جوش (QA/QC Pass) در صورت‌وضعیت مالی لحاظ نمی‌گردد تا ادعای مالی بدون کار کیفی منتفی شود.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۲. نرخ‌گذاری تفکیکی آیتم‌های ساخت و مصالح</span>
+                <p className="text-slate-300">
+                  محاسبه بهای خرید فولاد بر اساس وزن، به همراه اجرت تفکیکی برش، مونتاژ، متراژ جوشکاری، رنگ‌آمیزی و قیمت بسته‌های پیچ و مهره.
+                </p>
+              </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-white text-sm mb-1">{isFa ? 'صدور پیش‌فاکتور رسمی و فایل خروجی PDF مالی' : 'Formal Invoices & Financial PDF Exports'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                تولید صورت‌وضعیت با فرمت رسمی دارایی، محاسبه خودکار مالیات بر ارزش افزوده، کسورات بیمه و حسن انجام کار.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۳. اعمال گیت تاییدیه کنترل کیفی (QC-Gated Invoicing)</span>
+                <p className="text-slate-300">
+                  قفل نرم‌افزاری انحصاری: قطعاتی که برگه تاییدیه بازرسی جوش و نصب آن‌ها صادر نشده است، به هیچ عنوان در صورت‌وضعیت وارد نمی‌شوند.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۴. محاسبه خودکار کسورات قانونی و پیش‌پرداخت‌ها</span>
+                <p className="text-slate-300">
+                  کسر خودکار سپرده حسن انجام کار (۱۰٪)، بیمه تأمین اجتماعی ماده ۳۸ (۵٪) و استهلاک پیش‌پرداخت، به علاوه محاسبه مالیات ارزش افزوده.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۵. صدور پیش‌فاکتور و صورت‌وضعیت رسمی با شناسه رهگیری</span>
+                <p className="text-slate-300">
+                  تولید سند مالی رسمی منطبق بر قوانین حسابداری و دارایی همراه با بارکد اختصاصی و جدول ریز مقادیر مصالح (BOM تفصیلی).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۶. تحلیل سودآوری پروژه و کنترل بهای تمام‌شده</span>
+                <p className="text-slate-300">
+                  مقایسه بودجه پیش‌بینی‌شده در مرحله طراحی با هزینه‌های واقعی مصرفی کارخانه و محاسبه حاشیه سود نهایی قرارداد.
+                </p>
+              </div>
             </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px]">
+            <strong>تضمین شفافیت مالی میان کارفرما و پیمانکار:</strong> وجود ریزمحاسبات وزنی متصل به مدل سه‌بعدی و تاییدیه‌های بازرسی، هرگونه اختلاف نظر در خصوص تناژ نهایی و ادعاهای مالی متقابل (Claim) را ریشه‌کن می‌کند.
           </div>
         </div>
       );
@@ -1913,49 +2125,70 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     /* ------------------------------------------------------------- */
     case 22:
       return (
-        <div className="space-y-5 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+        <div className="space-y-4 text-xs leading-relaxed">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Users className="w-5 h-5 text-indigo-400" />
-              <span>{isFa ? 'مدیریت اعضای دفتر فنی و سطوح دسترسی (RBAC)' : 'Team Management & Role-Based Access Control'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام مدیریت اعضای دفتر فنی و سطوح دسترسی (RBAC)' : 'Step-by-Step Guide: Team Management & Role-Based Access Control'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'تخصیص نقش‌های پنج‌گانه سازمانی، دعوت مهندسان همکار و تفکیک صلاحیت‌های بازبینی' : 'Enterprise 5-tier role assignments, invite workflows and permission gating.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'تخصیص نقش‌های ۵ گانه سازمانی، دعوت همکاران، اصل حاکمیت ۴-چشم و ردپای دیجیتال (Audit Trail)' : 'Enterprise 5-tier role hierarchy, cryptographic 4-eyes authorization and immutable audit logs.'}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1">
-              <h4 className="font-bold text-amber-400 text-sm">{isFa ? '۱. مالک دفتر (Owner)' : '1. Owner'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                اختیارات تام سازمانی، مدیریت کل اعضا، حذف پروژه‌ها، صدور مهرهای دیجیتال و دسترسی به تراز مالی کامل کارخانه.
-              </p>
-            </div>
+          {/* Section A: RBAC Architecture & Governance */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-indigo-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-indigo-500" />
+              <span>{isFa ? 'معماری سطوح دسترسی و فرآیند مدیریت اعضای تیم:' : 'Team Hierarchy & RBAC Governance Workflow:'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1">
+                <span className="font-bold text-amber-400 block">۱. مالک دفتر مهندسی (Owner)</span>
+                <p className="text-slate-300">
+                  اختیارات تام سازمانی، مدیریت کل اعضا، حذف پروژه‌ها، صدور مهرهای دیجیتال نهایی و دسترسی به تراز مالی و گزارش‌های ERP کارخانه.
+                </p>
+              </div>
 
-            <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 space-y-1">
-              <h4 className="font-bold text-indigo-400 text-sm">{isFa ? '۲. مدیر سیستم (Admin)' : '2. Admin'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                مدیریت کاربران دفتر فنی، ایجاد پروژه‌ها، تخصیص سمت‌های مهندسی و آرشیو مدارک و نقشه‌ها.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 space-y-1">
+                <span className="font-bold text-indigo-400 block">۲. مدیر سیستم (Admin)</span>
+                <p className="text-slate-300">
+                  مدیریت پروژه‌ها، ارسال دعوت‌نامه‌ها، تنظیم سیستم واحدها و آیین‌نامه‌ها، و آرشیو مدارک و نقشه‌های اجرایی.
+                </p>
+              </div>
 
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1">
-              <h4 className="font-bold text-emerald-400 text-sm">{isFa ? '۳. مهندس کنترل مضاعف (Reviewer)' : '3. Reviewer (4-Eyes)'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                صلاحیت منحصربه‌فرد برای بازبینی محاسبات، راستی‌آزمایی مستقل و صدور مهر تأیید رسمی <strong>APPROVED & SAFE</strong>.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+                <span className="font-bold text-emerald-400 block">۳. مهندس کنترل مضاعف (Reviewer - 4-Eyes)</span>
+                <p className="text-slate-300">
+                  صلاحیت بازبینی مستقل محاسبات، کنترل ضرایب اطمینان، و اعطای مهر تایید نهایی رسمی <strong>APPROVED &amp; SAFE</strong>.
+                </p>
+              </div>
 
-            <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 space-y-1">
-              <h4 className="font-bold text-cyan-400 text-sm">{isFa ? '۴. مهندس محاسب سازه (Engineer)' : '4. Structural Engineer'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                طراحی، مدلسازی، تغییر مقاطع، انجام محاسبات فنی اتصالات و استخراج نقشه‌های کارگاهی.
-              </p>
+              <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 space-y-1">
+                <span className="font-bold text-cyan-400 block">۴. مهندس طراح سازه (Structural Engineer)</span>
+                <p className="text-slate-300">
+                  ورود اطلاعات اتصال، تنظیم بارها از ETABS، تغییر ابعاد ورق و مقاطع، و استخراج کدهای تکلا و شیت‌های اتوکد DXF.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۵. کارشناس نظارت و مهمان (Site Inspector / Viewer)</span>
+                <p className="text-slate-300">
+                  دسترسی فقط‌خواندنی به نقشه‌ها، اسکن بارکدهای کارگاهی، و ثبت فرم‌های بازرسی میدانی و آزمون‌های غیرمخرب جوش.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-white block">۶. ردپای دیجیتال غیرقابل دستکاری (Immutable Audit Trail)</span>
+                <p className="text-slate-300">
+                  ثبت تمامی ویرایش‌های اعمال‌شده با قید نام کاربر، تاریخ، ساعت دقیق و آی‌پی شبکه جهت پیشگیری از خطای انسانی.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700 text-slate-300 text-[11px]">
-            <strong>افزودن و ویرایش آسان:</strong> سرپرست دفتر فنی می‌تواند در هر لحظه با کلیک بر روی «+ افزودن / دعوت عضو جدید»، همکاران خود را دعوت کرده یا سمت، پروانه و اختیارات آن‌ها را در دیالوگ ویرایش تغییر دهد.
+          <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-200 text-[11px]">
+            <strong>پروتکل امنیتی AUTH-02:</strong> طراح پروژه نمی‌تواند شخصاً نقش کنترل‌کننده مضاعف (Reviewer) را برای اتصال خودش ایفا کند؛ سیستم به‌طور خودکار خودتأییدی را مسدود کرده و حضور دو مهندس مجزا را الزام می‌دارد.
           </div>
         </div>
       );
@@ -1966,36 +2199,86 @@ function renderPageContent(pageNum: number, isFa: boolean) {
     case 23:
       return (
         <div className="space-y-4 text-xs leading-relaxed">
-          <div className="border-b border-slate-800 pb-3">
+          <div className="border-b border-slate-800 pb-2.5">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
               <Info className="w-5 h-5 text-amber-400" />
-              <span>{isFa ? 'خطایابی مهندسی، پرسش‌های متداول و الزامات فنی' : 'Troubleshooting, FAQ & Best Practices'}</span>
+              <span>{isFa ? 'راهنمای گام‌به‌گام خطایابی مهندسی، حل DCR > 1.0 و بهترین تجارب' : 'Step-by-Step Guide: Engineering Troubleshooting & Best Practices'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isFa ? 'پاسخ به سوالات فنی رایج مهندسان در خصوص نسبت‌های DCR، تداخلات هندسی و کار آفلاین' : 'Resolving DCR > 1.0, geometry interferences and offline cache synchronization.'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isFa ? 'فلوچارت گام‌به‌گام رفع اضافه تنش در انواع اتصالات، حل بحرانی‌ترین نسبت‌های تنش و کاربری آفلاین' : 'Algorithmic resolution for DCR > 1.0 across bolt shear, prying action, block shear and panel zone.'}
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-amber-400 text-sm mb-0.5">{isFa ? 'س: هنگامی که DCR بیشتر از ۱.۰ می‌شود، چه راهکاری اولویت دارد؟' : 'Q: What is the best strategy when DCR > 1.0?'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                ج: ابتدا در تب نتایج، بخش «کنترل‌های بحرانی» (Governing Check) را بررسی کنید. اگر کنترل مربوط به خمش ورق است، ضخامت ورق را افزایش دهید. اگر مربوط به کشش پیچ‌هاست، قطر پیچ یا تعداد ردیف‌ها را بیشتر کنید.
-              </p>
-            </div>
+          {/* Section A: Step-by-Step Resolution Flowchart */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-amber-400 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-amber-500" />
+              <span>{isFa ? 'فلوچارت گام‌به‌گام حل بحرانی‌ترین نسبت‌های تنش (DCR > 1.0):' : 'Limit State Resolution Flowchart:'}</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-rose-400 block">۱. برش یا کشش پیچ‌ها بحرانی است (Bolt DCR &gt; 1.0)</span>
+                <p className="text-slate-300">
+                  افزایش گرید پیچ (مثلاً از A325 به A490 یا ۸.۸ به ۱۰.۹)، یا افزایش قطر پیچ از ۲۰ به ۲۴ میلی‌متر، یا افزودن یک ردیف پیچ اضافی.
+                </p>
+              </div>
 
-            <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-amber-400 text-sm mb-0.5">{isFa ? 'س: آیا بدون اتصال به اینترنت می‌توان از نرم‌افزار استفاده کرد؟' : 'Q: Can Xvira be used fully offline?'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                ج: بله! تمامی محاسبات، موتور گرافیکی سه‌بعدی و خروجی DXF مستقیماً در مرورگر شما با وب‌اسمبلی و جاوااسکریپت اجرا می‌شوند. اتصال اینترنت صرفاً برای همگام‌سازی ابری با دیتابیس Neon مورد نیاز است.
-              </p>
-            </div>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-rose-400 block">۲. اثر اهرمی و خمش ورق حاکم است (Prying Action DCR &gt; 1.0)</span>
+                <p className="text-slate-300">
+                  افزایش ضخامت ورق اتصال فلنجی، یا کاهش فاصله مرکز سوراخ تا ریشه مقطع تیر (فاصله b) جهت کاهش بازوی لنگر اهرمی.
+                </p>
+              </div>
 
-            <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/80">
-              <h4 className="font-bold text-amber-400 text-sm mb-0.5">{isFa ? 'س: چرا خودتأییدی مهندسی (Self-Approval) مسدود است؟' : 'Q: Why is self-approval strictly blocked?'}</h4>
-              <p className="text-slate-300 text-[11px]">
-                ج: بر اساس قفل امنیتی AUTH-02 و استانداردهای بازرسی سازه، تأیید رسمی اتصال مستلزم بررسی دو نفره (طراح + بازبین مستقل) است تا خطاهای سهوی محاسباتی جان انسان‌ها را به خطر نیندازد.
-              </p>
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-rose-400 block">۳. برش قالبی جان تیر رخ داده است (Block Shear DCR &gt; 1.0)</span>
+                <p className="text-slate-300">
+                  افزایش فاصله آزاد لبه انتهایی تیر (End Distance Le) یا افزایش فاصله مرکز به مرکز پیچ‌ها (Bolt Pitch s).
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-rose-400 block">۴. برش چشمه اتصال ستون بحرانی است (Panel Zone DCR &gt; 1.0)</span>
+                <p className="text-slate-300">
+                  فعال‌سازی ورق دوبل جان ستون (Doubler Plate) در تب جزئیات اتصال جهت تامین ظرفیت برشی چشمه طبق آیین‌نامه AISC J10.6.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-rose-400 block">۵. خمش بال ستون یا تسلیم موضعی جان (Continuity Check)</span>
+                <p className="text-slate-300">
+                  افزودن ورق‌های پیوستگی افقی (Continuity Plates / Stiffeners) هم‌تراز با بال‌های تیر در دو سمت جان ستون.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/80 space-y-1">
+                <span className="font-bold text-rose-400 block">۶. تنش لهیدگی بتن زیر بیس‌پلیت حاکم است (Concrete Bearing)</span>
+                <p className="text-slate-300">
+                  افزایش طول و عرض صفحه ستون (B x N) جهت گسترش سطح توزیع بار، یا افزایش رده مقاومتی بتن فونداسیون (f'c).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <h3 className="font-bold text-slate-200 text-xs uppercase tracking-wide flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-amber-400" />
+              <span>{isFa ? 'پرسش‌های متداول مهندسی (FAQs):' : 'Frequently Asked Questions:'}</span>
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-800/40 border border-slate-700/70">
+                <span className="font-bold text-amber-400 block mb-0.5">{isFa ? 'کاربری کاملاً آفلاین:' : 'Fully Offline Usage:'}</span>
+                <p className="text-slate-300">
+                  تمام محاسبات و رندرهای سه‌بعدی مستقیماً در مرورگر با WebGL انجام می‌شود؛ در صورت قطع شبکه، هیچ خللی در کاربری ایجاد نمی‌گردد.
+                </p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-800/40 border border-slate-700/70">
+                <span className="font-bold text-amber-400 block mb-0.5">{isFa ? 'انتقال پروژه‌ها به همکاران:' : 'Project Sharing:'}</span>
+                <p className="text-slate-300">
+                  ذخیره پروژه در قالب فایل استاندارد <code>.xvira</code> یا همگام‌سازی خودکار ابری به کاربران امکان باز کردن مستقیم در هر سیستمی را می‌دهد.
+                </p>
+              </div>
             </div>
           </div>
         </div>
