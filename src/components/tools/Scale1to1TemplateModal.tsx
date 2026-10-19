@@ -20,6 +20,7 @@ import {
 import { CalcInput, Language } from '../../types';
 import { useProjectConnectionsStore, ProjectConnection } from '../../core/store/projectConnectionsStore';
 import { useAppStore } from '../../store';
+import { SectionHelpButton } from '../common/SectionHelpButton';
 
 export interface PrintablePart {
   id: string;
@@ -582,6 +583,7 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <SectionHelpButton sectionKey="tekla_cad" lang={lang} variant="pill" />
             <button
               onClick={handlePrint}
               className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"

@@ -5,6 +5,7 @@ import {
   Trash2, CornerDownLeft, Sparkles, Scale, Info, Layers, ChevronDown
 } from 'lucide-react';
 import { Language } from '../../types';
+import { SectionHelpButton } from '../common/SectionHelpButton';
 
 interface EngineeringCalculatorModalProps {
   isOpen: boolean;
@@ -636,14 +637,21 @@ export function EngineeringCalculatorModal({
             </div>
           </div>
 
-          {/* Close Button */}
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700/80 transition-colors cursor-pointer"
-            title={lang === 'fa' ? 'بستن (ESC)' : 'Close (ESC)'}
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {/* Actions & Close */}
+          <div className="flex items-center gap-2">
+            <SectionHelpButton 
+              sectionKey={activeTab === 'calc' ? 'step3_loads' : activeTab === 'units' ? 'step1_connection_type' : 'step2_profiles'} 
+              lang={lang} 
+              variant="pill" 
+            />
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700/80 transition-colors cursor-pointer"
+              title={lang === 'fa' ? 'بستن (ESC)' : 'Close (ESC)'}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* ========================================================= */}

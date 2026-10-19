@@ -19,6 +19,39 @@ export interface SheetComposerOptions {
   lang?: Language;
 }
 
+export interface SheetLayoutDetailCell {
+  idx: number;
+  connectionId: string;
+  connMark: string;
+  connName: string;
+  connType: string;
+  colName: string;
+  beamName?: string;
+  dcr: number;
+  status: string;
+  cadX: number;
+  cadY: number;
+  width: number;
+  height: number;
+}
+
+export interface ComposedSheetData {
+  sheetW: number;
+  sheetH: number;
+  paperWidthMm: number;
+  paperHeightMm: number;
+  scaleMult: number;
+  paperName: string;
+  cols: number;
+  rows: number;
+  dxfString: string;
+  svgString: string;
+  detailCells: SheetLayoutDetailCell[];
+  titleBlock: { x: number; y: number; w: number; h: number };
+  mtoTable?: { x: number; y: number; w: number; h: number };
+  texts: DxfTextEntry[];
+}
+
 export const SHEET_SIZES: Record<SheetSize, { width: number; height: number; name: string; desc: string }> = {
   'A1': { width: 841, height: 594, name: 'A1 (841 × 594 mm)', desc: 'استاندارد مرسوم نقشه‌های سازه فولادی' },
   'A2': { width: 594, height: 420, name: 'A2 (594 × 420 mm)', desc: 'شیت کارگاهی فشرده' },
@@ -417,8 +450,8 @@ export function generateConnectionDetailModel(
   };
 }
 
-// Master function to compose full multi-joint CAD sheet
-export function composeDXFSheet(options: SheetComposerOptions): string {
+// Master function to compose full multi-joint CAD sheet data (models, texts, layout, DXF & SVG)
+export function composeSheetData(options: SheetComposerOptions): ComposedSheetData {
   const {
     sheetSize,
     scale,
@@ -448,6 +481,7 @@ export function composeDXFSheet(options: SheetComposerOptions): string {
 
   const sheetModels: makerjs.IModelMap = {};
   const allTexts: DxfTextEntry[] = [];
+  const detailCells: SheetLayoutDetailCell[] = [];
 
   // =========================================================================
   // 1. SHEET BORDER & DRAWING FRAME
@@ -740,6 +774,22 @@ export function composeDXFSheet(options: SheetComposerOptions): string {
       height: textScale * 0.85,
       layer: '05_DETAIL_BOX'
     });
+
+    detailCells.push({
+      idx: idx + 1,
+      connectionId: conn.id,
+      connMark: conn.mark || `CON-${String(idx + 1).padStart(2, '0')}`,
+      connName: conn.name,
+      connType: conn.type,
+      colName: conn.columnProfileName || 'Column',
+      beamName: conn.beamProfileName,
+      dcr: conn.dcrMax || 0.5,
+      status: conn.status || 'PASS',
+      cadX: cellMinX,
+      cadY: effectiveMinY,
+      width: cellW,
+      height: boxH
+    });
   });
 
   // =========================================================================
@@ -763,5 +813,42 @@ export function composeDXFSheet(options: SheetComposerOptions): string {
     rawDxf = rawDxf.slice(0, endSecIndex) + textDxfSection + rawDxf.slice(endSecIndex);
   }
 
-  return injectStandardDxfTables(rawDxf);
+  const finalDxf = injectStandardDxfTables(rawDxf);
+
+  // Generate SVG representation of drawing entities
+  let svgString = '';
+  try {
+    svgString = makerjs.exporter.toSVG(masterDoc, {
+      useSvgPathOnly: false
+    });
+  } catch (err) {
+    console.warn('SVG generation warning:', err);
+  }
+
+  return {
+    sheetW,
+    sheetH,
+    paperWidthMm: paper.width,
+    paperHeightMm: paper.height,
+    scaleMult,
+    paperName: paper.name,
+    cols,
+    rows,
+    dxfString: finalDxf,
+    svgString,
+    detailCells,
+    titleBlock: { x: tbX, y: tbY, w: tbW, h: tbH },
+    mtoTable: totalMTO ? { x: tbX, y: tbY + tbH + 10 * scaleMult, w: tbW, h: 70 * scaleMult } : undefined,
+    texts: allTexts
+  };
+}
+
+// Master function to compose DXF sheet string (backward compatible with all callers & test runners)
+export function composeDXFSheet(options: SheetComposerOptions): string {
+  return composeSheetData(options).dxfString;
+}
+
+// Master function to compose SVG sheet data for live canvas preview
+export function composeSheetSVG(options: SheetComposerOptions): ComposedSheetData {
+  return composeSheetData(options);
 }
