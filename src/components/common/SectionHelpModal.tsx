@@ -15,6 +15,7 @@ export type HelpSectionKey =
   | 'results_dcr'
   | 'fea_stress'
   | 'tekla_cad'
+  | 'calc_report'
   | 'digital_stamp'
   | 'erp_fabrication'
   | 'site_inspection'
@@ -275,6 +276,40 @@ export const HELP_SECTIONS: Record<HelpSectionKey, HelpSectionData> = {
     tipsEn: [
       'DXF files are exported at precise 1:1 true scale and can be imported directly into CNC nesting software.',
       'Tekla macro creates native model objects with unique part numbers and weld attributes.'
+    ]
+  },
+  calc_report: {
+    titleFa: 'راهنمای صدور دفترچه محاسبات فنی و PDF',
+    titleEn: 'Engineering Calculation Report & PDF Export Guide',
+    codeStandard: 'AISC 360-16 / AISC 358-16 / AISC 341-16 / مبحث ۱۰ مقررات ملی',
+    catalogPage: 17,
+    summaryFa: 'صدور دفترچه محاسبات فنی جامع مهندسی با شفافیت فرمولاسیون ریاضی و ارقام جایگذاری‌شده، جدول مشخصات Title Block، مهر تایید دیجیتال ۴-چشم و کیوآرکد استعلام آنلاین.',
+    summaryEn: 'Exporting comprehensive engineering calculation reports with step-by-step mathematical LaTeX transparency, formal title block, 4-eye digital verification stamp, and scannable inspection QR code.',
+    stepsFa: [
+      '۱. انتخاب اتصال یا کل پروژه: با دکمه‌های «دفترچه این اتصال» یا «دفترچه کل پروژه» محدوده گزارش را تعیین کنید.',
+      '۲. مشخصات سربرگ: با کلیک روی «مشخصات سربرگ» نام پروژه، کارفرما، شماره پرونده، نام مهندس طراح و محاسب کنترل مضاعف را تنظیم نمایید.',
+      '۳. چاپ و دانلود PDF: با کلیک روی دکمه «دانلود PDF» دفترچه را در قطع استاندارد A4 با صفحه‌بندی بدون شکستگی المان‌ها ذخیره یا پرینت نمایید.'
+    ],
+    stepsEn: [
+      '1. Select Scope: Toggle between "Single Joint" or "Full Project Dossier" to define the report range.',
+      '2. Title Block Setup: Click "Header Info" to configure client, project name, license number, and 4-eyes reviewer credentials.',
+      '3. Print / Save PDF: Click "Download Joint PDF" or "Download Full Project Dossier" to generate high-fidelity, page-break optimized A4 documentation.'
+    ],
+    limitStatesFa: [
+      'شفافیت کامل فرمولاسیون: نمایش فرمول پایه، اعداد جایگذاری‌شده و نتیجه محاسباتی به همراه بند آیین‌نامه مربوطه',
+      'جدول مشخصات و امضای ۴-چشم: مشخصات مهندس طراح، مهندس کنترل مضاعف و مهر اصالت SHA-256'
+    ],
+    limitStatesEn: [
+      'Mathematical transparency: standard algebraic equation, numeric substitution, and evaluated capacity with code references',
+      'Four-Eyes Principle: independent designer and checker credentials with cryptographic SHA-256 tamper-evident seal'
+    ],
+    tipsFa: [
+      'کیوآرکد تعبیه‌شده در بالای دفترچه به مهندس ناظر در کارگاه اجازه می‌دهد با گوشی تلفن، زنده مشخصات قطعات و مدل سه‌بعدی را بررسی کند.',
+      'در حالت «دفترچه کل پروژه»، تمامی اتصالات همراه با فهرست مطالب (TOC) و شیت تجمیعی متریال (MTO Schedule) در یک فایل یکپارچه خروجی گرفته می‌شوند.'
+    ],
+    tipsEn: [
+      'Embedded QR code allows site inspectors to scan and verify live part dimensions and 3D geometry instantly.',
+      'In Full Project Dossier mode, all building connections are sequentially assembled with Table of Contents and full MTO.'
     ]
   },
   digital_stamp: {

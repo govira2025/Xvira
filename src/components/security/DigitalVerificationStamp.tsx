@@ -21,6 +21,7 @@ import {
   Lock, 
   Award
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { ProjectMetadata, CalcResult, Language, EngineeringWorkflowState } from '../../types';
 import { generateDigitalVerificationStamp, DigitalStampData } from '../../core/security/digitalStamp';
 
@@ -182,11 +183,15 @@ export const DigitalVerificationStamp: React.FC<DigitalVerificationStampProps> =
           {/* QR Code Online Verification Box */}
           {showQr && (
             <div className="border border-slate-300 bg-white rounded-xl p-2.5 flex items-center gap-3">
-              <img 
-                src={qrSvgUrl} 
-                alt="QR Verification" 
-                className="w-12 h-12 rounded border border-slate-200 shrink-0" 
-              />
+              <div className="p-1 bg-white rounded border border-slate-200 shrink-0">
+                <QRCodeSVG
+                  value={stampData.verificationUrl}
+                  size={48}
+                  level="M"
+                  fgColor="#0f172a"
+                  bgColor="#ffffff"
+                />
+              </div>
               <div className="text-[9px] text-slate-500 leading-tight">
                 <span className="font-bold text-slate-800 block mb-0.5">
                   {isFa ? 'استعلام برخط اصالت محاسبات' : 'Online Verification'}

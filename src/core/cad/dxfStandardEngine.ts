@@ -82,6 +82,13 @@ export const STANDARD_LAYERS: Record<string, DxfLayerDef> = {
     lineType: 'CONTINUOUS',
     lineWeight: 25, // 0.25 mm
     description: 'Text annotations, member callouts, leaders, and MTO schedule'
+  },
+  STEEL_BOM_TABLE: {
+    name: 'STEEL_BOM_TABLE',
+    color: 4, // Cyan
+    lineType: 'CONTINUOUS',
+    lineWeight: 25, // 0.25 mm
+    description: 'Bill of Materials schedule, part marks, and table grid lines'
   }
 };
 
@@ -468,7 +475,9 @@ export function injectStandardDxfTables(rawDxf: string): string {
     .replace(/8\n05_TEXT/g, '8\nSTEEL_TEXTS')
     .replace(/8\n05_TITLEBLOCK/g, '8\nSTEEL_TEXTS')
     .replace(/8\n05_BORDER/g, '8\nSTEEL_PROFILES')
-    .replace(/8\n05_DETAIL_BOX/g, '8\nSTEEL_DIMS');
+    .replace(/8\n05_DETAIL_BOX/g, '8\nSTEEL_DIMS')
+    .replace(/8\n06_BOM_TABLE/g, '8\nSTEEL_BOM_TABLE')
+    .replace(/8\n06_CENTERLINES/g, '8\nSTEEL_CENTERLINES');
 
   // 2. Build standard header and tables
   const headerAndTables = [
@@ -1332,57 +1341,270 @@ function drawMomentConnectionFullDxf(
   const beam = input.beamProfile || { h: 360, b: 170, tw: 8.0, tf: 12.7, name: 'IPE 360' };
 
   const colH = col.h || 300;
-  const beamH = beam.h || 360;
-  const beamTf = beam.tf || 12.7;
+  const colB = col.b || 300;
+  const colTw = col.tw || 12;
+  const colTf = col.tf || 15;
 
-  // VIEW 1: ELEVATION
+  const beamH = beam.h || 360;
+  const beamB = beam.b || 170;
+  const beamTf = beam.tf || 12.7;
+  const beamTw = beam.tw || 8.0;
+
+  const momType = input.momentConnectionType || (input as any).momentType || 'RBS';
+  const isRBS = momType === 'RBS' || input.connectionFamily === 'rbs';
+  const isEndPlate = momType === 'EndPlate' || input.connectionFamily === 'end_plate' || input.connectionFamily === 'bolted_end_plate';
+  const isBFP = momType === 'BFP' || input.connectionFamily === 'bfp';
+  const isWUFW = momType === 'WUF-W' || input.connectionFamily === 'wuf_w';
+
+  // =========================================================================
+  // VIEW 1: ELEVATION VIEW (Centered at (0, 0))
+  // =========================================================================
+  const colLeftX = -colH / 2;
   const colFaceX = colH / 2;
-  doc.addLine('STEEL_PROFILES', -colH / 2, -350, -colH / 2, 350);
-  doc.addLine('STEEL_PROFILES', colFaceX, -350, colFaceX, 350);
-  doc.addLine('STEEL_CENTERLINES', 0, -380, 0, 380);
+  const colTopY = 380;
+  const colBotY = -380;
+
+  // Column outline & centerlines
+  doc.addLine('STEEL_PROFILES', colLeftX, colBotY, colLeftX, colTopY);
+  doc.addLine('STEEL_PROFILES', colFaceX, colBotY, colFaceX, colTopY);
+  doc.addLine('STEEL_PROFILES', colLeftX + colTf, colBotY, colLeftX + colTf, colTopY);
+  doc.addLine('STEEL_PROFILES', colFaceX - colTf, colBotY, colFaceX - colTf, colTopY);
+  doc.addLine('STEEL_CENTERLINES', 0, colBotY - 30, 0, colTopY + 30);
 
   // Beam outline
-  const beamStartX = colFaceX + 10;
-  const beamEndX = beamStartX + 500;
-  doc.addLine('STEEL_PROFILES', beamStartX, beamH / 2, beamEndX, beamH / 2);
-  doc.addLine('STEEL_PROFILES', beamStartX, -beamH / 2, beamEndX, -beamH / 2);
-  doc.addLine('STEEL_PROFILES', beamStartX, -beamH / 2, beamStartX, beamH / 2);
+  const beamClearance = isEndPlate ? (Number(input.endPlateThickness) || 25) : 0;
+  const beamStartX = colFaceX + beamClearance;
+  const beamLength = 550;
+  const beamEndX = beamStartX + beamLength;
+  const beamTopY = beamH / 2;
+  const beamBotY = -beamH / 2;
 
-  // Continuity Plates inside Column
-  doc.addRectangle('STEEL_PLATES', -colH / 2 + 15, beamH / 2 - 15, colH - 30, 20);
-  doc.addRectangle('STEEL_PLATES', -colH / 2 + 15, -beamH / 2 - 5, colH - 30, 20);
+  // Continuity Plates inside Column Web aligned with beam flanges
+  const cpThk = Math.max(12, Math.round(beamTf));
+  const cpWidth = colH - 2 * colTf;
+  doc.addRectangle('STEEL_PLATES', colLeftX + colTf, beamTopY - cpThk, cpWidth, cpThk);
+  doc.addRectangle('STEEL_PLATES', colLeftX + colTf, beamBotY, cpWidth, cpThk);
 
-  // Flange plates or CJP welds
-  doc.addRectangle('STEEL_PLATES', colFaceX, beamH / 2, 220, 16);
-  doc.addRectangle('STEEL_PLATES', colFaceX, -beamH / 2 - 16, 220, 16);
+  // Column Web Doubler Plate if required
+  if (input.hasWebDoubler || input.webDoublerThickness) {
+    const dpThk = Number(input.webDoublerThickness) || 12;
+    const dpH = beamH + 60;
+    doc.addRectangle('STEEL_PLATES', colLeftX + colTf + 5, -dpH / 2, cpWidth - 10, dpH);
+    doc.addText('STEEL_TEXTS', 0, 0, 2.8, `WEB DOUBLER PL ${dpThk}mm`, 'CENTER');
+  }
 
-  // Web Shear Tab
-  doc.addRectangle('STEEL_PLATES', beamStartX + 5, -beamH / 2 + 50, 90, beamH - 100);
+  if (isRBS) {
+    // -------------------------------------------------------------
+    // RBS DOG-BONE GEOMETRY (AISC 358-16 Ch. 5)
+    // -------------------------------------------------------------
+    const rbsA = Number(input.rbsA) || Math.round(0.6 * beamB);
+    const rbsB = Number(input.rbsB) || Math.round(0.75 * beamH);
+    const rbsC = Number(input.rbsC) || Math.round(0.2 * beamB);
 
-  doc.addDimension(colFaceX, beamH / 2, colFaceX, -beamH / 2, -40, 'VERT', `d=${beamH}`);
-  doc.addText('STEEL_TEXTS', 120, -320, 3.5, 'VIEW 1: ELEVATION VIEW (SCALE 1:1)', 'CENTER');
+    const cutStartX = beamStartX + rbsA;
+    const cutEndX = cutStartX + rbsB;
+    const cutMidX = cutStartX + rbsB / 2;
 
-  // VIEW 2: PLAN
+    // Beam flange lines with cutouts
+    doc.addLine('STEEL_PROFILES', beamStartX, beamTopY, cutStartX, beamTopY);
+    doc.addLine('STEEL_PROFILES', cutStartX, beamTopY, cutMidX, beamTopY - rbsC);
+    doc.addLine('STEEL_PROFILES', cutMidX, beamTopY - rbsC, cutEndX, beamTopY);
+    doc.addLine('STEEL_PROFILES', cutEndX, beamTopY, beamEndX, beamTopY);
+
+    doc.addLine('STEEL_PROFILES', beamStartX, beamBotY, cutStartX, beamBotY);
+    doc.addLine('STEEL_PROFILES', cutStartX, beamBotY, cutMidX, beamBotY + rbsC);
+    doc.addLine('STEEL_PROFILES', cutMidX, beamBotY + rbsC, cutEndX, beamBotY);
+    doc.addLine('STEEL_PROFILES', cutEndX, beamBotY, beamEndX, beamBotY);
+
+    // Flange inner lines & web
+    doc.addLine('STEEL_PROFILES', beamStartX + 30, beamTopY - beamTf, beamEndX, beamTopY - beamTf);
+    doc.addLine('STEEL_PROFILES', beamStartX + 30, beamBotY + beamTf, beamEndX, beamBotY + beamTf);
+    doc.addLine('STEEL_PROFILES', beamEndX, beamBotY, beamEndX, beamTopY);
+
+    // Plastic Hinge Centerline
+    doc.addLine('STEEL_CENTERLINES', cutMidX, beamBotY - 40, cutMidX, beamTopY + 40);
+    doc.addText('STEEL_TEXTS', cutMidX, beamTopY + 45, 2.5, 'PLASTIC HINGE (Mpr)', 'CENTER');
+
+    // Flange CJP Groove Welds at column face
+    doc.addRectangle('STEEL_WELDS', colFaceX, beamTopY - beamTf, 10, beamTf);
+    doc.addRectangle('STEEL_WELDS', colFaceX, beamBotY, 10, beamTf);
+
+    // Weld access holes (AWS D1.1 rat holes)
+    doc.addLine('STEEL_PROFILES', beamStartX, beamTopY - beamTf, beamStartX + 25, beamTopY - beamTf - 20);
+    doc.addLine('STEEL_PROFILES', beamStartX + 25, beamTopY - beamTf - 20, beamStartX + 35, beamTopY - beamTf);
+    doc.addLine('STEEL_PROFILES', beamStartX, beamBotY + beamTf, beamStartX + 25, beamBotY + beamTf + 20);
+    doc.addLine('STEEL_PROFILES', beamStartX + 25, beamBotY + beamTf + 20, beamStartX + 35, beamBotY + beamTf);
+
+    // Web Shear Tab
+    const tabThk = Math.max(10, Math.round(beamTw * 1.25));
+    const tabH = Math.max(180, Math.round(beamH - 2 * beamTf - 50));
+    const tabW = 110;
+    const tabTopY = tabH / 2;
+    const tabBotY = -tabH / 2;
+    doc.addRectangle('STEEL_PLATES', colFaceX, tabBotY, tabW, tabH);
+
+    // Shear Tab Bolts
+    const bRows = Math.max(2, Number((input as any).boltRows || (input as any).webBoltRows) || 3);
+    const bCols = Math.max(1, Number((input as any).boltCols || (input as any).webBoltCols) || 1);
+    const bSpacing = Number((input as any).boltSpacing || (input as any).webBoltSpacing) || 75;
+    const bEdge = (tabH - (bRows - 1) * bSpacing) / 2;
+    const boltDia = Number((input as any).boltDiameter || (input as any).webBoltDiameter) || 20;
+
+    for (let r = 0; r < bRows; r++) {
+      for (let c = 0; c < bCols; c++) {
+        const bx = colFaceX + 50 + c * 60;
+        const by = tabTopY - bEdge - r * bSpacing;
+        doc.addCircle('STEEL_BOLTS', bx, by, boltDia / 2);
+        doc.addLine('STEEL_CENTERLINES', bx - 8, by, bx + 8, by);
+        doc.addLine('STEEL_CENTERLINES', bx, by - 8, bx, by + 8);
+      }
+    }
+
+    // Dimensions for RBS
+    doc.addDimension(beamStartX, beamTopY, cutStartX, beamTopY, 35, 'HORIZ', `a=${rbsA}`);
+    doc.addDimension(cutStartX, beamTopY, cutEndX, beamTopY, 35, 'HORIZ', `b=${rbsB}`);
+    doc.addDimension(colFaceX, beamTopY, colFaceX, beamBotY, -40, 'VERT', `db=${beamH}`);
+    doc.addDimension(beamStartX, beamBotY - 30, cutMidX, beamBotY - 30, -20, 'HORIZ', `Sh=${rbsA + Math.round(rbsB / 2)}`);
+    doc.addDimension(colLeftX, colTopY + 20, colFaceX, colTopY + 20, 20, 'HORIZ', `dc=${colH}`);
+
+    doc.addText('STEEL_TEXTS', cutMidX, beamTopY + 20, 2.5, `CUT: c=${rbsC}mm`, 'CENTER');
+    doc.addText('STEEL_TEXTS', colFaceX + 15, beamTopY + 12, 2.5, 'CJP GROOVE WELD (AWS D1.1)');
+    doc.addText('STEEL_TEXTS', 120, -320, 3.5, 'VIEW 1: RBS MOMENT CONNECTION ELEVATION (SCALE 1:1)', 'CENTER');
+
+  } else if (isEndPlate) {
+    // -------------------------------------------------------------
+    // EXTENDED BOLTED END-PLATE (AISC 358-16 Ch. 6)
+    // -------------------------------------------------------------
+    const epW = Number((input as any).endPlateWidth) || beamB + 40;
+    const epH = Number((input as any).endPlateLength || (input as any).endPlateHeight || (input as any).webPlateLength) || beamH + 160;
+    const epTp = Number((input as any).endPlateThickness) || 25;
+    const epTopY = epH / 2;
+    const epBotY = -epH / 2;
+
+    // End plate outline
+    doc.addRectangle('STEEL_PLATES', colFaceX, epBotY, epTp, epH);
+
+    // Beam outline
+    doc.addLine('STEEL_PROFILES', beamStartX, beamTopY, beamEndX, beamTopY);
+    doc.addLine('STEEL_PROFILES', beamStartX, beamBotY, beamEndX, beamBotY);
+    doc.addLine('STEEL_PROFILES', beamStartX, beamTopY - beamTf, beamEndX, beamTopY - beamTf);
+    doc.addLine('STEEL_PROFILES', beamStartX, beamBotY + beamTf, beamEndX, beamBotY + beamTf);
+    doc.addLine('STEEL_PROFILES', beamEndX, beamBotY, beamEndX, beamTopY);
+
+    // Tension Bolts above and below flange
+    const boltDia = Number((input as any).boltDiameter || (input as any).webBoltDiameter) || 24;
+    const boltYPositions = [
+      beamTopY + 45,
+      beamTopY - 45,
+      beamBotY + 45,
+      beamBotY - 45
+    ];
+    boltYPositions.forEach(by => {
+      const bx = colFaceX + epTp / 2;
+      doc.addCircle('STEEL_BOLTS', bx, by, boltDia / 2);
+      doc.addLine('STEEL_CENTERLINES', bx - 10, by, bx + 10, by);
+    });
+
+    // Dimensions for End-Plate
+    doc.addDimension(colFaceX + epTp, epTopY, colFaceX + epTp, epBotY, 35, 'VERT', `Hep=${epH}`);
+    doc.addDimension(colFaceX, epTopY + 15, colFaceX + epTp, epTopY + 15, 15, 'HORIZ', `tp=${epTp}`);
+    doc.addDimension(beamStartX, beamTopY, beamStartX, beamBotY, -35, 'VERT', `db=${beamH}`);
+
+    doc.addText('STEEL_TEXTS', 120, -320, 3.5, 'VIEW 1: BOLTED END-PLATE MOMENT ELEVATION (SCALE 1:1)', 'CENTER');
+
+  } else {
+    // -------------------------------------------------------------
+    // BOLTED FLANGE PLATE (BFP) OR WUF-W
+    // -------------------------------------------------------------
+    doc.addLine('STEEL_PROFILES', beamStartX, beamTopY, beamEndX, beamTopY);
+    doc.addLine('STEEL_PROFILES', beamStartX, beamBotY, beamEndX, beamBotY);
+    doc.addLine('STEEL_PROFILES', beamStartX, beamTopY - beamTf, beamEndX, beamTopY - beamTf);
+    doc.addLine('STEEL_PROFILES', beamStartX, beamBotY + beamTf, beamEndX, beamBotY + beamTf);
+    doc.addLine('STEEL_PROFILES', beamEndX, beamBotY, beamEndX, beamTopY);
+
+    if (isBFP) {
+      // Top and bottom flange splice plates
+      const fpLen = 350;
+      const fpThk = 16;
+      doc.addRectangle('STEEL_PLATES', colFaceX, beamTopY, fpLen, fpThk);
+      doc.addRectangle('STEEL_PLATES', colFaceX, beamBotY - fpThk, fpLen, fpThk);
+
+      // Flange bolts
+      for (let i = 0; i < 4; i++) {
+        const bx = colFaceX + 90 + i * 70;
+        doc.addCircle('STEEL_BOLTS', bx, beamTopY + fpThk / 2, 10);
+        doc.addCircle('STEEL_BOLTS', bx, beamBotY - fpThk / 2, 10);
+      }
+      doc.addDimension(colFaceX, beamTopY + fpThk + 15, colFaceX + fpLen, beamTopY + fpThk + 15, 20, 'HORIZ', `Lp=${fpLen}`);
+    } else {
+      // WUF-W: CJP Flange Welds
+      doc.addRectangle('STEEL_WELDS', colFaceX, beamTopY - beamTf, 10, beamTf);
+      doc.addRectangle('STEEL_WELDS', colFaceX, beamBotY, 10, beamTf);
+    }
+
+    // Web Shear Tab
+    doc.addRectangle('STEEL_PLATES', colFaceX, -beamH / 2 + 50, 90, beamH - 100);
+    doc.addDimension(colFaceX, beamH / 2, colFaceX, -beamH / 2, -40, 'VERT', `db=${beamH}`);
+    doc.addText('STEEL_TEXTS', 120, -320, 3.5, `VIEW 1: ${momType} MOMENT CONNECTION ELEVATION (SCALE 1:1)`, 'CENTER');
+  }
+
+  // =========================================================================
+  // VIEW 2: PLAN VIEW (Offset at (-560, 0))
+  // =========================================================================
   const planX = -560;
-  doc.addRectangle('STEEL_PROFILES', planX - colH / 2, -colH / 2, colH, colH);
-  doc.addText('STEEL_TEXTS', planX, -240, 3.5, 'VIEW 2: PLAN VIEW (SCALE 1:1)', 'CENTER');
+  const planY = 0;
+  doc.addRectangle('STEEL_PROFILES', planX - colH / 2, planY - colB / 2, colH, colB);
+  doc.addLine('STEEL_PROFILES', planX - colH / 2 + colTf, planY - colB / 2, planX - colH / 2 + colTf, planY + colB / 2);
+  doc.addLine('STEEL_PROFILES', planX + colH / 2 - colTf, planY - colB / 2, planX + colH / 2 - colTf, planY + colB / 2);
+  doc.addLine('STEEL_PROFILES', planX - colH / 2 + colTf, planY - colTw / 2, planX + colH / 2 - colTf, planY - colTw / 2);
+  doc.addLine('STEEL_PROFILES', planX - colH / 2 + colTf, planY + colTw / 2, planX + colH / 2 - colTf, planY + colTw / 2);
 
-  // VIEW 3: MTO TABLE
+  // Beam Flange extending from column face
+  const beamPlanStartX = planX + colH / 2;
+  const beamPlanEndX = beamPlanStartX + 420;
+  doc.addLine('STEEL_PROFILES', beamPlanStartX, planY - beamB / 2, beamPlanEndX, planY - beamB / 2);
+  doc.addLine('STEEL_PROFILES', beamPlanStartX, planY + beamB / 2, beamPlanEndX, planY + beamB / 2);
+  doc.addLine('STEEL_PROFILES', beamPlanEndX, planY - beamB / 2, beamPlanEndX, planY + beamB / 2);
+
+  if (isRBS) {
+    const rbsA = Number(input.rbsA) || Math.round(0.6 * beamB);
+    const rbsB = Number(input.rbsB) || Math.round(0.75 * beamH);
+    const rbsC = Number(input.rbsC) || Math.round(0.2 * beamB);
+    const cutStartX = beamPlanStartX + rbsA;
+    const cutEndX = cutStartX + rbsB;
+    const cutMidX = cutStartX + rbsB / 2;
+
+    // Both side cuts seen in plan!
+    doc.addLine('STEEL_PROFILES', cutStartX, planY + beamB / 2, cutMidX, planY + beamB / 2 - rbsC);
+    doc.addLine('STEEL_PROFILES', cutMidX, planY + beamB / 2 - rbsC, cutEndX, planY + beamB / 2);
+    doc.addLine('STEEL_PROFILES', cutStartX, planY - beamB / 2, cutMidX, planY - beamB / 2 + rbsC);
+    doc.addLine('STEEL_PROFILES', cutMidX, planY - beamB / 2 + rbsC, cutEndX, planY - beamB / 2);
+  }
+
+  doc.addDimension(planX - colH / 2, planY + colB / 2 + 25, planX + colH / 2, planY + colB / 2 + 25, 20, 'HORIZ', `dc=${colH}`);
+  doc.addDimension(beamPlanStartX, planY + beamB / 2 + 25, beamPlanStartX, planY - beamB / 2 - 25, -30, 'VERT', `bf=${beamB}`);
+  doc.addText('STEEL_TEXTS', planX, planY - colB / 2 - 40, 3.5, 'VIEW 2: PLAN VIEW (SCALE 1:1)', 'CENTER');
+
+  // =========================================================================
+  // VIEW 3: BILL OF MATERIALS (BOM) & SPECIFICATION SCHEDULE
+  // =========================================================================
   const tableX = 540;
-  const tableY = 180;
+  const tableY = 220;
   const tableRows = [
     { label: 'PROJECT', value: metadata?.projectName || 'Xvira Steel Structure' },
     { label: 'CONNECTION MARK', value: (input as any).connectionMark || (input as any).mark || 'MOM-01' },
-    { label: 'CONNECTION TYPE', value: 'PREQUALIFIED MOMENT FRAME (AISC 358)' },
-    { label: 'DESIGN CODE', value: 'AISC 360-16 / AISC 358-16' },
-    { label: 'COLUMN MEMBER', value: `${col.name} (ST37)` },
-    { label: 'BEAM MEMBER', value: `${beam.name} (ST37)` },
-    { label: 'FLANGE PLATES', value: '2x PL 220x170x16 mm' },
-    { label: 'WEB SHEAR TAB', value: 'PL 260x90x10 mm' },
-    { label: 'CONTINUITY PLATES', value: '4x PL 135x135x15 mm' },
-    { label: 'MOMENT CAPACITY', value: `${input.momentForce || 180} kN.m` },
-    { label: 'MAX UTILIZATION (DCR)', value: `${(result?.utilization || 0.78).toFixed(2)} [PASS]` },
-    { label: 'TOTAL STEEL WEIGHT', value: `${mto.steelWeightKg || 42.0} KG` }
+    { label: 'CONNECTION TYPE', value: isRBS ? 'REDUCED BEAM SECTION (RBS DOG-BONE)' : isEndPlate ? 'BOLTED EXTENDED END-PLATE' : `${momType} MOMENT FRAME` },
+    { label: 'DESIGN STANDARD', value: 'AISC 358-16 / AISC 341-16 / AISC 360-16' },
+    { label: 'COLUMN MEMBER', value: `${col.name} (${(input as any).columnMaterial?.name || input.material?.name || 'ST37'})` },
+    { label: 'BEAM MEMBER', value: `${beam.name} (${(input as any).beamMaterial?.name || input.material?.name || 'ST37'})` },
+    { label: 'FLANGE JOINT', value: isRBS ? 'CJP GROOVE WELD (AWS D1.1 DEMAND CRITICAL)' : isEndPlate ? `PL ${(input as any).endPlateThickness || 25}mm WITH M${(input as any).boltDiameter || (input as any).webBoltDiameter || 24} GR 10.9` : 'CJP / FLANGE PLATES' },
+    { label: 'WEB CONNECTION', value: `SHEAR TAB PL ${Math.max(10, Math.round(beamTw * 1.25))}mm (${(input as any).boltRows || 3}x M${(input as any).boltDiameter || (input as any).webBoltDiameter || 20})` },
+    { label: 'CONTINUITY PLATES', value: `4x PL ${colH - 2 * colTf}x${Math.round(colB / 2 - 10)}x${cpThk} mm` },
+    { label: 'MOMENT DEMAND Mu', value: `${input.momentForce || 180} kN.m` },
+    { label: 'SHEAR DEMAND Vu', value: `${input.shearForce || 120} kN` },
+    { label: 'GOVERNING UTILIZATION (DCR)', value: `${(result?.utilization || 0.78).toFixed(2)} [PASS]` },
+    { label: 'TOTAL STEEL WEIGHT', value: `${mto.steelWeightKg || 42.0} KG` },
+    { label: 'TOTAL BOLT COUNT', value: `${mto.bolts.reduce((sum, b) => sum + b.count, 0)} PCS` }
   ];
-  doc.addTable(tableX, tableY, 'TABLE 1: MOMENT SPECIFICATION & MTO', tableRows, 275, 8.0);
+  doc.addTable(tableX, tableY, 'TABLE 1: MOMENT CONNECTION SCHEDULE & BOM', tableRows, 290, 8.0);
 }

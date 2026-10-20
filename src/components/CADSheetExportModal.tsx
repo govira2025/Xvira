@@ -3,12 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   X, Layers, FileCode2, CheckSquare, Square, Download, 
   CheckCircle2, Info, LayoutGrid, Check, Sparkles, Eye, 
-  SlidersHorizontal, Printer, MonitorPlay
+  SlidersHorizontal, Printer, MonitorPlay, Table, Copy, FileSpreadsheet, ArrowDownToLine, Wrench
 } from 'lucide-react';
 import { useProjectConnectionsStore, ProjectConnection } from '../core/store/projectConnectionsStore';
 import { 
   SheetSize, DrawingScale, composeDXFSheet, composeSheetData, SHEET_SIZES, SCALE_FACTORS 
 } from '../core/cad/dxfSheetComposer';
+import { aggregateSheetBom, exportBomToCsv, exportBomToTsv, SheetBomAggregate } from '../core/cad/bomGenerator';
 import { useAppStore } from '../store';
 import { CalcInput, Language } from '../types';
 import { columnProfiles, beamProfiles, angleProfiles, plateProfiles, materials, bolts, electrodes } from '../data';
@@ -60,12 +61,15 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
   const projectName = activeProject?.name || projectMetadata.projectName || 'Steel_Building_Project';
 
   // State
-  const [activeModalTab, setActiveModalTab] = useState<'settings' | 'preview'>('settings');
+  const [activeModalTab, setActiveModalTab] = useState<'settings' | 'preview' | 'bom'>('settings');
   const [selectedIds, setSelectedIds] = useState<string[]>(() => 
     connections.map(c => c.id)
   );
   const [sheetSize, setSheetSize] = useState<SheetSize>('A1');
   const [scale, setScale] = useState<DrawingScale>('1:10');
+  const [includeDimensions, setIncludeDimensions] = useState(true);
+  const [includeBOMTable, setIncludeBOMTable] = useState(true);
+  const [tsvCopied, setTsvCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
   const scaleMult = SCALE_FACTORS[scale] || 10;
@@ -141,13 +145,44 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
         projectName,
         totalMTO,
         fallbackInput: resolvedFallbackInput,
-        lang
+        lang,
+        includeDimensions,
+        includeBOMTable
       });
     } catch (err) {
       console.warn('CAD Sheet generation warning:', err);
       return null;
     }
-  }, [isOpen, sheetSize, scale, selectedConnections, projectMetadata, projectName, totalMTO, resolvedFallbackInput, lang]);
+  }, [isOpen, sheetSize, scale, selectedConnections, projectMetadata, projectName, totalMTO, resolvedFallbackInput, lang, includeDimensions, includeBOMTable]);
+
+  // Aggregated Bill of Materials (BOM) Schedule
+  const sheetBom: SheetBomAggregate = useMemo(() => {
+    return sheetData?.bomAggregate || aggregateSheetBom(selectedConnections, resolvedFallbackInput);
+  }, [sheetData?.bomAggregate, selectedConnections, resolvedFallbackInput]);
+
+  const handleCopyBOM = async () => {
+    try {
+      const tsv = exportBomToTsv(sheetBom);
+      await navigator.clipboard.writeText(tsv);
+      setTsvCopied(true);
+      setTimeout(() => setTsvCopied(false), 2000);
+    } catch (e) {
+      console.warn('Copy TSV failed', e);
+    }
+  };
+
+  const handleDownloadBOMCsv = () => {
+    const csv = exportBomToCsv(sheetBom, projectName);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `Project_${projectName.replace(/[\\/:*?"<>|\s]+/g, '_')}_BOM_Schedule.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const handleExport = () => {
     if (selectedConnections.length === 0) return;
@@ -162,7 +197,9 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
         projectName,
         totalMTO,
         fallbackInput: resolvedFallbackInput,
-        lang
+        lang,
+        includeDimensions,
+        includeBOMTable
       });
 
       // Prepare filename: Project_[NAME]_Connections_Sheet.dxf
@@ -202,7 +239,7 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ duration: 0.2 }}
           className={`bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 ${
-            activeModalTab === 'preview' ? 'max-w-6xl h-[92vh]' : 'max-w-3xl max-h-[90vh]'
+            activeModalTab === 'preview' || activeModalTab === 'bom' ? 'max-w-6xl h-[92vh]' : 'max-w-3xl max-h-[90vh]'
           } w-full overflow-hidden flex flex-col transition-all duration-200`}
           dir={lang === 'fa' ? 'rtl' : 'ltr'}
         >
@@ -221,8 +258,8 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
                 </h3>
                 <p className="text-xs text-slate-300">
                   {lang === 'fa'
-                    ? `پروژه: ${projectName} • کادر استاندارد مهندسی، جدول مشخصات Title Block و متره MTO`
-                    : `Project: ${projectName} • Standard drawing border, title block and embedded MTO`}
+                    ? `پروژه: ${projectName} • کادر استاندارد مهندسی، جدول مشخصات Title Block و جدول ریزمتره BOM`
+                    : `Project: ${projectName} • Standard drawing border, title block and embedded BOM`}
                 </p>
               </div>
             </div>
@@ -237,7 +274,7 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
             </div>
           </div>
 
-          {/* Navigation Tab Bar: Settings vs Live Preview */}
+          {/* Navigation Tab Bar: Settings vs Live Preview vs BOM */}
           <div className="flex items-center justify-between px-4 sm:px-6 pt-2 bg-slate-950 border-b border-slate-800 shrink-0">
             <div className="flex items-center gap-2">
               <button
@@ -264,6 +301,21 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
                 <span>{lang === 'fa' ? 'پیش‌نمایش زنده چیدمان نقشه (Live CAD)' : 'Live CAD Sheet Preview'}</span>
                 <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
                   VECTOR
+                </span>
+              </button>
+
+              <button
+                onClick={() => setActiveModalTab('bom')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-t-xl text-xs font-bold transition-all border-b-2 cursor-pointer ${
+                  activeModalTab === 'bom'
+                    ? 'bg-slate-900 text-emerald-400 border-emerald-400 shadow-xs'
+                    : 'text-slate-400 hover:text-slate-200 border-transparent hover:bg-slate-900/50'
+                }`}
+              >
+                <Table className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{lang === 'fa' ? 'جدول مصالح (BOM Schedule)' : 'Bill of Materials (BOM)'}</span>
+                <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  {sheetBom.items.length} {lang === 'fa' ? 'قطعه' : 'parts'}
                 </span>
               </button>
             </div>
@@ -354,6 +406,53 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
                           ? 'مقیاس ۱:۱۰ برای خوانایی بهینه ابعاد و متن‌ها در شیت A1 توصیه می‌شود.'
                           : 'Scale 1:10 is recommended for standard A1 detailing legibility.'}
                       </span>
+                    </div>
+                  </div>
+
+                  {/* AISC Drafting & Dimensioning Options */}
+                  <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-800 md:col-span-2">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2.5 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-amber-500" />
+                      {lang === 'fa' ? 'الزامات نقشه‌کشی، ابعادگذاری و جدول مصالح (گام ۹ کاتالوگ)' : 'Step 9: AISC Drafting, Dimensioning & BOM Options'}
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={includeDimensions}
+                          onChange={(e) => setIncludeDimensions(e.target.checked)}
+                          className="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                            {lang === 'fa' ? 'ابعادگذاری خودکار هندسی (Auto-Dimensioning)' : 'Automatic Dimensioning'}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                            {lang === 'fa' 
+                              ? 'درج دقیق فواصل گام (Pitch)، تار (Gage)، فواصل لبه، ابعاد مقطع و برش‌های RBS در لایه 04_DIMENSIONS' 
+                              : 'Exact bolt pitch, gage, edge distances, member depths & RBS cuts on 04_DIMENSIONS layer'}
+                          </span>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={includeBOMTable}
+                          onChange={(e) => setIncludeBOMTable(e.target.checked)}
+                          className="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                            {lang === 'fa' ? 'درج جدول مصالح (BOM Table) در شیت DXF' : 'Embed BOM Schedule in DXF Sheet'}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                            {lang === 'fa' 
+                              ? 'ترسیم جدول ریزمتره، اوزان قطعات، مشخصات پیچ‌ها و جوش‌ها بالای Title Block در لایه 06_BOM_TABLE' 
+                              : 'Draw itemized parts schedule, marks, weights and bolt specs above Title Block'}
+                          </span>
+                        </div>
+                      </label>
                     </div>
                   </div>
                 </div>
@@ -494,6 +593,15 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => setActiveModalTab('bom')}
+                    className="px-3.5 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 rounded-xl hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition shadow-sm flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Table className="w-4 h-4 text-emerald-500" />
+                    <span>{lang === 'fa' ? 'مشاهده جدول مصالح (BOM)' : 'View BOM Schedule'}</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setActiveModalTab('preview')}
                     className="px-4 py-2 text-xs font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800/80 rounded-xl hover:bg-cyan-100 dark:hover:bg-cyan-900/40 transition shadow-sm flex items-center gap-1.5 cursor-pointer"
                   >
@@ -541,7 +649,7 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
                 </div>
               </div>
             </>
-          ) : (
+          ) : activeModalTab === 'preview' ? (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
               {sheetData ? (
                 <CADSheetPreviewCanvas
@@ -558,6 +666,232 @@ export const CADSheetExportModal: React.FC<CADSheetExportModalProps> = ({
                   </div>
                 </div>
               )}
+            </div>
+          ) : (
+            /* TAB 3: BILL OF MATERIALS (BOM) SCHEDULE & ITEMIZATION */
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950">
+              {/* BOM Top Toolbar */}
+              <div className="p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                    <Table className="w-4 h-4 text-emerald-500" />
+                    {lang === 'fa' ? 'جدول ریزمتره و مصالح ساخت (Bill of Materials Schedule)' : 'Fabrication Bill of Materials (BOM)'}
+                  </span>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono font-semibold">
+                    {sheetBom.items.length} {lang === 'fa' ? 'المان و قطعه' : 'Items'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyBOM}
+                    className="px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    title={lang === 'fa' ? 'کپی جدول با فرمت سازگار با اکسل (TSV)' : 'Copy TSV for Excel'}
+                  >
+                    {tsvCopied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">{lang === 'fa' ? 'کپی شد!' : 'Copied!'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-indigo-500" />
+                        <span>{lang === 'fa' ? 'کپی برای اکسل (TSV)' : 'Copy for Excel'}</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadBOMCsv}
+                    className="px-3 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    title={lang === 'fa' ? 'دانلود فایل اکسل CSV' : 'Download BOM CSV'}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>{lang === 'fa' ? 'دانلود فایل CSV' : 'Export CSV'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                    title={lang === 'fa' ? 'پرینت مستقیم جدول' : 'Print Table'}
+                  >
+                    <Printer className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* 4 Summary KPI Metric Cards */}
+              <div className="p-4 grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0 bg-slate-100/60 dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-800">
+                <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {lang === 'fa' ? 'وزن کل فولاد شیت' : 'Total Steel Weight'}
+                  </div>
+                  <div className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5">
+                    {sheetBom.totalSteelWeightKg.toLocaleString()} <span className="text-xs font-normal text-slate-500">kg</span>
+                  </div>
+                  <div className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono mt-0.5">
+                    {(sheetBom.totalSteelWeightKg / 1000).toFixed(3)} {lang === 'fa' ? 'تُن متریک' : 'Tonnes'}
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {lang === 'fa' ? 'تعداد کل پیچ‌ها و میل‌مهارها' : 'Total Fasteners & Bolts'}
+                  </div>
+                  <div className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
+                    {sheetBom.totalBoltsCount} <span className="text-xs font-normal text-slate-500">{lang === 'fa' ? 'عدد' : 'pcs'}</span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    ~{sheetBom.summaryByCategory.boltsWeightKg.toFixed(1)} kg {lang === 'fa' ? 'وزن کل پیچ' : 'bolt weight'}
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {lang === 'fa' ? 'طول و رسوب جوشکاری' : 'Total Welds Deposition'}
+                  </div>
+                  <div className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono mt-0.5">
+                    {sheetBom.totalWeldWeightKg.toFixed(1)} <span className="text-xs font-normal text-slate-500">kg</span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    ~{sheetBom.totalWeldLengthM.toFixed(1)} m {lang === 'fa' ? 'طول جوش' : 'weld length'}
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {lang === 'fa' ? 'تفکیک مقاطع و ورق‌ها' : 'Profiles vs Plates'}
+                  </div>
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mt-1 space-y-0.5">
+                    <div className="flex justify-between font-mono">
+                      <span className="text-blue-600 dark:text-blue-400">{lang === 'fa' ? 'پروفیل:' : 'Profiles:'}</span>
+                      <span>{sheetBom.summaryByCategory.profilesWeightKg.toLocaleString()} kg</span>
+                    </div>
+                    <div className="flex justify-between font-mono">
+                      <span className="text-amber-600 dark:text-amber-400">{lang === 'fa' ? 'ورق‌ها:' : 'Plates:'}</span>
+                      <span>{sheetBom.summaryByCategory.platesWeightKg.toLocaleString()} kg</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Itemized Table Container */}
+              <div className="flex-1 overflow-auto p-4">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+                  <table className="w-full text-xs text-right border-collapse" dir={lang === 'fa' ? 'rtl' : 'ltr'}>
+                    <thead>
+                      <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700 text-[11px]">
+                        <th className="py-2.5 px-3 text-center w-12">#</th>
+                        <th className="py-2.5 px-3 text-center w-20">{lang === 'fa' ? 'شناسه' : 'Mark'}</th>
+                        <th className="py-2.5 px-3">{lang === 'fa' ? 'شرح المان سازه' : 'Description'}</th>
+                        <th className="py-2.5 px-3 text-center">{lang === 'fa' ? 'دسته' : 'Category'}</th>
+                        <th className="py-2.5 px-3 font-mono">{lang === 'fa' ? 'پروفیل / مشخصات' : 'Profile / Spec'}</th>
+                        <th className="py-2.5 px-3 font-mono">{lang === 'fa' ? 'ابعاد هندسی (mm)' : 'Dimensions (mm)'}</th>
+                        <th className="py-2.5 px-3 text-center w-16">{lang === 'fa' ? 'تعداد' : 'Qty'}</th>
+                        <th className="py-2.5 px-3">{lang === 'fa' ? 'رده متریال' : 'Grade'}</th>
+                        <th className="py-2.5 px-3 text-center font-mono">{lang === 'fa' ? 'وزن واحد (kg)' : 'Unit Wt'}</th>
+                        <th className="py-2.5 px-3 text-center font-mono font-bold text-slate-900 dark:text-white">{lang === 'fa' ? 'وزن کل (kg)' : 'Total Wt'}</th>
+                        <th className="py-2.5 px-3 text-slate-500">{lang === 'fa' ? 'توضیحات فنی' : 'Notes'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                      {sheetBom.items.map((it) => {
+                        const catColor = 
+                          it.category === 'profile' ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200' :
+                          it.category === 'plate' ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200' :
+                          it.category === 'bolt' ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200' :
+                          it.category === 'anchor' ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200' :
+                          'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200';
+
+                        return (
+                          <tr key={it.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="py-2.5 px-3 text-center font-mono text-slate-400">{it.itemNo}</td>
+                            <td className="py-2.5 px-3 text-center">
+                              <span className="font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-white text-[10px]">
+                                {it.partMark}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">{it.description}</td>
+                            <td className="py-2.5 px-3 text-center">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${catColor}`}>
+                                {it.category.toUpperCase()}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 dark:text-slate-300">{it.profileOrSpec}</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 text-[11px]">{it.dimensionsMm}</td>
+                            <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-800 dark:text-slate-200">{it.quantity}</td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{it.materialGrade}</td>
+                            <td className="py-2.5 px-3 text-center font-mono text-slate-600 dark:text-slate-400">{it.unitWeightKg.toFixed(1)}</td>
+                            <td className="py-2.5 px-3 text-center font-mono font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/20">{it.totalWeightKg.toFixed(1)}</td>
+                            <td className="py-2.5 px-3 text-slate-500 text-[11px]">{it.notes || '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* BOM Footer Actions */}
+              <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+                <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                  {lang === 'fa'
+                    ? `مجموع تناژ: ${(sheetBom.totalSteelWeightKg / 1000).toFixed(3)} تُن • اتصالات انتخاب‌شده: ${selectedConnections.length}`
+                    : `Total Tonnage: ${(sheetBom.totalSteelWeightKg / 1000).toFixed(3)} Tonnes • Selected: ${selectedConnections.length}`}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveModalTab('preview')}
+                    className="px-4 py-2 text-xs font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800/80 rounded-xl hover:bg-cyan-100 dark:hover:bg-cyan-900/40 transition shadow-sm flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4 text-cyan-500" />
+                    <span>{lang === 'fa' ? 'پیش‌نمایش شیت اتوکد' : 'View CAD Layout'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition shadow-sm cursor-pointer"
+                  >
+                    {lang === 'fa' ? 'انصراف' : 'Cancel'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={selectedConnections.length === 0 || isExporting}
+                    onClick={handleExport}
+                    className={`px-5 py-2 text-xs font-bold rounded-xl transition shadow-md flex items-center gap-2 cursor-pointer ${
+                      exportSuccess
+                        ? 'bg-emerald-600 text-white'
+                        : selectedConnections.length === 0 || isExporting
+                        ? 'bg-slate-300 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white shadow-amber-600/20'
+                    }`}
+                  >
+                    {exportSuccess ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-emerald-200 animate-pulse" />
+                        <span>{lang === 'fa' ? 'فایل DXF با موفقیت صادر شد' : 'DXF Exported Successfully'}</span>
+                      </>
+                    ) : isExporting ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span>{lang === 'fa' ? 'در حال تولید شیت...' : 'Composing Sheet...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4" />
+                        <span>{lang === 'fa' ? 'صدور فایل DXF شیت یکپارچه' : 'Export Full DXF Sheet'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </motion.div>

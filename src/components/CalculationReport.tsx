@@ -23,6 +23,7 @@ import Connection2D from './Connection2D';
 import { Logo } from './Logo';
 import { loadXviraPreferences } from './SettingsModal';
 import { getDesignCodeDefinition } from '../core/database/ConnectionDesignCodes';
+import { SectionHelpButton } from './common/SectionHelpButton';
 
 
 // INBC Mapper Function
@@ -162,6 +163,7 @@ export default function CalculationReport({
                 </span>
               </button>
             )}
+            <SectionHelpButton sectionKey="calc_report" lang={lang} variant="pill" />
             <button
               onClick={() => setShowProjectModal(true)}
               className="text-xs px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition-colors font-bold text-slate-700 flex items-center gap-1.5 shadow-xs"
@@ -667,18 +669,18 @@ export default function CalculationReport({
               )}
 
               <div className="bg-slate-50 rounded-md p-4 overflow-x-auto">
-                {preferences.detailedLatexFormulas && step.formula && (
+                {preferences.detailedLatexFormulas !== false && step.formula && (
                   <div className="mb-2 text-slate-700">
                     <BlockMath math={step.formula} />
                   </div>
                 )}
-                {preferences.detailedLatexFormulas && step.substitution && (
+                {preferences.detailedLatexFormulas !== false && step.substitution && (
                   <div className="mb-2 text-slate-600 text-sm">
                     <BlockMath math={step.substitution} />
                   </div>
                 )}
                 {step.result && (
-                  <div className={`${preferences.detailedLatexFormulas && (step.formula || step.substitution) ? 'mt-4 pt-4 border-t border-slate-200' : ''} text-slate-900 font-semibold`}>
+                  <div className={`${preferences.detailedLatexFormulas !== false && (step.formula || step.substitution) ? 'mt-4 pt-4 border-t border-slate-200' : ''} text-slate-900 font-semibold`}>
                     <BlockMath math={step.result} />
                   </div>
                 )}
@@ -708,7 +710,7 @@ export default function CalculationReport({
         </div>
 
         {/* Official Dual-Line Engineering Stamp & Digital Verification Block */}
-        {projectMetadata.showStampAndSignature && preferences.showStampAndSignature && (
+        {projectMetadata.showStampAndSignature !== false && preferences.showStampAndSignature !== false && (
           <DigitalVerificationStamp
             metadata={projectMetadata}
             result={result}

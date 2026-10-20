@@ -50,6 +50,8 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
     '04_DIMENSIONS': true,
     '05_TITLEBLOCK': true,
     '05_DETAIL_BOX': true,
+    '06_BOM_TABLE': true,
+    '06_CENTERLINES': true,
   });
 
   const [showLayerMenu, setShowLayerMenu] = useState(false);
@@ -212,6 +214,8 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
           weldsStroke: '#fca5a5',
           dimsStroke: '#93c5fd',
           tbStroke: '#93c5fd',
+          bomStroke: '#38bdf8',
+          centerlineStroke: '#f87171',
           boxStroke: '#3b82f6',
           textColor: '#e0f2fe',
           boxHighlight: 'rgba(59, 130, 246, 0.25)',
@@ -229,6 +233,8 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
           weldsStroke: '#be123c',
           dimsStroke: '#475569',
           tbStroke: '#1e293b',
+          bomStroke: '#0284c7',
+          centerlineStroke: '#dc2626',
           boxStroke: '#94a3b8',
           textColor: '#0f172a',
           boxHighlight: 'rgba(3, 105, 161, 0.12)',
@@ -246,6 +252,8 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
           weldsStroke: '#000000',
           dimsStroke: '#333333',
           tbStroke: '#000000',
+          bomStroke: '#000000',
+          centerlineStroke: '#000000',
           boxStroke: '#666666',
           textColor: '#000000',
           boxHighlight: 'rgba(0, 0, 0, 0.08)',
@@ -264,6 +272,8 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
           weldsStroke: '#f43f5e',
           dimsStroke: '#eab308',
           tbStroke: '#cbd5e1',
+          bomStroke: '#38bdf8',
+          centerlineStroke: '#ef4444',
           boxStroke: '#475569',
           textColor: '#f8fafc',
           boxHighlight: 'rgba(6, 182, 212, 0.18)',
@@ -303,6 +313,10 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
           layer = '05_TITLEBLOCK';
         } else if (id.includes('05_DETAIL_BOX') || id.includes('detailBox')) {
           layer = '05_DETAIL_BOX';
+        } else if (id.includes('06_BOM_TABLE') || id.includes('bomTable')) {
+          layer = '06_BOM_TABLE';
+        } else if (id.includes('06_CENTERLINES') || id.includes('centerline') || id.includes('braceAxis') || id.includes('hingeCenter')) {
+          layer = '06_CENTERLINES';
         }
 
         // Layer visibility filter
@@ -311,6 +325,7 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
         // Stroke color per layer
         let strokeColor = themeStyles.borderStroke;
         let strokeWidth = '1.2';
+        let strokeDash: string | undefined = undefined;
 
         if (layer === '00_BORDER') {
           strokeColor = themeStyles.borderStroke;
@@ -329,13 +344,20 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
           strokeWidth = '1.8';
         } else if (layer === '04_DIMENSIONS') {
           strokeColor = themeStyles.dimsStroke;
-          strokeWidth = '0.9';
+          strokeWidth = '1.1';
         } else if (layer === '05_TITLEBLOCK') {
           strokeColor = themeStyles.tbStroke;
           strokeWidth = '1.4';
         } else if (layer === '05_DETAIL_BOX') {
           strokeColor = themeStyles.boxStroke;
           strokeWidth = '1';
+        } else if (layer === '06_BOM_TABLE') {
+          strokeColor = themeStyles.bomStroke;
+          strokeWidth = '1.3';
+        } else if (layer === '06_CENTERLINES') {
+          strokeColor = themeStyles.centerlineStroke;
+          strokeWidth = '0.9';
+          strokeDash = '6 3 2 3';
         }
 
         return (
@@ -344,6 +366,7 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
             d={d}
             stroke={strokeColor}
             strokeWidth={strokeWidth}
+            strokeDasharray={strokeDash}
             fill="none"
             vectorEffect="non-scaling-stroke"
           />
@@ -469,9 +492,11 @@ export const CADSheetPreviewCanvas: React.FC<CADSheetPreviewCanvasProps> = ({
                   { key: '01_COVER_PLATES', labelFa: 'ورق‌ها، لچکی و نبشی‌ها', labelEn: 'Plates & Clip Angles', color: '#f59e0b' },
                   { key: '02_BOLTS', labelFa: 'پیچ‌ها و میل‌مهارها', labelEn: 'Fasteners & Anchor Rods', color: '#10b981' },
                   { key: '03_WELDS', labelFa: 'خطوط جوشکاری نفوذی/گوشه', labelEn: 'Welds & Symbols', color: '#f43f5e' },
-                  { key: '04_DIMENSIONS', labelFa: 'خطوط ابعاد و مختصات', labelEn: 'Dimensions & Callouts', color: '#eab308' },
-                  { key: '05_TITLEBLOCK', labelFa: 'جدول مشخصات و متره MTO', labelEn: 'Title Block & MTO', color: '#cbd5e1' },
+                  { key: '04_DIMENSIONS', labelFa: 'خطوط ابعاد و مختصات (AISC Dims)', labelEn: 'Dimensions & Callouts', color: '#eab308' },
+                  { key: '05_TITLEBLOCK', labelFa: 'جدول مشخصات مهندسی Title Block', labelEn: 'Title Block & Border', color: '#cbd5e1' },
                   { key: '05_DETAIL_BOX', labelFa: 'کادرهای اختصاصی هر اتصال', labelEn: 'Detail Cells & Grid', color: '#64748b' },
+                  { key: '06_BOM_TABLE', labelFa: 'جدول ریزمتره و مصالح (BOM Table)', labelEn: 'Bill of Materials (BOM)', color: '#38bdf8' },
+                  { key: '06_CENTERLINES', labelFa: 'خطوط مرکز و آکس المان‌ها', labelEn: 'Centerlines & Axes', color: '#ef4444' },
                 ].map(item => {
                   const isVis = visibleLayers[item.key] !== false;
                   return (

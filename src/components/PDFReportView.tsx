@@ -9,6 +9,7 @@ import { useAppStore } from '../store';
 import { t } from '../locales';
 import CalculationReport from './CalculationReport';
 import { ConnectionScheduleSheet } from './schedule/ConnectionScheduleSheet';
+import { SectionHelpButton } from './common/SectionHelpButton';
 import { 
   Printer, Download, BookOpen, Layers, ChevronDown, Check, 
   Building, FileText, CheckCircle2, AlertTriangle, Sparkles, 
@@ -331,6 +332,9 @@ export const PDFReportView: React.FC<Props> = ({ result, input, lang }) => {
               <span className="text-[10px]">{includeScheduleInSingle ? '✓' : '✕'}</span>
             </button>
           )}
+
+          {/* Section Help Modal Button */}
+          <SectionHelpButton sectionKey="calc_report" lang={lang} variant="pill" />
 
           {/* Project Header Config */}
           <button
