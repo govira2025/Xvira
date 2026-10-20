@@ -64,17 +64,54 @@ export const TeklaAutomationCard: React.FC<TeklaAutomationCardProps> = ({
   };
 
   // Connection geometry highlights
-  const isEndPlate = inp.connectionCategory === 'moment' || inp.connectionFamily === 'end_plate';
-  const epThick = inp.endPlateThickness || appState.endPlateThickness || 25;
-  const epWidth = inp.endPlateWidth || appState.endPlateWidth || 250;
-  const epHeight = inp.endPlateHeight || appState.endPlateHeight || 520;
-  const plateDim = isEndPlate
-    ? `PL${epThick}x${epWidth}x${epHeight}`
-    : `L${inp.angleCustom?.h || 100}x${inp.angleCustom?.b || 100}x${inp.angleCustom?.t || 10}`;
+  const cat = inp.connectionCategory || appState.connectionCategory || 'shear';
+  const fam = inp.connectionFamily || appState.connectionFamily;
+  const momType = inp.momentConnectionType || appState.momentConnectionType || 'RBS';
 
-  const boltDia = inp.endPlateBoltDiameter || appState.endPlateBoltDiameter || inp.boltDiameter || 24;
-  const boltGrd = inp.endPlateBoltGrade || appState.endPlateBoltGrade || inp.boltGrade || 'A325';
-  const boltInfo = `${inp.boltRows || (isEndPlate ? 4 : 3)}×${inp.boltCols || 2} M${boltDia} Gr ${boltGrd}`;
+  const isRBS = (cat === 'moment' && momType === 'RBS') || fam === 'rbs';
+  const isWUFW = cat === 'moment' && momType === 'WUF-W';
+  const isBFP = cat === 'moment' && momType === 'BFP';
+  const isEndPlate = (cat === 'moment' && momType === 'EndPlate') || fam === 'end_plate';
+  const isBasePlate = cat === 'base_plate';
+  const isGusset = cat === 'bracing_gusset';
+  const isSplice = cat === 'member_splice';
+
+  let plateDim = '';
+  if (isRBS) {
+    const a = inp.rbsA || appState.rbsA || 120;
+    const b = inp.rbsB || appState.rbsB || 240;
+    const c = inp.rbsC || appState.rbsC || 35;
+    plateDim = `RBS Dog-Bone (a=${a}, b=${b}, c=${c}mm)`;
+  } else if (isWUFW) {
+    plateDim = `WUF-W All-Welded (CJP Flanges)`;
+  } else if (isBFP) {
+    plateDim = `BFP Splice PL${inp.plateThickness || 16}x${inp.beamProfile?.b || 150}mm`;
+  } else if (isEndPlate) {
+    const epThick = inp.endPlateThickness || appState.endPlateThickness || 25;
+    const epWidth = inp.endPlateWidth || appState.endPlateWidth || 250;
+    const epHeight = inp.endPlateHeight || appState.endPlateHeight || 520;
+    plateDim = `PL${epThick}x${epWidth}x${epHeight}`;
+  } else if (isBasePlate) {
+    const B = inp.basePlateB || appState.basePlateB || 500;
+    const N = inp.basePlateN || appState.basePlateN || 500;
+    const tp = inp.basePlateTp || appState.basePlateTp || 30;
+    plateDim = `PL${tp}x${B}x${N} Base Plate`;
+  } else if (isGusset) {
+    const Lb = inp.gussetBeamLength || appState.gussetBeamLength || 450;
+    const Lc = inp.gussetColumnLength || appState.gussetColumnLength || 500;
+    const tg = inp.gussetThickness || appState.gussetThickness || 15;
+    plateDim = `Gusset PL${tg}x${Lb}x${Lc}`;
+  } else if (isSplice) {
+    plateDim = `Flange PL${inp.flangePlateThickness || 16} + Web PL${inp.webPlateThickness || 10}`;
+  } else {
+    plateDim = `L${inp.angleCustom?.h || 100}x${inp.angleCustom?.b || 100}x${inp.angleCustom?.t || 10}`;
+  }
+
+  const boltDia = inp.endPlateBoltDiameter || appState.endPlateBoltDiameter || inp.boltDiameter || appState.boltDiameter || 24;
+  const boltGrd = inp.endPlateBoltGrade || appState.endPlateBoltGrade || inp.boltGrade || appState.boltGrade || 'A325';
+  const boltInfo = isBasePlate
+    ? `${inp.anchorBoltCount || 4}x M${inp.anchorBoltDiameter || 24} Rods`
+    : `${inp.boltRows || (isEndPlate ? 4 : 3)}×${inp.boltCols || 2} M${boltDia} Gr ${boltGrd}`;
 
   return (
     <div 

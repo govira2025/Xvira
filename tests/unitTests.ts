@@ -16,6 +16,7 @@ import { convertForce, convertStress, convertMoment } from '../src/utils/enginee
 import { generateDigitalVerificationStamp } from '../src/core/security/digitalStamp';
 import { calculateConnectionUnified } from '../src/core/calculations/connectionEngineFacade';
 import { isSafeSvg } from '../src/utils/security';
+import { calculateRBSConnection, getRecommendedRBSCutout, auditRBSGeometry } from '../src/core/calculations/rbsSeismicEngine';
 
 export interface UnitTestResult {
   id: string;
@@ -498,6 +499,70 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       name: 'Stage 13 Inventory ERP: Atomic non-negative stock balance prevents inventory overdraft',
       passed: inventorySafetyPassed,
       evidence: `NormalIssue=${tx1.success}(bal=${bal1}), OverdrawBlocked=${!tx2Negative.success}(bal=${bal2}), ExactDepletion=${tx4Scrap.success}(bal=${bal4}), PostZeroBlocked=${!tx5Overdraw.success}(bal=${bal5})`
+    });
+  }
+
+  // 14. Stage 14 Special Seismic RBS Prequalification & Capacity Design (AISC 358 Ch 5)
+  {
+    const mockBeam = {
+      id: 'IPE-300',
+      name: 'IPE 300',
+      type: 'IPE',
+      h: 300,
+      b: 150,
+      tw: 7.1,
+      tf: 10.7,
+      zx: 628000,
+      ry: 33.5
+    };
+    const mockCol = {
+      id: 'HEB-300',
+      name: 'HEB 300',
+      type: 'HEB',
+      h: 300,
+      b: 300,
+      tw: 11.0,
+      tf: 19.0,
+      k: 34,
+      zx: 1869000,
+      area: 14910
+    };
+
+    // Auto-calculate standard cutout
+    const rec = getRecommendedRBSCutout(mockBeam);
+    const validAudit = auditRBSGeometry(mockBeam.b, mockBeam.h, mockBeam.tf, rec.a, rec.b, rec.c, true);
+
+    // Calculate full RBS connection
+    const rbsOut = calculateRBSConnection({
+      connectionType: 'RBS',
+      columnProfile: mockCol as any,
+      beamProfile: mockBeam as any,
+      moment: 160,
+      shear: 80,
+      axial: 0,
+      designMethod: 'LRFD',
+      isSeismic: true,
+      seismicSystem: 'SMF',
+      rbsA: rec.a,
+      rbsB: rec.b,
+      rbsC: rec.c,
+      hasContinuityPlates: true,
+      hasWebDoubler: false
+    }, 'fa');
+
+    const rbsPassed = 
+      validAudit.isGeometryValid === true &&
+      validAudit.percentReduction <= 50 &&
+      rbsOut.Mpr > 0 &&
+      rbsOut.Mcf > rbsOut.Mpr &&
+      rbsOut.scwbRatio > 1.0 &&
+      rbsOut.limitStates.length >= 5;
+
+    results.push({
+      id: 'unit-seismic-rbs-prequalification',
+      name: 'Stage 14 Seismic RBS: AISC 358 Chapter 5 Prequalification & Capacity Design Verification',
+      passed: rbsPassed,
+      evidence: `Cutout(a=${rec.a}, b=${rec.b}, c=${rec.c}, R=${rec.R}), Mpr=${rbsOut.Mpr}kNm, Mcf=${rbsOut.Mcf}kNm, SCWB=${rbsOut.scwbRatio}, PanelDCR=${rbsOut.dcr_panelZone}`
     });
   }
 

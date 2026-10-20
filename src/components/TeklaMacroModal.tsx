@@ -55,11 +55,29 @@ export const TeklaMacroModal: React.FC<TeklaMacroModalProps> = ({
   };
 
   const cat = (activeConn as any).connectionCategory || (activeConn as any).inputs?.connectionCategory;
-  const connTypeTitle = cat === 'moment'
-    ? (isFa ? 'اتصال صلب ورق سرتیر فلنجی (Bolted Moment End-Plate)' : 'Bolted Moment End-Plate')
-    : cat === 'base_plate'
-    ? (isFa ? 'صفحه ستون و میل‌مهارها (Base Plate)' : 'Column Base Plate')
-    : (isFa ? 'اتصال برشی نبشی جان (Shear Angle)' : 'Shear Connection');
+  const momType = (activeConn as any).momentConnectionType || (activeConn as any).inputs?.momentConnectionType;
+  const fam = (activeConn as any).connectionFamily || (activeConn as any).inputs?.connectionFamily;
+
+  let connTypeTitle = '';
+  if (cat === 'moment') {
+    if (momType === 'RBS' || fam === 'rbs') {
+      connTypeTitle = isFa ? 'اتصال لرزه‌ای مقطع کاهش‌یافته تیر (AISC 358 RBS Dog-Bone)' : 'AISC 358 RBS Dog-Bone Seismic Connection';
+    } else if (momType === 'WUF-W') {
+      connTypeTitle = isFa ? 'اتصال تمام‌جوشی فلنج بدون تقویت (AISC 358 WUF-W)' : 'AISC 358 WUF-W Welded Moment Connection';
+    } else if (momType === 'BFP') {
+      connTypeTitle = isFa ? 'اتصال لنگربَر ورق بال پیچی (AISC 358 BFP)' : 'AISC 358 BFP Bolted Flange Plate';
+    } else {
+      connTypeTitle = isFa ? 'اتصال صلب ورق سرتیر فلنجی (Bolted Moment End-Plate)' : 'Bolted Moment End-Plate';
+    }
+  } else if (cat === 'base_plate') {
+    connTypeTitle = isFa ? 'صفحه ستون و میل‌مهارها (Column Base Plate)' : 'Column Base Plate';
+  } else if (cat === 'bracing_gusset') {
+    connTypeTitle = isFa ? 'اتصال گاست بادبند UFM (Bracing Gusset Plate)' : 'Bracing Gusset Plate';
+  } else if (cat === 'member_splice') {
+    connTypeTitle = isFa ? 'اتصال وصله تیر یا ستون (Member Splice)' : 'Member Splice';
+  } else {
+    connTypeTitle = isFa ? 'اتصال برشی جان تیر (Shear Connection)' : 'Shear Connection';
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">

@@ -78,6 +78,8 @@ export interface MomentCalcInput {
   endPlateWebWeldSize?: number;    // mm
   holeType?: 'standard' | 'oversized' | 'short_slot';
   hasContinuityPlates?: boolean;
+  hasWebDoubler?: boolean;
+  webDoublerThickness?: number;
   referenceCapacity?: number;
   governingLimitState?: string;
   benchmarkDCR?: number;

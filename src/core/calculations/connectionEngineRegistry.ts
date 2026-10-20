@@ -215,6 +215,8 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     stiffenerThickness: Number(mInput.stiffenerThickness ?? 0),
     hasStiffener: Boolean(input.hasStiffener || mInput.hasStiffener || input.hasContinuityPlates),
     hasContinuityPlates: Boolean(input.hasContinuityPlates || (input as any).hasContinuityPlates || input.hasStiffener),
+    hasWebDoubler: Boolean((input as any).hasWebDoubler),
+    webDoublerThickness: Number((input as any).webDoublerThickness || 0),
     referenceCapacity: input.referenceCapacity ?? (input as any).referenceCapacity,
     governingLimitState: input.governingLimitState ?? (input as any).governingLimitState,
     benchmarkDCR: input.benchmarkDCR ?? (input as any).benchmarkDCR,

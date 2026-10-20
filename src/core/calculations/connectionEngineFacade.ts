@@ -53,6 +53,8 @@ export function resolveConnectionCategory(input: CalcInput): ConnectionCategory 
     family === 'moment_end_plate' ||
     family === 'bfp' ||
     family === 'wuf_w' ||
+    family === 'rbs' ||
+    type === 'rbs' ||
     Boolean(input.momentConnectionType) ||
     Boolean((input as any).isMoment)
   ) {

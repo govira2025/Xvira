@@ -357,6 +357,63 @@ export function generateConnectionDetailModel(
         height: 18,
         align: 'CENTER'
       });
+
+      // Web Doubler Plate if provided
+      if (inp.hasWebDoubler || inp.webDoublerThickness) {
+        const doublerH = beamH + 40;
+        const doublerW = colH - 20;
+        models.webDoubler = {
+          layer: '01_COVER_PLATES',
+          models: {
+            plate: new makerjs.models.Rectangle(doublerW, doublerH)
+          },
+          origin: [elevationX - doublerW / 2, elevationY - doublerH / 2]
+        };
+        texts.push({
+          text: `WEB DOUBLER PL ${inp.webDoublerThickness || 10}mm`,
+          x: elevationX,
+          y: elevationY,
+          height: 14,
+          align: 'CENTER'
+        });
+      }
+
+      // RBS Cutout representation if RBS
+      const isRBS = inp.momentConnectionType === 'RBS' || (conn.type as string) === 'RBS' || (inp.connectionFamily as string) === 'rbs';
+      if (isRBS) {
+        const rbsA = Number(inp.rbsA) || 120;
+        const rbsB = Number(inp.rbsB) || Math.round(0.75 * beamH);
+        const rbsC = Number(inp.rbsC) || 35;
+
+        // Draw RBS cutout markers
+        const cutStartX = beamStartX + rbsA;
+        const cutEndX = cutStartX + rbsB;
+        const cutMidX = cutStartX + rbsB / 2;
+
+        models.rbsCutout = {
+          layer: '01_PROFILES',
+          paths: {
+            topCut: new makerjs.paths.Line([cutStartX, beamTopY], [cutEndX, beamTopY]),
+            botCut: new makerjs.paths.Line([cutStartX, beamTopY - beamH], [cutEndX, beamTopY - beamH]),
+            hingeCenter: new makerjs.paths.Line([cutMidX, beamTopY + 15], [cutMidX, beamTopY - beamH - 15])
+          }
+        };
+
+        texts.push({
+          text: `RBS CUT (a=${rbsA}, b=${rbsB}, c=${rbsC})`,
+          x: cutMidX,
+          y: beamTopY + 25,
+          height: 16,
+          align: 'CENTER'
+        });
+        texts.push({
+          text: 'PLASTIC HINGE (Mpr)',
+          x: cutMidX,
+          y: beamTopY - beamH - 25,
+          height: 14,
+          align: 'CENTER'
+        });
+      }
     } else {
       // Shear plate / Angle outline
       models.shearPlate = {

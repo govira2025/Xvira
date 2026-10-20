@@ -157,6 +157,16 @@ interface AppState {
   endPlateFlangeWeldSize: number; setEndPlateFlangeWeldSize: (v: number) => void;
   endPlateWebWeldSize: number; setEndPlateWebWeldSize: (v: number) => void;
 
+  // RBS (Reduced Beam Section / Dog-Bone) State (AISC 358 Chapter 5)
+  rbsA: number; setRbsA: (v: number) => void;
+  rbsB: number; setRbsB: (v: number) => void;
+  rbsC: number; setRbsC: (v: number) => void;
+  rbsWebConnectionType: 'bolted_shear_tab' | 'welded_cjp'; setRbsWebConnectionType: (v: 'bolted_shear_tab' | 'welded_cjp') => void;
+  hasContinuityPlates: boolean; setHasContinuityPlates: (v: boolean) => void;
+  continuityPlateThickness: number; setContinuityPlateThickness: (v: number) => void;
+  hasWebDoubler: boolean; setHasWebDoubler: (v: boolean) => void;
+  webDoublerThickness: number; setWebDoublerThickness: (v: number) => void;
+
   connectionType: ConnectionType; setConnectionType: (v: ConnectionType) => void;
   connectionFamily: ConnectionFamily; setConnectionFamily: (v: ConnectionFamily) => void;
   fasteningMethod: FasteningMethod; setFasteningMethod: (v: FasteningMethod) => void;
@@ -365,6 +375,16 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
   endPlateFlangeWeldType: 'fillet', setEndPlateFlangeWeldType: (v) => set({ endPlateFlangeWeldType: v }),
   endPlateFlangeWeldSize: 12, setEndPlateFlangeWeldSize: (v) => set({ endPlateFlangeWeldSize: v }),
   endPlateWebWeldSize: 8, setEndPlateWebWeldSize: (v) => set({ endPlateWebWeldSize: v }),
+
+  // RBS (Reduced Beam Section) Initial State
+  rbsA: 110, setRbsA: (v) => set({ rbsA: v }),
+  rbsB: 240, setRbsB: (v) => set({ rbsB: v }),
+  rbsC: 35, setRbsC: (v) => set({ rbsC: v }),
+  rbsWebConnectionType: 'bolted_shear_tab', setRbsWebConnectionType: (v) => set({ rbsWebConnectionType: v }),
+  hasContinuityPlates: true, setHasContinuityPlates: (v) => set({ hasContinuityPlates: v }),
+  continuityPlateThickness: 12, setContinuityPlateThickness: (v) => set({ continuityPlateThickness: v }),
+  hasWebDoubler: false, setHasWebDoubler: (v) => set({ hasWebDoubler: v }),
+  webDoublerThickness: 10, setWebDoublerThickness: (v) => set({ webDoublerThickness: v }),
   
   connectionType: 'beam-column', setConnectionType: (v) => set({ connectionType: v }),
   connectionFamily: 'double_angle', setConnectionFamily: (v) => set({ connectionFamily: v }),

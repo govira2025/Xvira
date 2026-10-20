@@ -46,13 +46,29 @@ export function generateTeklaMacro(
       : `Shear_${connFamily}`
   );
 
-  const isMomentEndPlate = (connCategory === 'moment' && momentType === 'EndPlate') || connFamily === 'end_plate';
+  const isMoment = connCategory === 'moment' || Boolean(inp.momentForce && Number(inp.momentForce) > 0);
+  const isRBS = (isMoment && (momentType === 'RBS' || inp.momentConnectionType === 'RBS')) || connFamily === 'rbs';
+  const isWUFW = isMoment && (momentType === 'WUF-W' || inp.momentConnectionType === 'WUF-W');
+  const isBFP = isMoment && (momentType === 'BFP' || inp.momentConnectionType === 'BFP');
+  const isMomentEndPlate = ((isMoment && momentType === 'EndPlate') || connFamily === 'end_plate') && !isRBS && !isWUFW && !isBFP;
   const isBasePlate = connCategory === 'base_plate';
   const isGusset = connCategory === 'bracing_gusset';
   const isSplice = connCategory === 'member_splice';
   const isDoubleAngle = connFamily === 'double_angle';
   const isSinglePlate = connFamily === 'single_plate';
   const isSeat = connFamily === 'seated' || connFamily === 'top_seat_angle';
+
+  // RBS Cutout parameters (AISC 358-16 Chapter 5)
+  const rbsA = Number(inp.rbsA) || Math.round(0.6 * (Number(inp.beamProfile?.b) || 150));
+  const rbsB = Number(inp.rbsB) || Math.round(0.75 * (Number(inp.beamProfile?.h) || 300));
+  const rbsC = Number(inp.rbsC) || Math.round(0.2 * (Number(inp.beamProfile?.b) || 150));
+  const rbsR = Math.round((4 * rbsC * rbsC + rbsB * rbsB) / (8 * rbsC));
+
+  // Stiffeners and Doublers
+  const hasContinuityPlates = Boolean(inp.hasContinuityPlates ?? true);
+  const hasWebDoubler = Boolean(inp.hasWebDoubler || (inp.webDoublerThickness && Number(inp.webDoublerThickness) > 0));
+  const webDoublerThickness = Number(inp.webDoublerThickness || 12);
+  const continuityPlateThickness = Number(inp.continuityPlateThickness || Math.max(Number(inp.beamProfile?.tf) || 12, 12));
 
   // Extract Beam and Column geometry
   const beamProf = typeof inp.beamProfile === 'object' && inp.beamProfile?.h
@@ -234,6 +250,9 @@ public static class XviraConnectionMacro
             // 3. MODEL CONNECTION COMPONENTS ACCORDING TO XVIRA PRO SPECIFICATION
             // =========================================================================
 ${generateConnectionSpecificCode(inp, {
+  isRBS,
+  isWUFW,
+  isBFP,
   isMomentEndPlate,
   isBasePlate,
   isGusset,
@@ -265,7 +284,15 @@ ${generateConnectionSpecificCode(inp, {
   epWidth,
   epExtension,
   epHeight,
-  connName
+  connName,
+  rbsA,
+  rbsB,
+  rbsC,
+  rbsR,
+  hasContinuityPlates,
+  hasWebDoubler,
+  webDoublerThickness,
+  continuityPlateThickness
 })}
 
             // 4. Restore original coordinate system & commit changes to Tekla Database
@@ -287,7 +314,13 @@ ${generateConnectionSpecificCode(inp, {
  * Generates the specific Tekla C# code for the active connection type
  */
 function generateConnectionSpecificCode(inp: any, p: any): string {
-  if (p.isMomentEndPlate) {
+  if (p.isRBS) {
+    return generateRBSMomentCode(inp, p);
+  } else if (p.isWUFW) {
+    return generateWUFWCode(inp, p);
+  } else if (p.isBFP) {
+    return generateBFPCode(inp, p);
+  } else if (p.isMomentEndPlate) {
     return generateMomentEndPlateCode(inp, p);
   } else if (p.isBasePlate) {
     return generateBasePlateCode(inp, p);
@@ -301,6 +334,412 @@ function generateConnectionSpecificCode(inp: any, p: any): string {
     // Default: Double Angle or Seated Connection
     return generateDoubleAngleCode(inp, p);
   }
+}
+
+/**
+ * Reduced Beam Section (RBS / Dog-Bone) Moment Connection (AISC 358-16 Chapter 5 & AISC 341-16)
+ */
+function generateRBSMomentCode(inp: any, p: any): string {
+  const tabThk = Math.max(10, Math.round(p.beamTw * 1.25));
+  const tabWidth = 110.0;
+  const tabHeight = Math.max(120, Math.round(p.beamH - 2 * p.beamTf - 60));
+  const tabBoltsRows = Math.max(2, Math.min(6, Math.floor((p.beamH - 2 * p.beamTf - 60) / 75)));
+  const weldSizeCol = Math.max(6, Math.round(p.beamTw));
+  const cpThk = p.continuityPlateThickness || Math.max(p.beamTf, 12);
+  const cpW = p.colH - 2 * p.colTf - 6;
+  const cpD = (p.colB - p.colTw) / 2.0 - 6;
+
+  return `
+            // =============================================================
+            // AISC 358-16 CHAPTER 5: REDUCED BEAM SECTION (RBS) DOG-BONE
+            // =============================================================
+
+            // -------------------------------------------------------------
+            // A. CJP GROOVE WELDS: BEAM FLANGES TO COLUMN FLANGE (AWS D1.8)
+            // -------------------------------------------------------------
+            Weld topFlangeWeld = new Weld();
+            topFlangeWeld.MainObject = column;
+            topFlangeWeld.SecondaryObject = beam;
+            topFlangeWeld.ShopWeld = false; // Field CJP Weld
+            topFlangeWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+            topFlangeWeld.SizeAbove = ${p.beamTf.toFixed(1)};
+            topFlangeWeld.Insert();
+
+            Weld botFlangeWeld = new Weld();
+            botFlangeWeld.MainObject = column;
+            botFlangeWeld.SecondaryObject = beam;
+            botFlangeWeld.ShopWeld = false;
+            botFlangeWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+            botFlangeWeld.SizeAbove = ${p.beamTf.toFixed(1)};
+            botFlangeWeld.Insert();
+
+            // Steel Backing Bars
+            double backingThk = 10.0;
+            double backingW = 30.0;
+            Beam topBacking = new Beam();
+            topBacking.Name = "BACKING_BAR";
+            topBacking.Profile.ProfileString = $"PL{backingThk}*{backingW}";
+            topBacking.Material.MaterialString = "${p.matName}";
+            topBacking.Class = "99";
+            topBacking.StartPoint = new Point(0, -${(p.beamB / 2).toFixed(1)}, ${(p.beamH / 2 - p.beamTf).toFixed(1)});
+            topBacking.EndPoint = new Point(0, ${(p.beamB / 2).toFixed(1)}, ${(p.beamH / 2 - p.beamTf).toFixed(1)});
+            topBacking.Position.Plane = Position.PlaneEnum.RIGHT;
+            topBacking.Insert();
+
+            Beam botBacking = new Beam();
+            botBacking.Name = "BACKING_BAR";
+            botBacking.Profile.ProfileString = $"PL{backingThk}*{backingW}";
+            botBacking.Material.MaterialString = "${p.matName}";
+            botBacking.Class = "99";
+            botBacking.StartPoint = new Point(0, -${(p.beamB / 2).toFixed(1)}, ${(-p.beamH / 2 + p.beamTf).toFixed(1)});
+            botBacking.EndPoint = new Point(0, ${(p.beamB / 2).toFixed(1)}, ${(-p.beamH / 2 + p.beamTf).toFixed(1)});
+            botBacking.Position.Plane = Position.PlaneEnum.RIGHT;
+            botBacking.Insert();
+
+            // -------------------------------------------------------------
+            // B. RBS DOG-BONE FLANGE CUTS: CIRCULAR ARC CUTS VIA BOOLEAN PART
+            // Cutout Parameters: a = ${p.rbsA}mm, b = ${p.rbsB}mm, c = ${p.rbsC}mm, R = ${p.rbsR}mm
+            // -------------------------------------------------------------
+            double rbsA = ${p.rbsA.toFixed(1)};
+            double rbsB = ${p.rbsB.toFixed(1)};
+            double rbsC = ${p.rbsC.toFixed(1)};
+            double beamB = ${p.beamB.toFixed(1)};
+            double beamH = ${p.beamH.toFixed(1)};
+            double beamTf = ${p.beamTf.toFixed(1)};
+
+            // Helper to apply BooleanPart dogbone cut on beam flange
+            Action<double, double> applyRBSCut = (double zLevel, double sideSign) =>
+            {
+                ContourPlate cutter = new ContourPlate();
+                cutter.Name = "RBS_CUTTER";
+                cutter.Profile.ProfileString = $"PL{beamTf + 30}*{rbsC + 80}";
+                cutter.Material.MaterialString = "Antimaterial";
+                cutter.Class = BooleanPart.BooleanOperativeClassName;
+                cutter.Position.Depth = Position.DepthEnum.MIDDLE;
+
+                double yOuter = sideSign * (beamB / 2.0 + 40.0);
+                double yStart = sideSign * (beamB / 2.0);
+                double yApex = sideSign * (beamB / 2.0 - rbsC);
+
+                cutter.AddContourPoint(new ContourPoint(new Point(rbsA, yOuter, zLevel), null));
+                cutter.AddContourPoint(new ContourPoint(new Point(rbsA, yStart, zLevel), null));
+                cutter.AddContourPoint(new ContourPoint(new Point(rbsA + rbsB * 0.25, sideSign * (beamB / 2.0 - rbsC * 0.75), zLevel), null));
+                cutter.AddContourPoint(new ContourPoint(new Point(rbsA + rbsB * 0.50, yApex, zLevel), null));
+                cutter.AddContourPoint(new ContourPoint(new Point(rbsA + rbsB * 0.75, sideSign * (beamB / 2.0 - rbsC * 0.75), zLevel), null));
+                cutter.AddContourPoint(new ContourPoint(new Point(rbsA + rbsB, yStart, zLevel), null));
+                cutter.AddContourPoint(new ContourPoint(new Point(rbsA + rbsB, yOuter, zLevel), null));
+
+                if (cutter.Insert())
+                {
+                    BooleanPart booleanCut = new BooleanPart();
+                    booleanCut.Father = beam;
+                    booleanCut.SetOperativePart(cutter);
+                    booleanCut.Type = BooleanPart.BooleanTypeEnum.BOOLEAN_CUT;
+                    booleanCut.Insert();
+                    cutter.Delete();
+                }
+            };
+
+            // Apply Cuts to Top Flange (Left & Right)
+            applyRBSCut(beamH / 2.0, 1.0);
+            applyRBSCut(beamH / 2.0, -1.0);
+
+            // Apply Cuts to Bottom Flange (Left & Right)
+            applyRBSCut(-beamH / 2.0, 1.0);
+            applyRBSCut(-beamH / 2.0, -1.0);
+
+            // -------------------------------------------------------------
+            // C. BEAM WEB SHEAR TAB PLATE & BOLT ARRAY (AISC 358-16 SEC 5.6)
+            // -------------------------------------------------------------
+            double tabThk = ${tabThk.toFixed(1)};
+            double tabWidth = ${tabWidth.toFixed(1)};
+            double tabHeight = ${tabHeight.toFixed(1)};
+            double tabZMin = -tabHeight / 2.0;
+            double tabZMax = tabHeight / 2.0;
+
+            ContourPlate shearTab = new ContourPlate();
+            shearTab.Name = "WEB_SHEAR_TAB";
+            shearTab.Profile.ProfileString = $"PL{tabThk}*{tabHeight}";
+            shearTab.Material.MaterialString = "${p.matName}";
+            shearTab.Class = "3"; // Green in Tekla
+            shearTab.Position.Depth = Position.DepthEnum.FRONT;
+
+            shearTab.AddContourPoint(new ContourPoint(new Point(10.0, ${p.beamTw.toFixed(1)} / 2.0, tabZMin), null));
+            shearTab.AddContourPoint(new ContourPoint(new Point(10.0 + tabWidth, ${p.beamTw.toFixed(1)} / 2.0, tabZMin), null));
+            shearTab.AddContourPoint(new ContourPoint(new Point(10.0 + tabWidth, ${p.beamTw.toFixed(1)} / 2.0, tabZMax), null));
+            shearTab.AddContourPoint(new ContourPoint(new Point(10.0, ${p.beamTw.toFixed(1)} / 2.0, tabZMax), null));
+            shearTab.Insert();
+
+            // Field High-Strength Bolt Array
+            BoltArray tabBolts = new BoltArray();
+            tabBolts.PartToBeBolted = shearTab;
+            tabBolts.PartToBoltTo = beam;
+
+            int boltRows = ${tabBoltsRows};
+            double boltPitch = (tabHeight - 60.0) / Math.Max(1, boltRows - 1);
+            double firstBoltZ = tabZMax - 30.0;
+
+            tabBolts.FirstPosition = new Point(55.0, ${p.beamTw.toFixed(1)} / 2.0, firstBoltZ);
+            tabBolts.SecondPosition = new Point(55.0, ${p.beamTw.toFixed(1)} / 2.0, firstBoltZ - 100.0);
+            tabBolts.BoltSize = ${p.boltDia.toFixed(1)};
+            tabBolts.BoltStandard = "${p.boltGrade}";
+            tabBolts.CutLength = 100.0;
+            tabBolts.Bolt = true;
+            tabBolts.Washer1 = true;
+            tabBolts.Nut1 = true;
+
+            for (int r = 1; r < boltRows; r++)
+            {
+                tabBolts.AddBoltDistX(boltPitch);
+            }
+            tabBolts.Insert();
+
+            // Fillet Weld of Shear Tab to Column Flange
+            Weld tabColWeld = new Weld();
+            tabColWeld.MainObject = column;
+            tabColWeld.SecondaryObject = shearTab;
+            tabColWeld.ShopWeld = false;
+            tabColWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_FILLET;
+            tabColWeld.SizeAbove = ${weldSizeCol.toFixed(1)};
+            tabColWeld.TypeBelow = Weld.WeldTypeEnum.WELD_TYPE_FILLET;
+            tabColWeld.SizeBelow = ${weldSizeCol.toFixed(1)};
+            tabColWeld.Insert();
+
+            ${p.hasContinuityPlates ? `
+            // -------------------------------------------------------------
+            // D. COLUMN CONTINUITY PLATES (AISC 360-16 J10.1 - J10.3)
+            // -------------------------------------------------------------
+            double cpThk = ${cpThk.toFixed(1)};
+            double cpW = ${cpW.toFixed(1)};
+            double cpD = ${cpD.toFixed(1)};
+
+            Action<double, double> createContinuityPlate = (double zPos, double sideSign) =>
+            {
+                ContourPlate cp = new ContourPlate();
+                cp.Name = "CONTINUITY_PLATE";
+                cp.Profile.ProfileString = $"PL{cpThk}*{cpW}";
+                cp.Material.MaterialString = "${p.matName}";
+                cp.Class = "7"; // Magenta
+                cp.Position.Depth = Position.DepthEnum.MIDDLE;
+
+                double yInner = sideSign * (${p.colTw.toFixed(1)} / 2.0 + 2.0);
+                double yOuter = sideSign * (${p.colTw.toFixed(1)} / 2.0 + cpD);
+
+                cp.AddContourPoint(new ContourPoint(new Point(-${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yInner, zPos), null));
+                cp.AddContourPoint(new ContourPoint(new Point(${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yInner, zPos), null));
+                cp.AddContourPoint(new ContourPoint(new Point(${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yOuter, zPos), null));
+                cp.AddContourPoint(new ContourPoint(new Point(-${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yOuter, zPos), null));
+                
+                if (cp.Insert())
+                {
+                    Weld cpWeld = new Weld();
+                    cpWeld.MainObject = column;
+                    cpWeld.SecondaryObject = cp;
+                    cpWeld.ShopWeld = true;
+                    cpWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_FILLET;
+                    cpWeld.SizeAbove = Math.Max(6.0, cpThk * 0.7);
+                    cpWeld.AroundWeld = true;
+                    cpWeld.Insert();
+                }
+            };
+
+            // Top Continuity Plates (aligned with beam top flange)
+            createContinuityPlate(beamH / 2.0, 1.0);
+            createContinuityPlate(beamH / 2.0, -1.0);
+
+            // Bottom Continuity Plates (aligned with beam bottom flange)
+            createContinuityPlate(-beamH / 2.0, 1.0);
+            createContinuityPlate(-beamH / 2.0, -1.0);
+            ` : '// Continuity plates not required per calculations'}
+
+            ${p.hasWebDoubler ? `
+            // -------------------------------------------------------------
+            // E. COLUMN PANEL ZONE WEB DOUBLER PLATE (AISC 360-16 J10.6)
+            // -------------------------------------------------------------
+            double dpThk = ${p.webDoublerThickness.toFixed(1)};
+            double dpHeight = beamH - 20.0;
+            double dpWidth = ${(p.colH - 2 * p.colTf - 10).toFixed(1)};
+
+            ContourPlate doubler = new ContourPlate();
+            doubler.Name = "WEB_DOUBLER";
+            doubler.Profile.ProfileString = $"PL{dpThk}*{dpWidth}";
+            doubler.Material.MaterialString = "${p.matName}";
+            doubler.Class = "6"; // Orange
+            doubler.Position.Depth = Position.DepthEnum.FRONT;
+
+            double xMin = -dpWidth / 2.0;
+            double xMax = dpWidth / 2.0;
+            double zMin = -dpHeight / 2.0;
+            double zMax = dpHeight / 2.0;
+            double yPos = ${p.colTw.toFixed(1)} / 2.0;
+
+            doubler.AddContourPoint(new ContourPoint(new Point(xMin, yPos, zMin), null));
+            doubler.AddContourPoint(new ContourPoint(new Point(xMax, yPos, zMin), null));
+            doubler.AddContourPoint(new ContourPoint(new Point(xMax, yPos, zMax), null));
+            doubler.AddContourPoint(new ContourPoint(new Point(xMin, yPos, zMax), null));
+
+            if (doubler.Insert())
+            {
+                Weld dWeld = new Weld();
+                dWeld.MainObject = column;
+                dWeld.SecondaryObject = doubler;
+                dWeld.ShopWeld = true;
+                dWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+                dWeld.SizeAbove = dpThk;
+                dWeld.AroundWeld = true;
+                dWeld.Insert();
+            }
+            ` : '// No column panel zone doubler plate required per calculations'}
+  `;
+}
+
+/**
+ * Welded Unreinforced Flange - Welded Web (WUF-W) Connection (AISC 358-16 Chapter 8)
+ */
+function generateWUFWCode(inp: any, p: any): string {
+  const weldSizeFlange = p.beamTf;
+  const weldSizeWeb = Math.max(6, Math.round(p.beamTw));
+  const cpThk = p.continuityPlateThickness || Math.max(p.beamTf, 12);
+  const cpW = p.colH - 2 * p.colTf - 6;
+  const cpD = (p.colB - p.colTw) / 2.0 - 6;
+
+  return `
+            // =============================================================
+            // AISC 358-16 CHAPTER 8: WUF-W ALL-WELDED MOMENT CONNECTION
+            // =============================================================
+
+            // 1. Top Flange CJP Groove Weld to Column Face
+            Weld topCjp = new Weld();
+            topCjp.MainObject = column;
+            topCjp.SecondaryObject = beam;
+            topCjp.ShopWeld = false;
+            topCjp.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+            topCjp.SizeAbove = ${weldSizeFlange.toFixed(1)};
+            topCjp.Insert();
+
+            // 2. Bottom Flange CJP Groove Weld to Column Face
+            Weld botCjp = new Weld();
+            botCjp.MainObject = column;
+            botCjp.SecondaryObject = beam;
+            botCjp.ShopWeld = false;
+            botCjp.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+            botCjp.SizeAbove = ${weldSizeFlange.toFixed(1)};
+            botCjp.Insert();
+
+            // 3. Beam Web Full-Penetration / Heavy Fillet Weld
+            Weld webWeld = new Weld();
+            webWeld.MainObject = column;
+            webWeld.SecondaryObject = beam;
+            webWeld.ShopWeld = false;
+            webWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+            webWeld.SizeAbove = ${weldSizeWeb.toFixed(1)};
+            webWeld.Insert();
+
+            ${p.hasContinuityPlates ? `
+            // 4. Column Continuity Plates
+            double cpThk = ${cpThk.toFixed(1)};
+            double cpW = ${cpW.toFixed(1)};
+            double cpD = ${cpD.toFixed(1)};
+            Action<double, double> createContinuityPlate = (double zPos, double sideSign) =>
+            {
+                ContourPlate cp = new ContourPlate();
+                cp.Name = "CONTINUITY_PLATE";
+                cp.Profile.ProfileString = $"PL{cpThk}*{cpW}";
+                cp.Material.MaterialString = "${p.matName}";
+                cp.Class = "7";
+                cp.Position.Depth = Position.DepthEnum.MIDDLE;
+
+                double yInner = sideSign * (${p.colTw.toFixed(1)} / 2.0 + 2.0);
+                double yOuter = sideSign * (${p.colTw.toFixed(1)} / 2.0 + cpD);
+
+                cp.AddContourPoint(new ContourPoint(new Point(-${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yInner, zPos), null));
+                cp.AddContourPoint(new ContourPoint(new Point(${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yInner, zPos), null));
+                cp.AddContourPoint(new ContourPoint(new Point(${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yOuter, zPos), null));
+                cp.AddContourPoint(new ContourPoint(new Point(-${(p.colH / 2 - p.colTf - 3).toFixed(1)}, yOuter, zPos), null));
+                cp.Insert();
+            };
+            createContinuityPlate(${p.beamH.toFixed(1)} / 2.0, 1.0);
+            createContinuityPlate(${p.beamH.toFixed(1)} / 2.0, -1.0);
+            createContinuityPlate(-${p.beamH.toFixed(1)} / 2.0, 1.0);
+            createContinuityPlate(-${p.beamH.toFixed(1)} / 2.0, -1.0);
+            ` : '// Continuity plates not required'}
+  `;
+}
+
+/**
+ * Bolted Flange Plate (BFP) Moment Connection (AISC 358-16 Chapter 7)
+ */
+function generateBFPCode(inp: any, p: any): string {
+  const tfp = Math.max(12, Math.round(p.beamTf * 1.2));
+  const bfp = p.beamB;
+  const lfp = Math.max(350, Math.round(p.beamH * 0.9));
+  const tabThk = Math.max(10, Math.round(p.beamTw * 1.25));
+  const tabHeight = Math.max(120, Math.round(p.beamH - 2 * p.beamTf - 60));
+
+  return `
+            // =============================================================
+            // AISC 358-16 CHAPTER 7: BOLTED FLANGE PLATE (BFP) CONNECTION
+            // =============================================================
+            double tfp = ${tfp.toFixed(1)};
+            double bfp = ${bfp.toFixed(1)};
+            double lfp = ${lfp.toFixed(1)};
+            double beamH = ${p.beamH.toFixed(1)};
+
+            // 1. Top Flange Splice Plate
+            ContourPlate topPl = new ContourPlate();
+            topPl.Name = "TOP_FLANGE_PLATE";
+            topPl.Profile.ProfileString = $"PL{tfp}*{bfp}";
+            topPl.Material.MaterialString = "${p.matName}";
+            topPl.Class = "4";
+            topPl.Position.Depth = Position.DepthEnum.FRONT;
+            topPl.AddContourPoint(new ContourPoint(new Point(0, -bfp / 2.0, beamH / 2.0 + tfp), null));
+            topPl.AddContourPoint(new ContourPoint(new Point(lfp, -bfp / 2.0, beamH / 2.0 + tfp), null));
+            topPl.AddContourPoint(new ContourPoint(new Point(lfp, bfp / 2.0, beamH / 2.0 + tfp), null));
+            topPl.AddContourPoint(new ContourPoint(new Point(0, bfp / 2.0, beamH / 2.0 + tfp), null));
+            topPl.Insert();
+
+            // 2. Bottom Flange Splice Plate
+            ContourPlate botPl = new ContourPlate();
+            botPl.Name = "BOT_FLANGE_PLATE";
+            botPl.Profile.ProfileString = $"PL{tfp}*{bfp}";
+            botPl.Material.MaterialString = "${p.matName}";
+            botPl.Class = "4";
+            botPl.Position.Depth = Position.DepthEnum.BACK;
+            botPl.AddContourPoint(new ContourPoint(new Point(0, -bfp / 2.0, -beamH / 2.0 - tfp), null));
+            botPl.AddContourPoint(new ContourPoint(new Point(lfp, -bfp / 2.0, -beamH / 2.0 - tfp), null));
+            botPl.AddContourPoint(new ContourPoint(new Point(lfp, bfp / 2.0, -beamH / 2.0 - tfp), null));
+            botPl.AddContourPoint(new ContourPoint(new Point(0, bfp / 2.0, -beamH / 2.0 - tfp), null));
+            botPl.Insert();
+
+            // 3. Welds connecting Flange Plates to Column Face
+            Weld topPlWeld = new Weld();
+            topPlWeld.MainObject = column;
+            topPlWeld.SecondaryObject = topPl;
+            topPlWeld.ShopWeld = false;
+            topPlWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+            topPlWeld.SizeAbove = tfp;
+            topPlWeld.Insert();
+
+            Weld botPlWeld = new Weld();
+            botPlWeld.MainObject = column;
+            botPlWeld.SecondaryObject = botPl;
+            botPlWeld.ShopWeld = false;
+            botPlWeld.TypeAbove = Weld.WeldTypeEnum.WELD_TYPE_BEVEL_GROOVE_SINGLE_V;
+            botPlWeld.SizeAbove = tfp;
+            botPlWeld.Insert();
+
+            // 4. Bolt Arrays through Flange Plates and Beam Flanges
+            BoltArray topFlangeBolts = new BoltArray();
+            topFlangeBolts.PartToBeBolted = topPl;
+            topFlangeBolts.PartToBoltTo = beam;
+            topFlangeBolts.FirstPosition = new Point(90.0, -${(p.gauge / 2).toFixed(1)}, beamH / 2.0);
+            topFlangeBolts.SecondPosition = new Point(lfp - 40.0, -${(p.gauge / 2).toFixed(1)}, beamH / 2.0);
+            topFlangeBolts.BoltSize = ${p.boltDia.toFixed(1)};
+            topFlangeBolts.BoltStandard = "${p.boltGrade}";
+            topFlangeBolts.CutLength = 120.0;
+            topFlangeBolts.AddBoltDistY(${p.gauge.toFixed(1)});
+            topFlangeBolts.Insert();
+  `;
 }
 
 /**

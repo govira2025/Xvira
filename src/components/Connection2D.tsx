@@ -1543,7 +1543,528 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
       </div>
     );
   }
+  // =========================================================================
+  // 4. MOMENT & SEISMIC PREQUALIFIED CONNECTION (RBS, 4E/8E END-PLATE, WUF-W, BFP)
+  // =========================================================================
+  if (input.connectionCategory === 'moment') {
+    const isRBS = input.momentConnectionType === 'RBS' || input.connectionFamily === 'rbs' || (input as any).connectionType === 'RBS';
+    const isEndPlate = input.momentConnectionType === 'EndPlate' || input.connectionFamily === 'end_plate';
+    const isWufw = input.momentConnectionType === 'WUF-W';
+    const isBFP = input.momentConnectionType === 'BFP';
 
+    const col = input.columnProfile || { h: 320, b: 300, tw: 11.5, tf: 17.5, name: 'HEB 300' };
+    const beam = input.beamProfile || { h: 360, b: 170, tw: 8, tf: 12.7, name: 'IPE 360' };
+
+    const db = Math.max(80, Number(beam.h) || 360);
+    const bfb = Math.max(40, Number(beam.b) || 170);
+    const tfb = Math.max(4, Number(beam.tf) || 12.7);
+    const twb = Math.max(3, Number(beam.tw) || 8);
+
+    const dc = Math.max(80, Number(col.h) || 300);
+    const bfc = Math.max(40, Number(col.b) || 300);
+    const tfc = Math.max(4, Number(col.tf) || 15);
+    const twc = Math.max(3, Number(col.tw) || 10);
+
+    // RBS parameters
+    const rbsA = Number(input.rbsA) > 0 ? Number(input.rbsA) : Math.round(0.60 * bfb);
+    const rbsB = Number(input.rbsB) > 0 ? Number(input.rbsB) : Math.round(0.75 * db);
+    const rbsC = Number(input.rbsC) > 0 ? Number(input.rbsC) : Math.round(0.20 * bfb);
+    const rbsR = Math.round((4 * Math.pow(rbsC, 2) + Math.pow(rbsB, 2)) / (8 * Math.max(rbsC, 1)));
+    const remainingW = bfb - 2 * rbsC;
+    const sh = rbsA + rbsB / 2;
+
+    // Continuity plates & Doubler plate
+    const hasContinuity = Boolean(input.hasContinuityPlates ?? true);
+    const continuityThk = Math.max(10, Math.round(tfb));
+    const hasDoubler = Boolean(input.hasWebDoubler ?? (input as any).hasWebDoubler);
+    const doublerThk = Number(input.webDoublerThickness || (input as any).webDoublerThickness || 12);
+
+    // Drawing Scales & Offsets
+    const sc = 0.85; // Scale factor
+    const elColW = dc * sc;
+    const elColH = 680;
+    const elColX = 140;
+    const elColY = 110;
+
+    const elBeamX = elColX + elColW;
+    const elBeamY = elColY + (elColH - db * sc) / 2;
+    const elBeamH = db * sc;
+    const elBeamL = 600;
+    const elTfb = tfb * sc;
+    const elTfc = tfc * sc;
+
+    // Web Shear Tab
+    const tabW = 100 * sc;
+    const tabH = Math.max(60, (db - 2 * tfb - 60)) * sc;
+    const tabX = elBeamX + 12;
+    const tabY = elBeamY + (elBeamH - tabH) / 2;
+
+    // Rat Hole (Weld Access Hole)
+    const ratR = 12 * sc;
+    const ratL = 35 * sc;
+
+    // Plan View (Top Flange View of RBS Cutout)
+    const plCx = 1220;
+    const plCy = 420;
+    const plBeamL = 620;
+    const plBfb = bfb * sc * 1.5; // Slightly magnified for flange clarity
+    const plRbsA = rbsA * sc;
+    const plRbsB = rbsB * sc;
+    const plRbsC = (rbsC / bfb) * plBfb;
+    const plSh = plRbsA + plRbsB / 2;
+
+    const handleDownloadSVG = () => {
+      if (!svgRef.current) return;
+      const svgData = new XMLSerializer().serializeToString(svgRef.current);
+      const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Moment_Connection_${input.momentConnectionType || 'RBS'}_2D.svg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    };
+
+    const handleDownloadDXF = () => {
+      try {
+        const dummyResult = result || {
+          isPass: true,
+          utilization: 0.5,
+          shearCapacity: 100,
+          messages: [],
+          warnings: [],
+          steps: []
+        };
+        const dxfContent = generateDXF(input, dummyResult as any, projectMetadata);
+        const blob = new Blob([dxfContent], { type: 'application/dxf;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Moment_Connection_${input.momentConnectionType || 'RBS'}.dxf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch (err) {
+        console.error('Failed to generate DXF', err);
+      }
+    };
+
+    const zoom = (factor: number) => {
+      setScale(s => Math.max(0.5, Math.min(s * factor, 3)));
+    };
+    const resetZoom = () => setScale(1);
+
+    return (
+      <div className="w-full h-full flex flex-col bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        {/* Top Controls Toolbar */}
+        <div className="bg-slate-950/90 border-b border-slate-800 p-3 flex justify-between items-center text-xs font-semibold text-slate-200 z-10 flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-sm text-white">
+              {lang === 'fa' 
+                ? (isRBS ? 'نقشه و جزئیات فنی اتصال لرزه‌ای مقطع کاهش‌یافته (RBS Dog-Bone)' : 'نقشه فنی اتصال گیردار خمشی')
+                : (isRBS ? '2D Technical Detailing: RBS Moment Connection (AISC 358)' : '2D Technical Detailing: Moment Connection')}
+            </span>
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+              {isRBS ? 'AISC 358 CH.5 PREQUALIFIED' : (isEndPlate ? 'BOLTED END-PLATE' : 'MOMENT CONNECTION')}
+            </span>
+            {isRBS && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                SMF / IMF
+              </span>
+            )}
+          </div>
+
+          <div className="flex gap-2 items-center flex-wrap">
+            <button onClick={() => zoom(1.2)} className="p-1.5 bg-slate-800 border border-slate-700 rounded hover:bg-slate-700 text-slate-300 cursor-pointer" title={t('zoomInTip', lang)}><ZoomIn className="w-4 h-4" /></button>
+            <button onClick={() => zoom(0.8)} className="p-1.5 bg-slate-800 border border-slate-700 rounded hover:bg-slate-700 text-slate-300 cursor-pointer" title={t('zoomOutTip', lang)}><ZoomOut className="w-4 h-4" /></button>
+            <button onClick={resetZoom} className="p-1.5 bg-slate-800 border border-slate-700 rounded hover:bg-slate-700 text-slate-300 cursor-pointer" title={t('resetTip', lang)}><Maximize className="w-4 h-4" /></button>
+            
+            <button onClick={handleDownloadSVG} className="px-3 py-1.5 bg-slate-800 text-white rounded text-xs flex items-center gap-1.5 hover:bg-slate-700 transition shadow-sm font-medium cursor-pointer border border-slate-700">
+              <Download className="w-3.5 h-3.5 text-slate-300" /> {t('exportSvg', lang)}
+            </button>
+            <button onClick={handleDownloadDXF} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs flex items-center gap-1.5 transition shadow-sm font-medium cursor-pointer">
+              <FileCode2 className="w-3.5 h-3.5 text-amber-200" /> {t('exportDxf', lang)}
+            </button>
+            <button onClick={() => setShowCADSheetModal(true)} className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs flex items-center gap-1.5 transition shadow-sm font-bold cursor-pointer">
+              <Layers className="w-3.5 h-3.5 text-indigo-200" />
+              <span>{lang === 'fa' ? 'شیت تجمیعی CAD' : 'CAD Sheet'}</span>
+            </button>
+            <button onClick={handleDownloadNC1} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs flex items-center gap-1.5 transition shadow-sm font-bold cursor-pointer">
+              <Cpu className="w-3.5 h-3.5 text-emerald-200" />
+              <span>{lang === 'fa' ? 'خروجی NC1' : 'NC1 (CNC)'}</span>
+            </button>
+            <button onClick={() => setShowTemplateModal(true)} className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs flex items-center gap-1.5 transition shadow-sm font-bold cursor-pointer">
+              <Printer className="w-3.5 h-3.5 text-rose-200" />
+              <span>{lang === 'fa' ? 'شابلون ۱:۱' : 'Scale 1:1'}</span>
+            </button>
+            <button onClick={() => setShowTeklaModal(true)} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs flex items-center gap-1.5 transition shadow-sm font-bold cursor-pointer">
+              <Terminal className="w-3.5 h-3.5 text-blue-200" />
+              <span>{lang === 'fa' ? 'ماکروی تکلا' : 'Tekla (.cs)'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 2D SVG Drafting Viewport */}
+        <div className="flex-1 overflow-auto bg-slate-950 flex items-center justify-center relative cursor-move" style={{ backgroundImage: 'radial-gradient(#334155 1px, transparent 1px)', backgroundSize: '24px 24px' }}>
+          <div style={{ transform: `scale(${scale})`, transition: 'transform 0.2s ease-out' }} className="w-full h-full flex items-center justify-center origin-center">
+            <svg ref={svgRef} width="100%" height="100%" viewBox="0 0 1600 850" preserveAspectRatio="xMidYMid meet" className="drop-shadow-sm select-none">
+              <defs>
+                <pattern id="rbsGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+                  <path d="M 30 0 L 0 0 0 30" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1" />
+                </pattern>
+                <pattern id="doublerHatch" width="16" height="16" patternUnits="userSpaceOnUse">
+                  <path d="M 0,16 L 16,0 M 8,24 L 24,8 M -8,8 L 8,-8" stroke="#38bdf8" strokeWidth="1.2" opacity="0.3" />
+                </pattern>
+                <marker id="rbsArrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8" />
+                </marker>
+                <marker id="rbsArrowAmber" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#f59e0b" />
+                </marker>
+              </defs>
+
+              <rect width="100%" height="100%" fill="url(#rbsGrid)" />
+
+              {/* View Divider Line */}
+              <line x1="880" y1="60" x2="880" y2="780" stroke="#334155" strokeWidth="1.5" strokeDasharray="6 6" />
+
+              {/* ========================================================== */}
+              {/* VIEW 1: ELEVATION VIEW (نمای روبرو و چشمه اتصال)            */}
+              {/* ========================================================== */}
+              <g id="elevation-moment-view">
+                {/* View Title */}
+                <text x="480" y="55" fill="#f8fafc" fontSize="16" fontWeight="bold" textAnchor="middle">
+                  {lang === 'fa' ? 'نمای روبرو: چشمه اتصال ستون، ورق‌های پیوستگی و اتصال جان' : 'ELEVATION VIEW: COLUMN PANEL ZONE & BEAM DETAIL'}
+                </text>
+                <text x="480" y="78" fill="#94a3b8" fontSize="12" textAnchor="middle">
+                  {col.name} × {beam.name} • {isRBS ? 'جوش‌های نفوذی شیاری کامل (CJP Groove Welds)' : 'Moment Welds'}
+                </text>
+
+                {/* Column Flanges & Web */}
+                {/* Column left flange */}
+                <rect x={elColX} y={elColY} width={elTfc} height={elColH} fill="#1e293b" stroke={colors.column} strokeWidth="2" />
+                {/* Column right flange (beam connection face) */}
+                <rect x={elColX + elColW - elTfc} y={elColY} width={elTfc} height={elColH} fill="#1e293b" stroke={colors.column} strokeWidth="2" />
+                {/* Column web interior */}
+                <rect x={elColX + elTfc} y={elColY} width={elColW - 2 * elTfc} height={elColH} fill="#0f172a" stroke="#334155" strokeWidth="1" />
+
+                {/* Column Centerline */}
+                <line x1={elColX + elColW / 2} y1={elColY - 30} x2={elColX + elColW / 2} y2={elColY + elColH + 30} stroke="#ef4444" strokeWidth="1" strokeDasharray="10 3 2 3" opacity="0.6" />
+
+                {/* Panel Zone Web Doubler Plate if present */}
+                {hasDoubler && (
+                  <g id="panel-zone-doubler">
+                    <rect 
+                      x={elColX + elTfc + 2} 
+                      y={elBeamY - 2} 
+                      width={elColW - 2 * elTfc - 4} 
+                      height={elBeamH + 4} 
+                      fill="url(#doublerHatch)" 
+                      stroke="#38bdf8" 
+                      strokeWidth="2" 
+                    />
+                    <text x={elColX + elColW / 2} y={elBeamY + elBeamH / 2} fill="#38bdf8" fontSize="11" fontWeight="bold" textAnchor="middle">
+                      {lang === 'fa' ? `ورق مضاعف جان PL ${doublerThk}mm` : `Web Doubler PL ${doublerThk}`}
+                    </text>
+                  </g>
+                )}
+
+                {/* Continuity Plates inside column aligned with beam top & bottom flanges */}
+                {hasContinuity && (
+                  <g id="continuity-plates">
+                    {/* Top Continuity Plate */}
+                    <rect 
+                      x={elColX + elTfc} 
+                      y={elBeamY} 
+                      width={elColW - 2 * elTfc} 
+                      height={continuityThk * sc} 
+                      fill="#f59e0b" 
+                      stroke="#d97706" 
+                      strokeWidth="1.5" 
+                    />
+                    {/* Bottom Continuity Plate */}
+                    <rect 
+                      x={elColX + elTfc} 
+                      y={elBeamY + elBeamH - continuityThk * sc} 
+                      width={elColW - 2 * elTfc} 
+                      height={continuityThk * sc} 
+                      fill="#f59e0b" 
+                      stroke="#d97706" 
+                      strokeWidth="1.5" 
+                    />
+                    <text x={elColX - 10} y={elBeamY + 5} fill="#f59e0b" fontSize="10" textAnchor="end" fontWeight="bold">
+                      {lang === 'fa' ? `ورق پیوستگی بال بالا (t=${continuityThk})` : `Top Cont. Plate`}
+                    </text>
+                    <text x={elColX - 10} y={elBeamY + elBeamH} fill="#f59e0b" fontSize="10" textAnchor="end" fontWeight="bold">
+                      {lang === 'fa' ? `ورق پیوستگی بال پایین (t=${continuityThk})` : `Bottom Cont. Plate`}
+                    </text>
+                  </g>
+                )}
+
+                {/* Beam Assembly (Elevation) */}
+                <g id="beam-elevation">
+                  {/* Beam Web */}
+                  <rect x={elBeamX} y={elBeamY + elTfb} width={elBeamL} height={elBeamH - 2 * elTfb} fill="#1e293b" stroke={colors.beam} strokeWidth="1.5" />
+                  {/* Top Flange */}
+                  <rect x={elBeamX} y={elBeamY} width={elBeamL} height={elTfb} fill="#334155" stroke={colors.beam} strokeWidth="2" />
+                  {/* Bottom Flange */}
+                  <rect x={elBeamX} y={elBeamY + elBeamH - elTfb} width={elBeamL} height={elTfb} fill="#334155" stroke={colors.beam} strokeWidth="2" />
+
+                  {/* CJP Groove Welds connecting beam flanges to column */}
+                  <rect x={elBeamX} y={elBeamY - 2} width={10} height={elTfb + 4} fill="#ef4444" rx="1" />
+                  <rect x={elBeamX} y={elBeamY + elBeamH - elTfb - 2} width={10} height={elTfb + 4} fill="#ef4444" rx="1" />
+
+                  {/* Weld Access Holes (Rat Holes per AWS D1.8) */}
+                  <path d={`M ${elBeamX} ${elBeamY + elTfb} Q ${elBeamX + ratL} ${elBeamY + elTfb + ratR} ${elBeamX + ratL} ${elBeamY + elTfb} Z`} fill="#0f172a" stroke="#10b981" strokeWidth="1.5" />
+                  <path d={`M ${elBeamX} ${elBeamY + elBeamH - elTfb} Q ${elBeamX + ratL} ${elBeamY + elBeamH - elTfb - ratR} ${elBeamX + ratL} ${elBeamY + elBeamH - elTfb} Z`} fill="#0f172a" stroke="#10b981" strokeWidth="1.5" />
+                  <text x={elBeamX + ratL + 8} y={elBeamY + elTfb + 14} fill="#10b981" fontSize="9" fontWeight="bold">
+                    {lang === 'fa' ? 'سوراخ موشی دسترسی جوش R12' : 'Rat Hole R12'}
+                  </text>
+
+                  {/* Web Shear Tab Plate & High Strength Fasteners */}
+                  <rect x={tabX} y={tabY} width={tabW} height={tabH} fill="#0284c7" fillOpacity="0.8" stroke="#38bdf8" strokeWidth="2" rx="3" />
+                  {/* Shear Tab Weld to column face */}
+                  <line x1={tabX} y1={tabY} x2={tabX} y2={tabY + tabH} stroke="#ef4444" strokeWidth="5" strokeLinecap="round" />
+
+                  {/* Fastener Group in Web Shear Tab */}
+                  {[0.25, 0.5, 0.75].map((ratio, idx) => {
+                    const boltY = tabY + tabH * ratio;
+                    const boltX = tabX + tabW / 2;
+                    return (
+                      <g key={idx}>
+                        <circle cx={boltX} cy={boltY} r="7" fill="#f8fafc" stroke="#0f172a" strokeWidth="2" />
+                        <line x1={boltX - 4} y1={boltY} x2={boltX + 4} y2={boltY} stroke="#0f172a" strokeWidth="1.5" />
+                        <line x1={boltX} y1={boltY - 4} x2={boltX} y2={boltY + 4} stroke="#0f172a" strokeWidth="1.5" />
+                      </g>
+                    );
+                  })}
+                  <text x={tabX + tabW / 2} y={tabY + tabH + 18} fill="#38bdf8" fontSize="10" textAnchor="middle" fontWeight="bold">
+                    {lang === 'fa' ? 'ورق برشی جان با پیچ‌های A325' : 'Web Shear Tab'}
+                  </text>
+
+                  {/* Plastic Hinge Centerline Indicator (sh) */}
+                  {isRBS && (
+                    <g id="plastic-hinge-elevation">
+                      <line 
+                        x1={elBeamX + sh * sc} 
+                        y1={elBeamY - 40} 
+                        x2={elBeamX + sh * sc} 
+                        y2={elBeamY + elBeamH + 40} 
+                        stroke="#f43f5e" 
+                        strokeWidth="2" 
+                        strokeDasharray="6 4" 
+                      />
+                      <rect x={elBeamX + sh * sc - 40} y={elBeamY - 55} width={80} height={18} rx={4} fill="#f43f5e" />
+                      <text x={elBeamX + sh * sc} y={elBeamY - 42} fill="#ffffff" fontSize="10" fontWeight="bold" textAnchor="middle">
+                        {lang === 'fa' ? 'مفصل پلاستیک' : 'PLASTIC HINGE'}
+                      </text>
+                      <text x={elBeamX + sh * sc} y={elBeamY + elBeamH + 55} fill="#f43f5e" fontSize="10" fontWeight="bold" textAnchor="middle">
+                        sh = {sh} mm
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Beam Name & Elevation Dimension */}
+                  <text x={elBeamX + elBeamL / 2} y={elBeamY + elBeamH / 2} fill="#64748b" fontSize="18" fontWeight="bold" textAnchor="middle">
+                    {beam.name} (db = {db} mm)
+                  </text>
+                </g>
+
+                {/* Elevation Dimensioning */}
+                {/* Column Face to Plastic Hinge Distance sh */}
+                <line x1={elBeamX} y1={elBeamY + elBeamH + 25} x2={elBeamX + sh * sc} y2={elBeamY + elBeamH + 25} stroke="#38bdf8" strokeWidth="1.5" />
+                <line x1={elBeamX} y1={elBeamY + elBeamH + 18} x2={elBeamX} y2={elBeamY + elBeamH + 32} stroke="#38bdf8" strokeWidth="1.5" />
+                <line x1={elBeamX + sh * sc} y1={elBeamY + elBeamH + 18} x2={elBeamX + sh * sc} y2={elBeamY + elBeamH + 32} stroke="#38bdf8" strokeWidth="1.5" />
+                <text x={elBeamX + (sh * sc) / 2} y={elBeamY + elBeamH + 20} fill="#38bdf8" fontSize="11" fontWeight="bold" textAnchor="middle">
+                  sh = {sh} mm
+                </text>
+              </g>
+
+              {/* ========================================================== */}
+              {/* VIEW 2: PLAN VIEW (پلان بال تیر و مقطع استخوان سگی RBS)      */}
+              {/* ========================================================== */}
+              <g id="plan-rbs-view">
+                {/* View Title */}
+                <text x="1240" y="55" fill="#f8fafc" fontSize="16" fontWeight="bold" textAnchor="middle">
+                  {lang === 'fa' ? 'پلان بال تیر: هندسه دقیق برش استخوان سگی (AISC 358)' : 'PLAN VIEW: BEAM FLANGE RBS CUTOUT GEOMETRY'}
+                </text>
+                <text x="1240" y="78" fill="#94a3b8" fontSize="12" textAnchor="middle">
+                  a = {rbsA} mm • b = {rbsB} mm • c = {rbsC} mm • R = {rbsR} mm
+                </text>
+
+                {/* Column Flange Face (Left Side) */}
+                <rect x="920" y={plCy - plBfb / 2 - 40} width={25} height={plBfb + 80} fill="#1e293b" stroke={colors.column} strokeWidth="2" />
+                <text x="905" y={plCy} fill="#94a3b8" fontSize="12" fontWeight="bold" textAnchor="middle" transform={`rotate(-90 905 ${plCy})`}>
+                  {col.name} (Face)
+                </text>
+
+                {/* Beam Flange Path with Smooth Circular RBS Cutout */}
+                {/* Start X of beam: 945 */}
+                {(() => {
+                  const bStartX = 945;
+                  const cutStartX = bStartX + plRbsA;
+                  const cutEndX = cutStartX + plRbsB;
+                  const cutMidX = cutStartX + plRbsB / 2;
+                  const bEndX = bStartX + plBeamL;
+
+                  const topY = plCy - plBfb / 2;
+                  const botY = plCy + plBfb / 2;
+
+                  return (
+                    <g id="rbs-flange-shape">
+                      {/* Flange Solid with Circular Cutout on both sides */}
+                      <path 
+                        d={`
+                          M ${bStartX} ${topY}
+                          L ${cutStartX} ${topY}
+                          Q ${cutMidX} ${topY + plRbsC} ${cutEndX} ${topY}
+                          L ${bEndX} ${topY}
+                          L ${bEndX} ${botY}
+                          L ${cutEndX} ${botY}
+                          Q ${cutMidX} ${botY - plRbsC} ${cutStartX} ${botY}
+                          L ${bStartX} ${botY}
+                          Z
+                        `} 
+                        fill="#1e293b" 
+                        stroke={colors.beam} 
+                        strokeWidth="2.5" 
+                      />
+
+                      {/* Beam Web Centerline underneath */}
+                      <line x1={bStartX} y1={plCy} x2={bEndX} y2={plCy} stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="8 4" opacity="0.6" />
+
+                      {/* CJP Welds at column face */}
+                      <line x1={bStartX} y1={topY} x2={bStartX} y2={botY} stroke="#ef4444" strokeWidth="6" strokeLinecap="round" />
+
+                      {/* Dimension: Distance 'a' (Column Face to Cut Start) */}
+                      <line x1={bStartX} y1={topY - 30} x2={cutStartX} y2={topY - 30} stroke="#38bdf8" strokeWidth="1.5" />
+                      <line x1={bStartX} y1={topY - 40} x2={bStartX} y2={topY - 20} stroke="#38bdf8" strokeWidth="1.5" />
+                      <line x1={cutStartX} y1={topY - 40} x2={cutStartX} y2={topY - 20} stroke="#38bdf8" strokeWidth="1.5" />
+                      <text x={(bStartX + cutStartX) / 2} y={topY - 35} fill="#38bdf8" fontSize="12" fontWeight="bold" textAnchor="middle">
+                        a = {rbsA}
+                      </text>
+
+                      {/* Dimension: Length 'b' (Cutout Length) */}
+                      <line x1={cutStartX} y1={topY - 30} x2={cutEndX} y2={topY - 30} stroke="#f59e0b" strokeWidth="1.8" />
+                      <line x1={cutStartX} y1={topY - 40} x2={cutStartX} y2={topY - 20} stroke="#f59e0b" strokeWidth="1.8" />
+                      <line x1={cutEndX} y1={topY - 40} x2={cutEndX} y2={topY - 20} stroke="#f59e0b" strokeWidth="1.8" />
+                      <text x={cutMidX} y={topY - 35} fill="#f59e0b" fontSize="13" fontWeight="bold" textAnchor="middle">
+                        b = {rbsB}
+                      </text>
+
+                      {/* Dimension: Depth 'c' (Cutout Depth) */}
+                      <line x1={cutMidX} y1={topY} x2={cutMidX} y2={topY + plRbsC} stroke="#10b981" strokeWidth="1.5" />
+                      <line x1={cutMidX - 8} y1={topY} x2={cutMidX + 8} y2={topY} stroke="#10b981" strokeWidth="1.5" />
+                      <line x1={cutMidX - 8} y1={topY + plRbsC} x2={cutMidX + 8} y2={topY + plRbsC} stroke="#10b981" strokeWidth="1.5" />
+                      <text x={cutMidX + 15} y={topY + plRbsC / 2 + 4} fill="#10b981" fontSize="11" fontWeight="bold">
+                        c = {rbsC}
+                      </text>
+
+                      {/* Circular Radius R Indicator Callout */}
+                      <path d={`M ${cutMidX} ${topY + plRbsC} L ${cutMidX + 45} ${topY + plRbsC + 50} L ${cutMidX + 110} ${topY + plRbsC + 50}`} fill="none" stroke="#f59e0b" strokeWidth="1.5" />
+                      <circle cx={cutMidX} cy={topY + plRbsC} r="3" fill="#f59e0b" />
+                      <text x={cutMidX + 115} y={topY + plRbsC + 54} fill="#f59e0b" fontSize="12" fontWeight="bold">
+                        R = {rbsR} mm
+                      </text>
+
+                      {/* Plastic Hinge Centerline in Plan View */}
+                      <line x1={cutMidX} y1={topY - 60} x2={cutMidX} y2={botY + 60} stroke="#f43f5e" strokeWidth="1.8" strokeDasharray="6 4" />
+                      <text x={cutMidX} y={botY + 75} fill="#f43f5e" fontSize="11" fontWeight="bold" textAnchor="middle">
+                        {lang === 'fa' ? 'محور مفصل پلاستیک' : 'Plastic Hinge Axis'}
+                      </text>
+
+                      {/* Flange Width Dimension (bf) */}
+                      <line x1={bEndX + 20} y1={topY} x2={bEndX + 20} y2={botY} stroke="#94a3b8" strokeWidth="1.5" />
+                      <line x1={bEndX + 10} y1={topY} x2={bEndX + 30} y2={topY} stroke="#94a3b8" strokeWidth="1.5" />
+                      <line x1={bEndX + 10} y1={botY} x2={bEndX + 30} y2={botY} stroke="#94a3b8" strokeWidth="1.5" />
+                      <text x={bEndX + 35} y={plCy} fill="#94a3b8" fontSize="12" fontWeight="bold" dominantBaseline="middle">
+                        bf = {bfb} mm
+                      </text>
+
+                      {/* Reduced Flange Width Dimension (b_rbs = bf - 2c) */}
+                      <line x1={cutMidX} y1={topY + plRbsC} x2={cutMidX} y2={botY - plRbsC} stroke="#ec4899" strokeWidth="1.5" strokeDasharray="4 2" />
+                      <text x={cutMidX - 10} y={plCy} fill="#ec4899" fontSize="11" fontWeight="bold" textAnchor="end" dominantBaseline="middle">
+                        b_rbs = {remainingW} mm
+                      </text>
+                    </g>
+                  );
+                })()}
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        {/* Bottom Technical Status & Engineering Compliance Bar */}
+        <div className="px-5 py-3 bg-slate-950/95 border-t border-slate-800 text-xs text-slate-300 flex items-center justify-between flex-wrap gap-4 z-10">
+          <div className="flex items-center gap-6 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="font-bold text-white">
+                {lang === 'fa' ? 'آیین‌نامه حاکم:' : 'Governing Standard:'}
+              </span>
+              <span className="text-slate-400 font-mono">AISC 358-16 Ch.5 / مبحث دهم (۱۴۰۱)</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">{lang === 'fa' ? 'کاهش عرض بال:' : 'Flange Reduction:'}</span>
+              <span className="font-mono font-bold text-amber-400">{((2 * rbsC / bfb) * 100).toFixed(1)}%</span>
+              <span className="text-[10px] text-slate-500">(Max 50%)</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">{lang === 'fa' ? 'ورق‌های پیوستگی:' : 'Continuity Plates:'}</span>
+              <span className={`font-mono font-bold ${hasContinuity ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {hasContinuity ? (lang === 'fa' ? `تعبیه شده (PL ${continuityThk}mm)` : `Installed (PL ${continuityThk})`) : (lang === 'fa' ? 'اختیاری' : 'Optional')}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">{lang === 'fa' ? 'چشمه اتصال ستون:' : 'Panel Zone:'}</span>
+              <span className={`font-mono font-bold ${hasDoubler ? 'text-blue-400' : 'text-emerald-400'}`}>
+                {hasDoubler ? (lang === 'fa' ? `ورق مضاعف جان PL ${doublerThk}mm` : `Doubler PL ${doublerThk}`) : (lang === 'fa' ? 'بدون نیاز به ورق مضاعف' : 'No Doubler Req.')}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-slate-400 font-mono text-xs">
+              DCR Max:
+            </span>
+            <span className={`font-mono font-bold px-2.5 py-0.5 rounded text-xs ${(result?.utilization || 0) <= 1.0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}`}>
+              {(result?.utilization || 0).toFixed(3)} ({(result?.isPass ?? true) ? 'PASS' : 'FAIL'})
+            </span>
+          </div>
+        </div>
+
+        {/* Modals */}
+        <NC1ExportModal
+          isOpen={showNC1Modal}
+          onClose={() => setShowNC1Modal(false)}
+          parts={nc1Parts}
+          metadata={projectMetadata}
+          lang={lang}
+        />
+        <CADSheetExportModal
+          isOpen={showCADSheetModal}
+          onClose={() => setShowCADSheetModal(false)}
+          lang={lang}
+          fallbackInput={input}
+        />
+        <Scale1to1TemplateModal
+          isOpen={showTemplateModal}
+          onClose={() => setShowTemplateModal(false)}
+          lang={lang}
+          fallbackInput={input}
+        />
+        <TeklaMacroModal
+          isOpen={showTeklaModal}
+          onClose={() => setShowTeklaModal(false)}
+          lang={lang}
+        />
+      </div>
+    );
+  }
   const { columnProfile, beamProfile, angleProfile, plateProfile, connectionFamily, bolt, fasteningMethod, boltCols, boltRows, spacingMode, beamCopeType, copeDetails, weldSize, weldLength } = input;
   const isDoubleAngle = connectionFamily === 'double_angle';
   const isEndPlate = connectionFamily === 'end_plate';

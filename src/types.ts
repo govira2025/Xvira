@@ -18,7 +18,11 @@ export type ConnectionFamily =
   | 'base_plate'
   | 'bolted_cover_plates'
   | 'bolted_end_plate'
-  | 'welded_cjp';
+  | 'welded_cjp'
+  | 'rbs'
+  | 'moment'
+  | 'wuf_w'
+  | 'bfp';
 export type SpliceType = 'column_splice' | 'beam_splice';
 export type SpliceDetailingType = 'bolted_cover_plates' | 'bolted_end_plate' | 'welded_cjp';
 export type FasteningMethod = 'welded' | 'bolted';
@@ -289,6 +293,14 @@ export interface CalcInput {
   endPlateWebWeldSize?: number;
   hasStiffener?: boolean;
   hasContinuityPlates?: boolean;
+  hasWebDoubler?: boolean;
+  webDoublerThickness?: number;
+  rbsA?: number;
+  rbsB?: number;
+  rbsC?: number;
+  beamSpan?: number;
+  gravityLoadW?: number;
+  ryFactor?: number;
   hasEdgeStiffener?: boolean;
   referenceCapacity?: number;
   governingLimitState?: string;

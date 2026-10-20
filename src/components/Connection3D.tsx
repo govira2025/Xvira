@@ -178,8 +178,14 @@ function buildMainBeam(profile?: Profile, length: number = 2000, color: string =
   return group;
 }
 
-// Build secondary connected beam
-function buildSecondaryBeam(profile?: Profile, length: number = 1300, startX: number = 150, color: string = '#0f766e'): THREE.Group {
+// Build secondary connected beam (supports standard I-section and RBS Dogbone cut)
+function buildSecondaryBeam(
+  profile?: Profile,
+  length: number = 1300,
+  startX: number = 150,
+  color: string = '#0f766e',
+  input?: CalcInput
+): THREE.Group {
   const group = new THREE.Group();
   const p = profile || { h: 270, b: 135, tw: 6.6, tf: 10.2, type: 'I-Section' };
   const h = Math.max(50, p.h || 270);
@@ -187,8 +193,66 @@ function buildSecondaryBeam(profile?: Profile, length: number = 1300, startX: nu
   const tw = Math.max(2, p.tw || 6.6);
   const tf = Math.max(2, p.tf || 10.2);
 
+  const isRBS = (input?.connectionCategory === 'moment' && input?.momentConnectionType === 'RBS') ||
+                input?.connectionFamily === 'rbs' ||
+                (input as any)?.momentConnectionType === 'RBS';
+
+  if (isRBS) {
+    // RBS (Reduced Beam Section / Dogbone) Geometry per AISC 358-16 Chapter 5
+    const rbsA = Number(input?.rbsA) > 0 ? Number(input?.rbsA) : Math.round(0.60 * b);
+    const rbsB = Number(input?.rbsB) > 0 ? Number(input?.rbsB) : Math.round(0.75 * h);
+    const rbsC = Number(input?.rbsC) > 0 ? Number(input?.rbsC) : Math.round(0.20 * b);
+    const R = Math.round((4 * Math.pow(rbsC, 2) + Math.pow(rbsB, 2)) / (8 * Math.max(rbsC, 1)));
+
+    // Web
+    const webLen = length;
+    const webCx = startX + webLen / 2;
+    group.add(createSteelBox(webLen, h - 2 * tf, tw, color, [webCx, 0, 0]));
+
+    // Build RBS Flange with Circular Cutout (Top & Bottom Flanges)
+    const buildRBSFlange = (flangeY: number) => {
+      const flGroup = new THREE.Group();
+
+      // 1. Zone before cut: from startX to startX + rbsA
+      const preLen = rbsA;
+      flGroup.add(createSteelBox(preLen, tf, b, color, [startX + preLen / 2, flangeY, 0]));
+
+      // 2. RBS Cutout zone: segmented circular reduction (16 smooth slices)
+      const numSlices = 16;
+      const sliceDx = rbsB / numSlices;
+      const halfB = rbsB / 2;
+
+      for (let i = 0; i < numSlices; i++) {
+        const xLocal = (i + 0.5) * sliceDx;
+        const distFromMid = Math.abs(xLocal - halfB);
+        // Circular equation: y = R - sqrt(R^2 - x^2)
+        const radSq = R * R;
+        const distSq = distFromMid * distFromMid;
+        const cutDepth = distSq < radSq ? Math.min(rbsC, R - Math.sqrt(radSq - distSq)) : rbsC;
+        const reducedWidth = Math.max(tw * 2, b - 2 * cutDepth);
+
+        const sliceCenterX = startX + rbsA + xLocal;
+        flGroup.add(createSteelBox(sliceDx + 0.5, tf, reducedWidth, color, [sliceCenterX, flangeY, 0]));
+      }
+
+      // 3. Zone after cut: from startX + rbsA + rbsB to end of beam
+      const postStartX = startX + rbsA + rbsB;
+      const postLen = Math.max(10, (startX + length) - postStartX);
+      flGroup.add(createSteelBox(postLen, tf, b, color, [postStartX + postLen / 2, flangeY, 0]));
+
+      return flGroup;
+    };
+
+    // Top Flange
+    group.add(buildRBSFlange(h / 2 - tf / 2));
+    // Bottom Flange
+    group.add(buildRBSFlange(-h / 2 + tf / 2));
+
+    return group;
+  }
+
   const cx = startX + length / 2;
-  // Web
+  // Standard Web
   group.add(createSteelBox(length, h - 2 * tf, tw, color, [cx, 0, 0]));
   // Top Flange
   group.add(createSteelBox(length, tf, b, color, [cx, h / 2 - tf / 2, 0]));
@@ -225,6 +289,7 @@ function buildMomentDetails(
   const isWufw = input.momentConnectionType === 'WUF-W';
   const isEndPlate = input.momentConnectionType === 'EndPlate' || input.connectionFamily === 'end_plate';
   const isStiffened = input.momentConnectionType === 'EndPlate';
+  const isRBS = input.momentConnectionType === 'RBS' || input.connectionFamily === 'rbs';
 
   // Continuity plates (Top: +Y, Bottom: -Y)
   const topCpGroup = new THREE.Group();
@@ -238,6 +303,69 @@ function buildMomentDetails(
   botCpGroup.add(createSteelBox(continuityPlateWidth, continuityPlateThick, continuityPlateDepth, colors.angle, [0, botFlangeY, -(continuityPlateDepth / 2 + colTw / 2)]));
   root.add(botCpGroup);
   registerPart(botCpGroup, new THREE.Vector3(0, -1, 0), 55);
+
+  // Column Panel Zone Web Doubler Plate (if hasWebDoubler or panel zone requires it)
+  const hasDoubler = Boolean(input.hasWebDoubler || (input as any).hasWebDoubler);
+  if (hasDoubler) {
+    const doublerThk = Number((input as any).webDoublerThickness || input.webDoublerThickness || 12);
+    const doublerH = Math.max(40, beamH - continuityPlateThick);
+    const doublerW = Math.max(10, colH - 2 * colTf - 4);
+    const doublerGroup = new THREE.Group();
+    // Front web doubler plate
+    doublerGroup.add(createSteelBox(doublerW, doublerH, doublerThk, '#64748b', [0, 0, colTw / 2 + doublerThk / 2]));
+    // Perimeter welding
+    doublerGroup.add(createSteelBox(doublerW, 6, 6, colors.weld, [0, doublerH / 2, colTw / 2 + doublerThk + 3]));
+    doublerGroup.add(createSteelBox(doublerW, 6, 6, colors.weld, [0, -doublerH / 2, colTw / 2 + doublerThk + 3]));
+    root.add(doublerGroup);
+    registerPart(doublerGroup, new THREE.Vector3(0, 0, 1), 60);
+  }
+
+  // RBS Seismic Detailing: CJP Flange Welds + Web Shear Tab + Backing Bars
+  if (isRBS) {
+    const rbsWeldGroup = new THREE.Group();
+    // 1. CJP Groove Welds connecting beam flanges to column flange
+    rbsWeldGroup.add(createSteelBox(14, beamTf * 1.15, beamB, colors.weld, [startX + 7, topFlangeY, 0]));
+    rbsWeldGroup.add(createSteelBox(14, beamTf * 1.15, beamB, colors.weld, [startX + 7, botFlangeY, 0]));
+
+    // 2. Steel Backing Bars
+    rbsWeldGroup.add(createSteelBox(6, 6, beamB, '#475569', [startX + 14, topFlangeY - beamTf / 2 - 3, 0]));
+    rbsWeldGroup.add(createSteelBox(6, 6, beamB, '#475569', [startX + 14, botFlangeY + beamTf / 2 + 3, 0]));
+
+    // 3. Beam Web Shear Tab Plate (Bolted Web Shear Connection per AISC 358)
+    const tabH = Math.max(60, beamH - 2 * beamTf - 50);
+    const tabW = 90;
+    const tabThk = 10;
+    const tabGroup = new THREE.Group();
+    // Shear plate on one side of beam web
+    tabGroup.add(createSteelBox(tabW, tabH, tabThk, colors.angle, [startX + tabW / 2 + 5, 0, beamTw / 2 + tabThk / 2]));
+    // Weld connecting shear tab to column face
+    tabGroup.add(createSteelBox(6, tabH, 8, colors.weld, [startX + 3, 0, beamTw / 2 + tabThk / 2]));
+
+    // 3 to 4 High-Strength Bolts penetrating shear tab & beam web
+    const boltRows = Math.min(5, Math.max(2, Math.floor(tabH / 65)));
+    const boltPitch = (tabH - 40) / Math.max(1, boltRows - 1);
+    const boltStartY = ((boltRows - 1) * boltPitch) / 2;
+    for (let r = 0; r < boltRows; r++) {
+      const bY = boltStartY - r * boltPitch;
+      const bX = startX + tabW / 2 + 10;
+      // Bolt cylinder
+      const boltGeo = new THREE.CylinderGeometry(8, 8, tabThk + beamTw + 16, 12);
+      const boltMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 });
+      const boltMesh = new THREE.Mesh(boltGeo, boltMat);
+      boltMesh.rotation.x = Math.PI / 2;
+      boltMesh.position.set(bX, bY, 0);
+      tabGroup.add(boltMesh);
+      // Bolt Head (hex cap)
+      tabGroup.add(createSteelBox(16, 16, 5, '#334155', [bX, bY, beamTw / 2 + tabThk + 4]));
+      // Bolt Nut
+      tabGroup.add(createSteelBox(16, 16, 5, '#334155', [bX, bY, -(beamTw / 2 + 4)]));
+    }
+
+    root.add(rbsWeldGroup);
+    root.add(tabGroup);
+    registerPart(rbsWeldGroup, new THREE.Vector3(1, 0, 0), 45);
+    registerPart(tabGroup, new THREE.Vector3(0, 0, 1), 50);
+  }
 
   // Flange & Web Welds for WUF-W (100% Welded Connection - Zero Bolts)
   if (isWufw) {
@@ -260,6 +388,62 @@ function buildMomentDetails(
     }
     root.add(endPlateGroup);
     registerPart(endPlateGroup, new THREE.Vector3(1, 0, 0), 75);
+  }
+
+  // Bolted Flange Plate (BFP) Moment Connection
+  const isBFP = input.momentConnectionType === 'BFP';
+  if (isBFP) {
+    const bfpGroup = new THREE.Group();
+    const tfp = Math.max(12, Math.round(beamTf * 1.2));
+    const bfp = beamB;
+    const lfp = Math.max(350, Math.round(beamH * 0.9));
+
+    // Top Flange Splice Plate
+    bfpGroup.add(createSteelBox(lfp, tfp, bfp, colors.angle, [startX + lfp / 2, topFlangeY + tfp / 2, 0]));
+    // Bottom Flange Splice Plate
+    bfpGroup.add(createSteelBox(lfp, tfp, bfp, colors.angle, [startX + lfp / 2, botFlangeY - tfp / 2, 0]));
+
+    // CJP Welds connecting plates to column face
+    bfpGroup.add(createSteelBox(14, tfp, bfp, colors.weld, [startX + 7, topFlangeY + tfp / 2, 0]));
+    bfpGroup.add(createSteelBox(14, tfp, bfp, colors.weld, [startX + 7, botFlangeY - tfp / 2, 0]));
+
+    // Web Shear Tab Plate
+    const tabH = Math.max(60, beamH - 2 * beamTf - 50);
+    const tabW = 90;
+    const tabThk = 10;
+    bfpGroup.add(createSteelBox(tabW, tabH, tabThk, colors.angle, [startX + tabW / 2 + 5, 0, beamTw / 2 + tabThk / 2]));
+    bfpGroup.add(createSteelBox(6, tabH, 8, colors.weld, [startX + 3, 0, beamTw / 2 + tabThk / 2]));
+
+    // Flange Fasteners (2 rows along each plate)
+    const boltCols = 4;
+    const boltGauge = Math.max(50, beamB - 60);
+    for (let c = 0; c < boltCols; c++) {
+      const bx = startX + 90 + c * 65;
+      [-boltGauge / 2, boltGauge / 2].forEach(bz => {
+        // Top bolt cylinder
+        const bTop = new THREE.Mesh(
+          new THREE.CylinderGeometry(7, 7, tfp + beamTf + 16, 10),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 })
+        );
+        bTop.position.set(bx, topFlangeY, bz);
+        bfpGroup.add(bTop);
+        // Top hex head
+        bfpGroup.add(createSteelBox(15, 5, 15, '#334155', [bx, topFlangeY + tfp + 2.5, bz]));
+
+        // Bottom bolt cylinder
+        const bBot = new THREE.Mesh(
+          new THREE.CylinderGeometry(7, 7, tfp + beamTf + 16, 10),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 })
+        );
+        bBot.position.set(bx, botFlangeY, bz);
+        bfpGroup.add(bBot);
+        // Bottom hex head
+        bfpGroup.add(createSteelBox(15, 5, 15, '#334155', [bx, botFlangeY - tfp - 2.5, bz]));
+      });
+    }
+
+    root.add(bfpGroup);
+    registerPart(bfpGroup, new THREE.Vector3(1, 0, 0), 65);
   }
 
   return root;
@@ -1213,7 +1397,7 @@ function Connection3DInner({ input, colors, onSwitchTo2D, lang = 'fa' }: Connect
 
     // Secondary Beam (Displaces +X)
     const beamGroup = new THREE.Group();
-    beamGroup.add(buildSecondaryBeam(input.beamProfile, 1300, connX, colors.beam));
+    beamGroup.add(buildSecondaryBeam(input.beamProfile, 1300, connX, colors.beam, input));
     subGroup.add(beamGroup);
     registerPart(beamGroup, new THREE.Vector3(1, 0, 0), 160);
 

@@ -3,6 +3,7 @@ import { CalcResult, CalculationStep, Language, LimitStateResult } from './types
 import { isValidDimensions, createInvalidCalcResult } from './utils/validationRules';
 import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './core/calculations/provenanceGenerator';
 import { computeMomentConnectionDemands } from './core/calculations/momentDemandEngine';
+import { calculateRBSConnection } from './core/calculations/rbsSeismicEngine';
 
 /**
  * Commercial-Grade AISC 360-16 & AISC 358-16 Moment Connection Calculation Engine
@@ -1023,53 +1024,16 @@ export const calculateMomentConnection = (
 
   } else if (input.connectionType === 'RBS') {
     // -----------------------------------------------------------------------
-    // RBS: 8.8 REDUCED BEAM SECTION SEISMIC PLASTIC HINGE (AISC 358 Chapter 5)
+    // RBS: REDUCED BEAM SECTION SEISMIC PLASTIC HINGE & PANEL ZONE (AISC 358 Ch 5)
     // -----------------------------------------------------------------------
-    const a_cut = input.rbsA || Math.round(0.60 * b_fb);
-    const b_cut = input.rbsB || Math.round(0.75 * d_b);
-    const c_cut = input.rbsC || Math.round(0.20 * b_fb);
+    const rbsResult = calculateRBSConnection(input, language);
+    steps.push(...rbsResult.steps);
+    limitStates.push(...rbsResult.limitStates);
+    maxUtilization = Math.max(maxUtilization, rbsResult.maxDCR);
 
-    const b_rbs = b_fb - 2 * c_cut;
-    const Z_orig = (input.beamProfile as any).zx 
-      ? Number((input.beamProfile as any).zx) 
-      : (b_fb * t_fb * (d_b - t_fb) + 0.25 * t_wb * Math.pow(d_b - 2 * t_fb, 2));
-
-    const Z_rbs = Z_orig - 2 * c_cut * t_fb * (d_b - t_fb);
-    const Cpr = 1.15;
-    const Ry = 1.10;
-    const Mpr = Cpr * Ry * Fy_b * Z_rbs * 1e-6; // kN.m
-    
-    // Distance from plastic hinge to column face: sh = a + b / 2
-    const s_h = a_cut + b_cut / 2;
-    const L_beam = 6000; // default 6m span for shear amplification
-    const V_rbs = (2 * Mpr) / (L_beam - 2 * s_h) + (V_u * 0.5);
-    const M_f_demand = Mpr + V_rbs * (s_h * 1e-3); // Moment at column face (kN.m)
-
-    const Z_column = (input.columnProfile as any).zx 
-      ? Number((input.columnProfile as any).zx) 
-      : (b_fc * t_fc * (d_c - t_fc) + 0.25 * t_wc * Math.pow(d_c - 2 * t_fc, 2));
-    const M_pc_column = Fy_c * Z_column * 1e-6; // kN.m
-    const scwb_ratio = (2 * M_pc_column) / M_f_demand; // Strong Column Weak Beam ratio
-
-    const phi_yield_rbs = 0.90;
-    const ur_rbs = M_u > 0 ? (M_u / (phi_yield_rbs * Mpr)) : (1.0 / scwb_ratio);
-    maxUtilization = Math.max(maxUtilization, Math.min(ur_rbs, 1.2));
-
-    steps.push({
-      title: isFa ? 'مفصل پلاستیک در مقطع کاهش‌یافته (RBS Plastic Hinge Analysis)' : 'RBS Plastic Hinge Capacity (AISC 358 Ch 5)',
-      description: isFa 
-        ? `محاسبه لنگر محتمل مفصل پلاستیک (M_pr = ${Mpr.toFixed(1)} kN.m) در فاصله s_h = ${s_h.toFixed(0)} mm از بر ستون و کنترل نسبت تیر ضعیف-ستون قوی.` 
-        : `Probable maximum moment at reduced section (Mpr = ${Mpr.toFixed(1)} kN.m) with cut depth c = ${c_cut} mm.`,
-      formula: 'M_{pr} = C_{pr} R_y F_y Z_{RBS}, \\quad \\sum M_{pc}^* / \\sum M_{pb}^* \\ge 1.0',
-      substitution: `M_{pr} = 1.15 \\times 1.10 \\times ${Fy_b} \\times ${Z_rbs.toFixed(0)} \\times 10^{-6} = ${Mpr.toFixed(1)} \\text{ kN.m}`,
-      result: `M_{column\\_face} = ${M_f_demand.toFixed(1)} \\text{ kN.m}, \\quad SCWB = ${scwb_ratio.toFixed(2)}`,
-      codeReference: 'AISC 358-16 Section 5.8',
-      isPass: scwb_ratio >= 1.0,
-      suggestion: scwb_ratio >= 1.0 ? undefined : (isFa ? 'کنترل ضابطه تیر ضعیف-ستون قوی (تغییر مقطع ستون به مقطع قوی‌تر)' : 'Violates Strong Column Weak Beam ratio - strengthen column'),
-      ratio: Math.min(1.0 / scwb_ratio, 1.5),
-      demand: M_f_demand,
-      capacity: 2 * M_pc_column
-    });
+    if (rbsResult.messages && rbsResult.messages.length > 0) {
+      messages.push(...rbsResult.messages);
+    }
   }
 
   // =========================================================================

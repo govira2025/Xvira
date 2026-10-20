@@ -21,6 +21,7 @@ import {
   checkSeismicClearance2tg 
 } from '../core/calculations/gussetAutoSizing';
 import { Step4BoltedEndPlate } from './Step4BoltedEndPlate';
+import { Step4RBSConnection } from './Step4RBSConnection';
 
 export interface Step4FastenersWeldsProps {
   lang?: Language;
@@ -294,11 +295,20 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
   );
 
   const isBoltedEndPlate = (connectionCategory === 'moment' && momentConnectionType === 'EndPlate') || connectionFamily === 'end_plate';
+  const isRBSConnection = (connectionCategory === 'moment' && momentConnectionType === 'RBS') || (connectionFamily as string) === 'rbs';
 
   if (isBoltedEndPlate) {
     return (
       <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in duration-200" dir={isRTL ? 'rtl' : 'ltr'}>
         <Step4BoltedEndPlate lang={lang} />
+      </div>
+    );
+  }
+
+  if (isRBSConnection) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in duration-200" dir={isRTL ? 'rtl' : 'ltr'}>
+        <Step4RBSConnection lang={lang} />
       </div>
     );
   }
