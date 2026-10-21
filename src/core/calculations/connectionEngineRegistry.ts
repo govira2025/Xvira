@@ -181,12 +181,17 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
   }
 
   return {
+    connectionCategory: 'moment' as const,
     connectionType: momentConnectionType,
     columnProfile,
     beamProfile,
+    material: input.material || { id: 'custom', name: 'Custom Steel', fy: matFy, fu: matFu },
     moment: rawMoment,
     shear: rawShear,
     axial: rawAxial,
+    momentForce: rawMoment,
+    shearForce: rawShear,
+    axialForce: rawAxial,
     designCode: input.designCode || 'AISC',
     designMethod: input.designMethod || 'LRFD',
     isSeismic,

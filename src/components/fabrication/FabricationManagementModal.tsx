@@ -485,7 +485,7 @@ export const FabricationManagementModal: React.FC<FabricationManagementModalProp
                   {lang === 'fa' ? 'برنامه‌ریزی تولید، ردیابی خط ساخت و صورت‌وضعیت مالی' : 'Shop Fabrication Tracking & Invoicing'}
                 </h2>
                 <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
-                  AZUvira ERP v3.2
+                  AZUvira ERP v4.3
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

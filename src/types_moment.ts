@@ -3,12 +3,17 @@ import { Profile, DesignCode } from './types';
 export type MomentConnectionType = 'BFP' | 'WUF-W' | 'EndPlate' | 'RBS';
 
 export interface MomentCalcInput {
+  connectionCategory?: 'moment';
   connectionType: MomentConnectionType;
   columnProfile: Profile;
   beamProfile: Profile;
+  material?: any;
   moment: number; // M_u or M_a (kN.m)
   shear: number;  // V_u or V_a (kN)
   axial?: number;  // P_u or P_a (kN) - Tensile (+) or Compressive (-)
+  momentForce?: number;
+  shearForce?: number;
+  axialForce?: number;
   designCode?: DesignCode;
   designMethod: 'LRFD' | 'ASD';
   isSeismic?: boolean;

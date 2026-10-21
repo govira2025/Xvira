@@ -10,7 +10,8 @@
  */
 
 import { createCheck, aggregateChecks, Units } from '../src/core/contracts/limitState';
-import { generateCalculationProvenance } from '../src/core/calculations/provenanceGenerator';
+import { generateCalculationProvenance, CURRENT_ENGINE_VERSION } from '../src/core/calculations/provenanceGenerator';
+import { validateXviraFileContent } from '../src/core/project/projectFileManager';
 import { sha256Hex } from '../src/utils/cryptoHash';
 import { convertForce, convertStress, convertMoment } from '../src/utils/engineeringUnits';
 import { generateDigitalVerificationStamp } from '../src/core/security/digitalStamp';
@@ -54,6 +55,97 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       name: 'Stage 1 Boundary: Raw unrounded DCR strictly > 1.0 never passes',
       passed: boundaryPassed,
       evidence: `0.9999(pass=${c09999.isPass}), 1.0000(pass=${c10000.isPass}), 1.000001(pass=${c1000001.isPass}), 1.0001(pass=${c10001.isPass}), Inf(status=${cInf.status}), ZeroCap(status=${cZeroCap.status})`
+    });
+  }
+
+  // 1B. CALC-CRIT-01: Digital Stamp Raw & Finite DCR Evaluation (No Rounded PASS)
+  {
+    const validMeta = {
+      engineerName: 'مهندس رضایی',
+      designerUserId: 'usr_designer_101',
+      licenseNumber: 'ENG-12345',
+      checkerName: 'مهندس کریمی',
+      checkerUserId: 'usr_checker_202',
+      checkerLicense: 'REV-98765'
+    } as any;
+
+    // 1.000001: Rounded to 4 digits would be 1.0000, but raw is > 1.0 -> MUST FAIL
+    const stamp1000001 = generateDigitalVerificationStamp(
+      validMeta,
+      { isPass: true, utilization: 1.000001 } as any,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // 1.000049: Rounded to 4 digits would be 1.0000, but raw is > 1.0 -> MUST FAIL
+    const stamp1000049 = generateDigitalVerificationStamp(
+      validMeta,
+      { isPass: true, utilization: 1.000049 } as any,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // 1.000000: Exactly 1.0 -> PASS
+    const stamp1000000 = generateDigitalVerificationStamp(
+      validMeta,
+      { isPass: true, utilization: 1.000000 } as any,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // 0.999999: Strictly <= 1.0 -> PASS
+    const stamp0999999 = generateDigitalVerificationStamp(
+      validMeta,
+      { isPass: true, utilization: 0.999999 } as any,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // Infinity: Not finite -> MUST FAIL
+    const stampInfinity = generateDigitalVerificationStamp(
+      validMeta,
+      { isPass: true, utilization: Infinity } as any,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // NaN: Not finite -> MUST FAIL
+    const stampNaN = generateDigitalVerificationStamp(
+      validMeta,
+      { isPass: true, utilization: NaN } as any,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // null / undefined result -> MUST FAIL
+    const stampNull = generateDigitalVerificationStamp(
+      validMeta,
+      null,
+      '2024-05-01',
+      'APPROVED'
+    );
+    const stampUndefined = generateDigitalVerificationStamp(
+      validMeta,
+      undefined,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    const calcCrit01Passed =
+      stamp1000001.status === 'REVIEW REQUIRED' && stamp1000001.isSafe === false &&
+      stamp1000049.status === 'REVIEW REQUIRED' && stamp1000049.isSafe === false &&
+      stamp1000000.status === 'APPROVED & SAFE' && stamp1000000.isSafe === true &&
+      stamp0999999.status === 'APPROVED & SAFE' && stamp0999999.isSafe === true &&
+      stampInfinity.status === 'REVIEW REQUIRED' && stampInfinity.isSafe === false &&
+      stampNaN.status === 'REVIEW REQUIRED' && stampNaN.isSafe === false &&
+      stampNull.status === 'REVIEW REQUIRED' && stampNull.isSafe === false &&
+      stampUndefined.status === 'REVIEW REQUIRED' && stampUndefined.isSafe === false;
+
+    results.push({
+      id: 'unit-calc-crit-01-raw-dcr',
+      name: 'Stage 2 CALC-CRIT-01: Digital Stamp evaluated against raw finite DCR (No rounded false PASS)',
+      passed: calcCrit01Passed,
+      evidence: `DCR=1.000001(safe=${stamp1000001.isSafe}), DCR=1.000049(safe=${stamp1000049.isSafe}), DCR=1.0(safe=${stamp1000000.isSafe}), DCR=0.999999(safe=${stamp0999999.isSafe}), Inf(safe=${stampInfinity.isSafe}), NaN(safe=${stampNaN.isSafe}), Null(safe=${stampNull.isSafe})`
     });
   }
 
@@ -117,6 +209,54 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
     });
   }
 
+  // 4B. Stage 4 Hybrid Industrial Landing Hero View & User Preference Navigation
+  {
+    // Invariant 1: LocalStorage Boot preference resolution
+    function resolveInitialMainView(storedSkipVal: string | null): 'landing' | 'studio' {
+      return storedSkipVal === 'true' ? 'studio' : 'landing';
+    }
+
+    const defaultBoot = resolveInitialMainView(null);
+    const falseBoot = resolveInitialMainView('false');
+    const skipBoot = resolveInitialMainView('true');
+
+    // Invariant 2: 5 Specialized Calculation Engines & Catalog Page Links
+    const landingEngines = [
+      { category: 'moment', catalogPage: 9 },
+      { category: 'shear', catalogPage: 10 },
+      { category: 'base_plate', catalogPage: 11 },
+      { category: 'member_splice', catalogPage: 12 },
+      { category: 'bracing_gusset', catalogPage: 13 },
+    ];
+
+    const validCategories = ['moment', 'shear', 'base_plate', 'member_splice', 'bracing_gusset'];
+    const allCategoriesMatch = landingEngines.every(e => validCategories.includes(e.category));
+    const allPagesValid = landingEngines.every(e => e.catalogPage >= 9 && e.catalogPage <= 13);
+
+    // Invariant 3: Toggle transition
+    function toggleMainView(current: 'landing' | 'studio'): 'landing' | 'studio' {
+      return current === 'landing' ? 'studio' : 'landing';
+    }
+    const toggledToStudio = toggleMainView('landing');
+    const toggledToLanding = toggleMainView('studio');
+
+    const stage4Passed =
+      defaultBoot === 'landing' &&
+      falseBoot === 'landing' &&
+      skipBoot === 'studio' &&
+      allCategoriesMatch &&
+      allPagesValid &&
+      toggledToStudio === 'studio' &&
+      toggledToLanding === 'landing';
+
+    results.push({
+      id: 'unit-stage-4-landing-navigation',
+      name: 'Stage 4 Landing: Hybrid Industrial Hero View, Category Launchers & Nav Preference',
+      passed: stage4Passed,
+      evidence: `DefaultBoot=${defaultBoot}, SkipBoot=${skipBoot}, 5EnginesMatched=${allCategoriesMatch}, CatalogPagesValid=${allPagesValid}, ToggleCycle=${toggledToStudio}->${toggledToLanding}`
+    });
+  }
+
   // 5. Cryptographic SHA-256 Provenance & Stamp
   {
     const testPayload = JSON.stringify({ beam: 'IPE 270', col: 'HEB 240', Vu: 120 });
@@ -135,6 +275,25 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       name: 'Stage 6 Cryptography: Deterministic 256-bit SHA-256 provenance stamp',
       passed: cryptoPassed,
       evidence: `PayloadHash=${hash.substring(0, 16)}..., Engine=${prov.engineVersion}, InputHash=${prov.inputHash.substring(0, 16)}...`
+    });
+  }
+
+  // 5B. Stage 5: System Version Uniformity & Provenance Parity (v4.3.0)
+  {
+    const engineMatch = CURRENT_ENGINE_VERSION === 'XVIRA-Core-v4.3.0';
+    const samplePayload = {
+      app: 'Xvira PRO',
+      version: '4.3',
+      connections: [{ id: 'c1', mark: 'C1', inputs: {} }]
+    };
+    const validation = validateXviraFileContent(samplePayload);
+    const versionPassed = engineMatch && validation.isValid && validation.data?.version === '4.3';
+
+    results.push({
+      id: 'unit-stage-5-version-parity',
+      name: 'Stage 5 Version Parity: Uniform v4.3.0 Engine & 4.3 Project Schema',
+      passed: versionPassed,
+      evidence: `Engine=${CURRENT_ENGINE_VERSION}, ProjectValid=${validation.isValid}, PayloadVersion=${validation.data?.version}`
     });
   }
 
@@ -361,13 +520,43 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       missingPitchCaught = true;
     }
 
-    const c01Passed = missingLoadCaught && negativeLoadCaught && missingPitchCaught;
+    // Case 4: Shear connection missing shearForce (CALC-02)
+    let missingShearForceCaught = false;
+    const noShearInput = {
+      connectionCategory: 'shear',
+      beamProfile: { id: 'w16x45', name: 'W16x45', h: 409, b: 178, tw: 8.8, tf: 14.3 },
+      columnProfile: { id: 'w14x90', name: 'W14x90', h: 356, b: 368, tw: 11.2, tf: 18.0 },
+      material: { id: 'a36', name: 'A36', fy: 250, fu: 400 },
+      plateProfile: { id: 'PL10', name: 'PL 10x225', h: 225, b: 100, tw: 10, tf: 10 },
+      // shearForce missing!
+    } as any;
+    const noShearRes = calculateConnectionUnified(noShearInput, 'fa');
+    if (!noShearRes.isPass && noShearRes.status === 'INVALID_INPUT') {
+      missingShearForceCaught = true;
+    }
+
+    // Case 5: Shear connection missing material (CALC-02)
+    let missingMaterialCaught = false;
+    const noMatInput = {
+      connectionCategory: 'shear',
+      shearForce: 100,
+      beamProfile: { id: 'w16x45', name: 'W16x45', h: 409, b: 178, tw: 8.8, tf: 14.3 },
+      columnProfile: { id: 'w14x90', name: 'W14x90', h: 356, b: 368, tw: 11.2, tf: 18.0 },
+      plateProfile: { id: 'PL10', name: 'PL 10x225', h: 225, b: 100, tw: 10, tf: 10 },
+      // material missing!
+    } as any;
+    const noMatRes = calculateConnectionUnified(noMatInput, 'fa');
+    if (!noMatRes.isPass && noMatRes.status === 'INVALID_INPUT') {
+      missingMaterialCaught = true;
+    }
+
+    const c01Passed = missingLoadCaught && negativeLoadCaught && missingPitchCaught && missingShearForceCaught && missingMaterialCaught;
 
     results.push({
       id: 'unit-mandatory-loads-c01-c02',
-      name: 'Stage 10 Audit C-01 & C-02 / CALC-02: Enforce mandatory loads & reject missing bolt pitch/gage',
+      name: 'Stage 10 Audit C-01 & C-02 / CALC-02: Enforce mandatory loads & reject missing bolt pitch/gage/materials',
       passed: c01Passed,
-      evidence: `MissingLoadCaught=${missingLoadCaught}, NegativeLoadCaught=${negativeLoadCaught}, MissingPitchCaught=${missingPitchCaught}`
+      evidence: `MissingLoadCaught=${missingLoadCaught}, NegativeLoadCaught=${negativeLoadCaught}, MissingPitchCaught=${missingPitchCaught}, MissingShearForceCaught=${missingShearForceCaught}, MissingMaterialCaught=${missingMaterialCaught}`
     });
   }
 

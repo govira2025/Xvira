@@ -242,13 +242,13 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>()(persist((set, get) => ({
-  lang: (localStorage.getItem('steeljoint_lang') as Language) || 'fa',
+  lang: (typeof window !== 'undefined' ? localStorage.getItem('steeljoint_lang') as Language : null) || 'fa',
   setLang: (v) => set({ lang: v }),
   
-  themeColor: (localStorage.getItem('steeljoint_theme') as ThemeColor) || 'blue',
+  themeColor: (typeof window !== 'undefined' ? localStorage.getItem('steeljoint_theme') as ThemeColor : null) || 'blue',
   setThemeColor: (v) => set({ themeColor: v }),
   
-  fontFamily: localStorage.getItem('steeljoint_font') || 'sans',
+  fontFamily: (typeof window !== 'undefined' ? localStorage.getItem('steeljoint_font') : null) || 'sans',
   setFontFamily: (v) => set({ fontFamily: v }),
   
   showSettings: false, setShowSettings: (v) => set({ showSettings: v }),

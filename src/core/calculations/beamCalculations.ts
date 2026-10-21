@@ -251,16 +251,19 @@ export function checkProtrusion(
 export function calculateBeamConnection(input: CalcInput, lang: Language): BeamConnectionCalculationOutput {
   const isFa = lang === 'fa' || lang === 'ar';
 
-  // 1. Members and Geometry
-  const beam = input.beamProfile || { h: 200, b: 100, tw: 6, tf: 8.5, r: 12, name: 'IPE 200' };
-  const d_beam = Number(beam.h || (beam as any).depth || 200);
-  const bf_beam = Number(beam.b || 100);
-  const tw_beam = Number(beam.tw || 6);
-  const tf_beam = Number(beam.tf || 8.5);
+  // 1. Members and Geometry (CALC-02: Zero Silent Defaults)
+  if (!input.beamProfile) {
+    throw new Error('مقطع تیر (Beam Profile) در ورودی اتصال برشی الزامی است.');
+  }
+  const beam = input.beamProfile;
+  const d_beam = Number(beam.h || (beam as any).depth || 0);
+  const bf_beam = Number(beam.b || 0);
+  const tw_beam = Number(beam.tw || 0);
+  const tf_beam = Number(beam.tf || 0);
 
-  const col = input.columnProfile || { h: 300, b: 300, tw: 10, tf: 15, name: 'HEB 300' };
-  const tw_col = Number(col.tw || 10);
-  const tf_col = Number(col.tf || 15);
+  const col = input.columnProfile || (input as any).supportBeamProfile;
+  const tw_col = Number(col?.tw ?? 10);
+  const tf_col = Number(col?.tf ?? 15);
 
   // Connecting Element (Angle or Plate)
   const isDoubleAngle = input.connectionFamily === 'double_angle' || !input.connectionFamily;
@@ -270,25 +273,38 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
 
   const isAngleConn = isDoubleAngle || isSeatConnection;
   const connProfile = isAngleConn 
-    ? (input.angleProfile || { h: 75, b: 75, tw: 7, tf: 7, name: 'L75x75x7' }) 
-    : (input.plateProfile || { h: 200, b: 100, tw: 8, tf: 8, name: 'PL8x100' });
+    ? (input.angleProfile || (input as any).plateProfile)
+    : (input.plateProfile || (input as any).angleProfile);
 
-  const t_conn = Number(connProfile.tw || connProfile.tf || 8);
-  const L_conn = Number((input as any).angleLength || (input as any).plateLength || connProfile.h || 200);
+  if (!connProfile) {
+    throw new Error(isAngleConn 
+      ? 'مشخصات نبشی اتصال (Angle Profile) در ورودی اتصال برشی الزامی است.' 
+      : 'مشخصات ورق اتصال (Plate Profile) در ورودی اتصال برشی الزامی است.');
+  }
 
-  // Material Properties
-  const Fy_beam = Number(input.material?.fy || 240); // MPa
-  const Fu_beam = Number(input.material?.fu || 370); // MPa
-  const Fy_conn = Number(input.material?.fy || 240); // MPa
-  const Fu_conn = Number(input.material?.fu || 370); // MPa
+  const t_conn = Number(connProfile.tw || connProfile.tf || (connProfile as any).t || 0);
+  const L_conn = Number((input as any).angleLength || (input as any).plateLength || connProfile.h || 0);
 
-  // Design Forces
+  // Material Properties (CALC-02)
+  if (!input.material?.fy || !input.material?.fu) {
+    throw new Error('مشخصات مصالح فولادی (تنش تسلیم Fy و تنش نهایی Fu) الزامی است.');
+  }
+  const Fy_beam = Number(input.material.fy);
+  const Fu_beam = Number(input.material.fu);
+  const Fy_conn = Number(input.material.fy);
+  const Fu_conn = Number(input.material.fu);
+
+  // Design Forces (CALC-02)
   const isShearBehavior = input.connectionCategory === 'shear' || 
     (input as any).behavior === 'SHEAR' || 
     (input as any).behavior === 'shear' || 
     (input as any).behavior === 'PINNED';
 
-  let Vu = Math.max(1, Math.abs(Number(input.shearForce) || 0)); // kN
+  const rawVu = Number(input.shearForce);
+  if (isNaN(rawVu) || rawVu <= 0) {
+    throw new Error('نیروی برشی طراحی (Vu) برای اتصال برشی الزامی است و مقدار آن باید مثبت باشد.');
+  }
+  let Vu = rawVu; // kN
   let Pu_axial = Math.abs(Number(input.axialForce) || 0); // kN
   let Mu = isShearBehavior ? 0 : Math.max(0, Math.abs(Number(input.momentForce) || 0)); // kN.m
 

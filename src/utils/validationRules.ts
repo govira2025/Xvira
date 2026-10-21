@@ -274,10 +274,32 @@ export function isValidDimensions(
     // Fail-safe pass-through
   }
 
-  const category = input.connectionCategory || 'shear';
+  const category = input.connectionCategory ||
+    (input.momentConnectionType || (input as any).isMoment || (input as any).moment ? 'moment' :
+     input.basePlateB || (input as any).basePlate ? 'base_plate' :
+     input.gussetThickness ? 'bracing_gusset' :
+     input.spliceType ? 'member_splice' : 'shear');
+
+  // Steel Material Validation (CALC-02: Zero Silent Defaults for Fy/Fu)
+  const matFy = Number(input.material?.fy ?? (input as any).fy ?? (input as any).materialYield);
+  const matFu = Number(input.material?.fu ?? (input as any).fu ?? (input as any).materialUltimate);
+  if (!matFy || isNaN(matFy) || matFy <= 0) {
+    fieldErrors['materialFy'] = isFa
+      ? 'مشخصات مصالح فولادی (تنش تسلیم Fy) الزامی است و مقدار آن باید مثبت باشد.'
+      : 'Steel material yield strength (Fy) is required and must be positive.';
+  }
+  if (!matFu || isNaN(matFu) || matFu <= 0) {
+    fieldErrors['materialFu'] = isFa
+      ? 'مشخصات مصالح فولادی (تنش نهایی Fu) الزامی است و مقدار آن باید مثبت باشد.'
+      : 'Steel material tensile strength (Fu) is required and must be positive.';
+  }
 
   // 1. Column Profile Validation
-  if (input.columnProfile) {
+  if (category === 'base_plate' && !input.columnProfile) {
+    fieldErrors['columnProfile'] = isFa
+      ? 'مقطع ستون برای اتصال کف‌ستون الزامی است.'
+      : 'Column profile is required for base plate connections.';
+  } else if (input.columnProfile) {
     const colCheck = validateProfileDimensions(input.columnProfile, isFa ? 'ستون' : 'Column', lang);
     if (!colCheck.isValid) {
       Object.assign(fieldErrors, colCheck.fieldErrors);
@@ -299,6 +321,10 @@ export function isValidDimensions(
       if (!beamCheck.isValid) {
         Object.assign(fieldErrors, beamCheck.fieldErrors);
       }
+    } else if (category === 'shear' || category === 'moment') {
+      fieldErrors['beamProfile'] = isFa
+        ? 'مقطع تیر برای اتصال الزامی است.'
+        : 'Beam profile is required for this connection.';
     }
   }
 
@@ -408,6 +434,22 @@ export function isValidDimensions(
   }, lang);
   if (!loadCheck.isValid) {
     Object.assign(fieldErrors, loadCheck.fieldErrors);
+  }
+
+  // Mandatory Category-Specific Design Loads (Zero Silent Defaults - CALC-02)
+  if (category === 'shear') {
+    if (input.shearForce === undefined || input.shearForce === null || input.shearForce === '') {
+      fieldErrors['shearForce'] = isFa
+        ? 'نیروی برشی طراحی (Vu) برای اتصال برشی الزامی است.'
+        : 'Design shear force (Vu) is required for shear connections.';
+    } else {
+      const vu = Units.normalizeNumber(input.shearForce);
+      if (vu === undefined || vu <= 0) {
+        fieldErrors['shearForce'] = isFa
+          ? 'نیروی برشی طراحی (Vu) باید یک عدد مثبت معتبر باشد.'
+          : 'Design shear force (Vu) must be a valid positive number.';
+      }
+    }
   }
 
   const isValid = Object.keys(fieldErrors).length === 0;

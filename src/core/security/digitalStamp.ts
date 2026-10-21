@@ -109,13 +109,22 @@ export function generateDigitalVerificationStamp(
   const date = dateOverride || metadata.date || new Date().toISOString().slice(0, 10);
   const year = date.includes('-') ? date.split('-')[0] : '2024';
 
-  // 1. Audit Result and Safety
-  const hasResult = result !== null && result !== undefined;
-  const maxDcr = hasResult && typeof result.utilization === 'number' && !isNaN(result.utilization)
-    ? Number(result.utilization.toFixed(4))
-    : 0;
+  // 1. Audit Result and Safety (CALC-CRIT-01: Decisions MUST be based on raw, finite DCR)
+  const rawDcr = result?.utilization;
+  const calculationPassed =
+    result !== null &&
+    result !== undefined &&
+    typeof rawDcr === 'number' &&
+    Number.isFinite(rawDcr) &&
+    result.isPass === true &&
+    rawDcr <= 1.0;
 
-  const calculationPassed = hasResult && result.isPass === true && maxDcr <= 1.0;
+  const displayDcr =
+    typeof rawDcr === 'number' && Number.isFinite(rawDcr)
+      ? Number(rawDcr.toFixed(4))
+      : null;
+
+  const maxDcr = typeof rawDcr === 'number' && Number.isFinite(rawDcr) ? rawDcr : 0;
 
   // 2. Audit Designer & Checker Credentials (NO hardcoded fake defaults!)
   const designerName = (metadata.engineerName || '').trim();

@@ -399,7 +399,7 @@ export const InventoryManagementModal: React.FC<InventoryManagementModalProps> =
                   {lang === 'fa' ? 'مدیریت انبار کارگاهی و مصالح فولادی' : 'Steel Workshop Inventory & Stock Management'}
                 </h2>
                 <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                  AZUvira ERP v3.2
+                  AZUvira ERP v4.3
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
