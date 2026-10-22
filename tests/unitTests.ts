@@ -14,7 +14,13 @@ import { generateCalculationProvenance, CURRENT_ENGINE_VERSION } from '../src/co
 import { validateXviraFileContent } from '../src/core/project/projectFileManager';
 import { sha256Hex } from '../src/utils/cryptoHash';
 import { convertForce, convertStress, convertMoment } from '../src/utils/engineeringUnits';
-import { generateDigitalVerificationStamp } from '../src/core/security/digitalStamp';
+import {
+  generateDigitalVerificationStamp,
+  registerVerificationRecord,
+  lookupVerificationRecord,
+  revokeVerificationRecord,
+  clearVerificationCache
+} from '../src/core/security/digitalStamp';
 import { calculateConnectionUnified } from '../src/core/calculations/connectionEngineFacade';
 import { isSafeSvg } from '../src/utils/security';
 import { calculateRBSConnection, getRecommendedRBSCutout, auditRBSGeometry } from '../src/core/calculations/rbsSeismicEngine';
@@ -33,28 +39,41 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
 
   const results: UnitTestResult[] = [];
 
-  // 1. Strict False-Pass Boundary Checks (Stage 1 requirements)
+  // 1. Strict False-Pass Boundary Checks (Stage 2 requirements)
   {
     const c09999 = createCheck('t1', 'DCR 0.9999', 'AISC', 'J', 99.99, 100);
     const c10000 = createCheck('t2', 'DCR 1.0000', 'AISC', 'J', 100.0, 100);
     const c1000001 = createCheck('t3', 'DCR 1.000001', 'AISC', 'J', 100.0001, 100);
+    const c100004 = createCheck('t3b', 'DCR 1.00004', 'AISC', 'J', 100.004, 100);
     const c10001 = createCheck('t4', 'DCR 1.0001', 'AISC', 'J', 100.01, 100);
     const cInf = createCheck('t5', 'Demand Infinity', 'AISC', 'J', Infinity, 100);
     const cZeroCap = createCheck('t6', 'Capacity 0', 'AISC', 'J', 100, 0);
+    const cNaN = createCheck('t7', 'Demand NaN', 'AISC', 'J', NaN, 100);
+
+    // Aggregate with a check whose rounded DCR is 1.0000 but raw is 1.00004 -> MUST FAIL!
+    const aggWithRounded100004 = aggregateChecks([c09999, c100004]);
+    const aggOnly100004 = aggregateChecks([c100004]);
 
     const boundaryPassed = 
       c09999.isPass === true &&
       c10000.isPass === true &&
       c1000001.isPass === false &&
+      c100004.isPass === false &&
+      c100004.rawUtilization > 1.0 &&
+      c100004.utilization === 1.0000 && // Display is rounded, but raw is > 1.0
       c10001.isPass === false &&
       cInf.isPass === false && cInf.status === 'INVALID_INPUT' &&
-      cZeroCap.isPass === false && cZeroCap.status === 'INVALID_INPUT';
+      cZeroCap.isPass === false && cZeroCap.status === 'INVALID_INPUT' &&
+      cNaN.isPass === false && cNaN.status === 'INVALID_INPUT' &&
+      aggWithRounded100004.isPass === false && aggWithRounded100004.status === 'FAIL' &&
+      aggWithRounded100004.maxDCR > 1.0 &&
+      aggOnly100004.isPass === false && aggOnly100004.status === 'FAIL';
 
     results.push({
       id: 'unit-strict-dcr-boundaries',
-      name: 'Stage 1 Boundary: Raw unrounded DCR strictly > 1.0 never passes',
+      name: 'Stage 2 Boundary & Aggregate: Raw unrounded DCR strictly > 1.0 never passes',
       passed: boundaryPassed,
-      evidence: `0.9999(pass=${c09999.isPass}), 1.0000(pass=${c10000.isPass}), 1.000001(pass=${c1000001.isPass}), 1.0001(pass=${c10001.isPass}), Inf(status=${cInf.status}), ZeroCap(status=${cZeroCap.status})`
+      evidence: `0.9999(pass=${c09999.isPass}), 1.0000(pass=${c10000.isPass}), 1.000001(pass=${c1000001.isPass}), 1.00004(pass=${c100004.isPass},raw=${c100004.rawUtilization},disp=${c100004.utilization}), 1.0001(pass=${c10001.isPass}), Inf(status=${cInf.status}), ZeroCap(status=${cZeroCap.status}), NaN(status=${cNaN.status}), AggMaxDCR=${aggWithRounded100004.maxDCR}`
     });
   }
 
@@ -434,6 +453,341 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       name: 'Stage 8 Audit C-06 / AUTH-02: 4-Eyes Principle mandates independent licensed checker & distinct user IDs',
       passed: dualSignoffPassed,
       evidence: `WithoutChecker=${stampWithoutChecker.status}, WithBoth=${stampWithBoth.status}, SelfCheckBlocked=${stampSelfCheck.status === 'REVIEW REQUIRED'}, DossierNotLicense=${stampDossierOnly.status === 'REVIEW REQUIRED'}, IdenticalUserIdBlocked=${stampIdenticalUserId.status === 'REVIEW REQUIRED'}, MissingUserIdBlocked=${stampMissingUserId.status === 'REVIEW REQUIRED'}`
+    });
+  }
+
+  // Stage 4: 4-Eyes Principle & Identity Invariant (DB/Session Authority & License Evasion Defense)
+  {
+    const mockCalcResult = {
+      isPass: true,
+      status: 'PASS',
+      utilization: 0.70,
+      rawUtilization: 0.70,
+      checks: []
+    } as any;
+
+    // Test 1: License formatting evasion ("ENG-12345" vs "eng 12345", "eng_12345", "eng.12345")
+    const stampHyphenSpace = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس رضایی',
+        designerUserId: 'usr_designer_101',
+        licenseNumber: 'ENG-12345',
+        checkerName: 'مهندس کریمی',
+        checkerUserId: 'usr_checker_202',
+        checkerLicense: 'eng 12345' // Same license with space instead of hyphen!
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    const stampDotUnderscore = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس رضایی',
+        designerUserId: 'usr_designer_101',
+        licenseNumber: 'ENG.12345',
+        checkerName: 'مهندس کریمی',
+        checkerUserId: 'usr_checker_202',
+        checkerLicense: 'eng_12345'
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // Test 2: Genuinely distinct licenses
+    const stampDistinctLicenses = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس رضایی',
+        designerUserId: 'usr_designer_101',
+        licenseNumber: 'ENG-12345',
+        checkerName: 'مهندس کریمی',
+        checkerUserId: 'usr_checker_202',
+        checkerLicense: 'REV-98765'
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    // Test 3: Name prefix evasion ("دکتر رضایی" vs "مهندس رضایی" with different licenses) -> Must detect same person!
+    const stampPrefixEvasion = generateDigitalVerificationStamp(
+      {
+        engineerName: 'مهندس علی رضایی',
+        designerUserId: 'usr_designer_101',
+        licenseNumber: 'ENG-12345',
+        checkerName: 'دکتر علی رضایی',
+        checkerUserId: 'usr_checker_202',
+        checkerLicense: 'REV-98765'
+      } as any,
+      mockCalcResult,
+      '2024-05-01',
+      'APPROVED'
+    );
+
+    const stage4Passed =
+      stampHyphenSpace.status === 'REVIEW REQUIRED' &&
+      stampHyphenSpace.isSafe === false &&
+      stampDotUnderscore.status === 'REVIEW REQUIRED' &&
+      stampDotUnderscore.isSafe === false &&
+      stampDistinctLicenses.status === 'APPROVED & SAFE' &&
+      stampDistinctLicenses.isSafe === true &&
+      stampPrefixEvasion.status === 'REVIEW REQUIRED' &&
+      stampPrefixEvasion.isSafe === false;
+
+    results.push({
+      id: 'unit-stage4-four-eyes-identity-invariant',
+      name: 'Stage 4: 4-Eyes Principle & Identity Invariant (Evasion Defense & Distinct Licenses)',
+      passed: stage4Passed,
+      evidence: `LicenseSpaceEvasionBlocked=${stampHyphenSpace.status === 'REVIEW REQUIRED'}, DotUnderscoreBlocked=${stampDotUnderscore.status === 'REVIEW REQUIRED'}, DistinctAllowed=${stampDistinctLicenses.status === 'APPROVED & SAFE'}, PrefixEvasionBlocked=${stampPrefixEvasion.status === 'REVIEW REQUIRED'}`
+    });
+  }
+
+  // Stage 5: Engineering Defaults Elimination & Fail-Closed Guard (CALC-02)
+  {
+    // Test 1: Moment connection without momentForce (Mu missing) -> MUST FAIL with INVALID_INPUT
+    const noMuMoment = calculateConnectionUnified({
+      connectionCategory: 'moment',
+      momentConnectionType: 'EndPlate',
+      beamProfile: { id: 'w21x68', name: 'W21x68', h: 536, b: 210, tw: 11.0, tf: 17.4 },
+      columnProfile: { id: 'w14x90', name: 'W14x90', h: 356, b: 368, tw: 11.2, tf: 18.0 },
+      material: { id: 'a36', name: 'A36', fy: 250, fu: 400 },
+      bolt: { id: 'm20', name: 'M20', diameter: 20, grade: '8.8' },
+      boltRows: 4,
+      boltCols: 2,
+      boltPitch: 90,
+      boltGage: 140,
+      edgeDistance: 50,
+      endPlateThickness: 25,
+      // momentForce missing!
+    } as any, 'fa');
+
+    // Test 2: Bracing Gusset connection without any brace loads -> MUST FAIL with INVALID_INPUT
+    const noLoadGusset = calculateConnectionUnified({
+      connectionCategory: 'bracing_gusset',
+      columnProfile: { id: 'w14x90', name: 'W14x90', h: 356, b: 368, tw: 11.2, tf: 18.0 },
+      beamProfile: { id: 'w16x45', name: 'W16x45', h: 409, b: 178, tw: 8.8, tf: 14.3 },
+      material: { id: 'a36', name: 'A36', fy: 250, fu: 400 },
+      gussetThickness: 16,
+      // braceTensionForce, braceCompressionForce, axialForce missing!
+    } as any, 'fa');
+
+    // Test 3: Base Plate connection without any loads -> MUST FAIL with INVALID_INPUT
+    const noLoadBasePlate = calculateConnectionUnified({
+      connectionCategory: 'base_plate',
+      columnProfile: { id: 'w12x96', name: 'W12x96', h: 323, b: 309, tw: 14.0, tf: 22.9 },
+      material: { id: 'a36', name: 'A36', fy: 250, fu: 400 },
+      basePlateB: 400,
+      basePlateN: 400,
+      basePlateTp: 35,
+      // axialForce, momentForce, shearForce missing or all 0!
+    } as any, 'fa');
+
+    // Test 4: Base Plate connection with missing dimensions -> MUST NOT auto-heal; MUST FAIL with INVALID_INPUT
+    const missingDimBasePlate = calculateConnectionUnified({
+      connectionCategory: 'base_plate',
+      axialForce: 500,
+      columnProfile: { id: 'w12x96', name: 'W12x96', h: 323, b: 309, tw: 14.0, tf: 22.9 },
+      material: { id: 'a36', name: 'A36', fy: 250, fu: 400 },
+      // basePlateB, basePlateN, basePlateTp missing!
+    } as any, 'fa');
+
+    const stage5Passed =
+      noMuMoment.status === 'INVALID_INPUT' &&
+      noMuMoment.isPass === false &&
+      noLoadGusset.status === 'INVALID_INPUT' &&
+      noLoadGusset.isPass === false &&
+      noLoadBasePlate.status === 'INVALID_INPUT' &&
+      noLoadBasePlate.isPass === false &&
+      missingDimBasePlate.status === 'INVALID_INPUT' &&
+      missingDimBasePlate.isPass === false;
+
+    results.push({
+      id: 'unit-stage5-engineering-defaults-elimination',
+      name: 'Stage 5: Engineering Defaults Elimination & Fail-Closed Guard (CALC-02)',
+      passed: stage5Passed,
+      evidence: `NoMuMoment=${noMuMoment.status === 'INVALID_INPUT'}, NoLoadGusset=${noLoadGusset.status === 'INVALID_INPUT'}, NoLoadBasePlate=${noLoadBasePlate.status === 'INVALID_INPUT'}, MissingDimBasePlate=${missingDimBasePlate.status === 'INVALID_INPUT'}`
+    });
+  }
+
+  // Stage 3: Verification & Provenance 11-Factor Invariant & Revocation Lifecycle
+  {
+    const baseMeta = {
+      projectId: 'proj-101',
+      tenantId: 'tenant-alpha',
+      projectName: 'Main Frame Column Splice',
+      dossierNumber: 'DOS-2024-001',
+      engineerName: 'مهندس احمدی',
+      designerUserId: 'usr_des_1',
+      licenseNumber: 'ENG-IR-771',
+      checkerName: 'مهندس بهرامی',
+      checkerUserId: 'usr_chk_2',
+      checkerLicense: 'REV-IR-882',
+      reviewNotes: 'Checked against AISC 360-16'
+    } as any;
+
+    const baseResult = {
+      isPass: true,
+      status: 'PASS',
+      utilization: 0.75,
+      rawUtilization: 0.75,
+      provenance: {
+        engineVersion: 'XVIRA-Core-v4.3.0',
+        standardEdition: 'AISC 360-16 / INBC 10 (1401)',
+        inputHash: 'HASH_IN_1111111111111111111111111111111111111111111111111111111111111111',
+        outputHash: 'HASH_OUT_2222222222222222222222222222222222222222222222222222222222222222'
+      }
+    } as any;
+
+    const stampBase = generateDigitalVerificationStamp(baseMeta, baseResult, '2024-06-01', 'APPROVED');
+
+    // 1. Modifying inputHash must alter fullDigest
+    const stampDiffInputHash = generateDigitalVerificationStamp(
+      baseMeta,
+      { ...baseResult, provenance: { ...baseResult.provenance, inputHash: 'HASH_IN_MODIFIED' } } as any,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 2. Modifying outputHash must alter fullDigest
+    const stampDiffOutputHash = generateDigitalVerificationStamp(
+      baseMeta,
+      { ...baseResult, provenance: { ...baseResult.provenance, outputHash: 'HASH_OUT_MODIFIED' } } as any,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 3. Modifying engineVersion must alter fullDigest
+    const stampDiffEngine = generateDigitalVerificationStamp(
+      baseMeta,
+      { ...baseResult, provenance: { ...baseResult.provenance, engineVersion: 'XVIRA-Core-v5.0.0' } } as any,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 4. Modifying standardEdition must alter fullDigest
+    const stampDiffStandard = generateDigitalVerificationStamp(
+      baseMeta,
+      { ...baseResult, provenance: { ...baseResult.provenance, standardEdition: 'Eurocode 3 (EN 1993-1-8)' } } as any,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 5. Modifying workflowState must alter fullDigest
+    const stampDiffWorkflow = generateDigitalVerificationStamp(
+      baseMeta,
+      baseResult,
+      '2024-06-01',
+      'CALCULATED'
+    );
+
+    // 6. Modifying project ID or name must alter fullDigest
+    const stampDiffProject = generateDigitalVerificationStamp(
+      { ...baseMeta, projectId: 'proj-999' },
+      baseResult,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 7. Modifying tenantId must alter fullDigest
+    const stampDiffTenant = generateDigitalVerificationStamp(
+      { ...baseMeta, tenantId: 'tenant-beta' },
+      baseResult,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 8. Modifying designer userId must alter fullDigest
+    const stampDiffDesigner = generateDigitalVerificationStamp(
+      { ...baseMeta, designerUserId: 'usr_des_MODIFIED' },
+      baseResult,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 9. Modifying checker userId must alter fullDigest
+    const stampDiffChecker = generateDigitalVerificationStamp(
+      { ...baseMeta, checkerUserId: 'usr_chk_MODIFIED' },
+      baseResult,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    // 10. Modifying review timestamp or notes must alter fullDigest
+    const stampDiffDate = generateDigitalVerificationStamp(
+      baseMeta,
+      baseResult,
+      '2024-06-02',
+      'APPROVED'
+    );
+
+    // 11. Modifying calculation DCR must alter fullDigest
+    const stampDiffDcr = generateDigitalVerificationStamp(
+      baseMeta,
+      { ...baseResult, rawUtilization: 0.82, utilization: 0.82 } as any,
+      '2024-06-01',
+      'APPROVED'
+    );
+
+    const all11FactorsSensitive =
+      stampBase.fullDigest !== stampDiffInputHash.fullDigest &&
+      stampBase.fullDigest !== stampDiffOutputHash.fullDigest &&
+      stampBase.fullDigest !== stampDiffEngine.fullDigest &&
+      stampBase.fullDigest !== stampDiffStandard.fullDigest &&
+      stampBase.fullDigest !== stampDiffWorkflow.fullDigest &&
+      stampBase.fullDigest !== stampDiffProject.fullDigest &&
+      stampBase.fullDigest !== stampDiffTenant.fullDigest &&
+      stampBase.fullDigest !== stampDiffDesigner.fullDigest &&
+      stampBase.fullDigest !== stampDiffChecker.fullDigest &&
+      stampBase.fullDigest !== stampDiffDate.fullDigest &&
+      stampBase.fullDigest !== stampDiffDcr.fullDigest;
+
+    // Test in-memory cache lifecycle
+    clearVerificationCache();
+    registerVerificationRecord({
+      verificationHash: stampBase.verificationHash,
+      fullDigest: stampBase.fullDigest,
+      workflowState: 'APPROVED',
+      isSafe: true,
+      maxDCR: 0.75,
+      issuedAt: '2024-06-01',
+      isRevoked: false,
+      designerName: 'مهندس احمدی'
+    });
+
+    const cachedBefore = lookupVerificationRecord(stampBase.verificationHash);
+    const initialRevocationState = Boolean(cachedBefore && cachedBefore.isRevoked === false);
+    const revokeResult = revokeVerificationRecord(stampBase.verificationHash, 'Superseded by REV 2');
+    const cachedAfter = lookupVerificationRecord(stampBase.verificationHash);
+
+    // Also verify provenance fail-closed when rawUtilization > 1.0 even if isPass was spoofed as true
+    const provenanceSpoofed = generateCalculationProvenance(
+      {} as any,
+      'AISC 360-16',
+      { isPass: true, status: 'PASS', utilization: 1.05, rawUtilization: 1.05 } as any,
+      'APPROVED'
+    );
+
+    const provenanceGenuine = generateCalculationProvenance(
+      {} as any,
+      'AISC 360-16',
+      { isPass: true, status: 'PASS', utilization: 0.85, rawUtilization: 0.85 } as any,
+      'APPROVED'
+    );
+
+    const stage3Passed =
+      all11FactorsSensitive &&
+      initialRevocationState &&
+      revokeResult === true &&
+      Boolean(cachedAfter && cachedAfter.isRevoked === true && cachedAfter.workflowState === 'REJECTED') &&
+      provenanceSpoofed.isVerified === false && // Must NOT verify if DCR > 1.0!
+      provenanceGenuine.isVerified === true;
+
+    results.push({
+      id: 'unit-stage3-verification-provenance-11factors',
+      name: 'Stage 3: Provenance & Cryptographic 11-Factor Stamp Binding Invariant & Revocation Lifecycle',
+      passed: stage3Passed,
+      evidence: `11FactorsSensitive=${all11FactorsSensitive}, CacheRevoked=${cachedAfter?.isRevoked}, SpoofedDcrIsVerified=${provenanceSpoofed.isVerified} (expected false), GenuineIsVerified=${provenanceGenuine.isVerified}`
     });
   }
 

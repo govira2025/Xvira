@@ -543,6 +543,7 @@ export interface CalcResult {
   criticalFailureMode?: string;
   status?: EngineeringResultStatus | string;
   maxDCR?: number;
+  rawUtilization?: number;
   utilization: number;
   boltShearCapacity?: number;
   weldShearCapacity?: number;

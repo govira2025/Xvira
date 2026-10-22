@@ -23,6 +23,7 @@ export interface LimitStateCheck {
   clause: string;
   demand: number;
   capacity: number;
+  rawUtilization: number;
   utilization: number;
   isApplicable: boolean;
   isPass: boolean;
@@ -97,6 +98,7 @@ export function createCheck(
       clause,
       demand: 0,
       capacity: 0,
+      rawUtilization: 0,
       utilization: 0,
       isApplicable: false,
       isPass: true,
@@ -120,6 +122,7 @@ export function createCheck(
       clause,
       demand: isDemandValid ? demand : 0,
       capacity: isCapacityValid ? capacity : 0,
+      rawUtilization: Infinity,
       utilization: Infinity,
       isApplicable: true,
       isPass: false,
@@ -136,7 +139,7 @@ export function createCheck(
   const rawDCR = demand / capacity;
   // CRITICAL: isPass is evaluated SOLELY based on the raw unrounded DCR.
   // Any raw DCR strictly greater than 1.0 is ALWAYS a FAIL. No rounding-induced false PASS!
-  const isPass = rawDCR <= 1.0;
+  const isPass = Number.isFinite(rawDCR) && rawDCR <= 1.0;
   const status: ResultStatus = isPass ? 'PASS' : 'FAIL';
 
   // Rounding is strictly for display/presentation
@@ -150,6 +153,7 @@ export function createCheck(
     clause,
     demand: Number(demand.toFixed(2)),
     capacity: Number(capacity.toFixed(2)),
+    rawUtilization: rawDCR,
     utilization,
     isApplicable: true,
     isPass,
@@ -168,6 +172,7 @@ export function createCheck(
  * 3. Any FAIL yields FAIL.
  * 4. NOT_APPLICABLE checks are filtered out and NEVER cause a false PASS.
  * 5. A set containing ONLY NOT_APPLICABLE checks yields NOT_APPLICABLE, not PASS.
+ * 6. Evaluates maxDCR strictly on rawUtilization (raw DCR > 1.0 ALWAYS yields FAIL).
  */
 export function aggregateChecks(checks: LimitStateCheck[]): {
   isPass: boolean;
@@ -216,8 +221,12 @@ export function aggregateChecks(checks: LimitStateCheck[]): {
       failedCount++;
     }
 
-    if (Number.isFinite(check.utilization)) {
-      maxDCR = Math.max(maxDCR, check.utilization);
+    const checkRawDcr = typeof check.rawUtilization === 'number' && Number.isFinite(check.rawUtilization)
+      ? check.rawUtilization
+      : check.utilization;
+
+    if (Number.isFinite(checkRawDcr)) {
+      maxDCR = Math.max(maxDCR, checkRawDcr);
     }
   }
 

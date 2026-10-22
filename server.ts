@@ -1980,24 +1980,46 @@ export async function createServerApp(includeVite: boolean = true) {
         const designerUserId = existingProject.userId;
         const checkerUserId = authData.userId;
 
-        let designerName = inputMeta.engineerName;
-        let designerLicense = inputMeta.licenseNumber || inputMeta.designerLicense;
-        if (!designerName && designerUserId) {
-          const designerUser = await db.query.users.findFirst({
-            where: eq(schema.users.id, designerUserId)
+        // Authoritative Database queries for designer and checker user records
+        const designerUser = designerUserId ? await db.query.users.findFirst({
+          where: eq(schema.users.id, designerUserId)
+        }) : null;
+
+        const checkerUser = checkerUserId ? await db.query.users.findFirst({
+          where: eq(schema.users.id, checkerUserId)
+        }) : null;
+
+        // DB/Session identity strictly overrides spoofable metadata strings
+        const designerName = (designerUser?.name && designerUser.name.trim().length > 0)
+          ? designerUser.name.trim()
+          : (inputMeta.engineerName || 'طراح سازه');
+        const designerLicense = inputMeta.licenseNumber || inputMeta.designerLicense || '';
+
+        const checkerName = (authData.user?.name && authData.user.name.trim().length > 0)
+          ? authData.user.name.trim()
+          : (checkerUser?.name || 'بازبین محاسبات');
+        const checkerLicense = String(licenseNumber).trim();
+
+        // Check for matching licenses (formatting-insensitive)
+        const normDesLic = designerLicense.toLowerCase().replace(/[\s\-_/\\.\u200c]+/g, '').trim();
+        const normChkLic = checkerLicense.toLowerCase().replace(/[\s\-_/\\.\u200c]+/g, '').trim();
+        if (normDesLic.length > 0 && normChkLic.length > 0 && normDesLic === normChkLic) {
+          return res.status(403).json({
+            error: 'تخلف اصل چهار چشم: شماره پروانه بازبین نمی‌تواند با شماره پروانه طراح یکسان باشد.'
           });
-          designerName = designerUser?.name || 'طراح سازه';
         }
 
         const metadata = {
           ...inputMeta,
+          projectId,
+          tenantId: existingProject.tenantId || null,
           projectName: existingProject.name,
           engineerName: designerName,
           licenseNumber: designerLicense,
           designerUserId,
           checkerUserId,
-          checkerName: authData.user?.name || 'بازبین محاسبات',
-          checkerLicense: String(licenseNumber).trim(),
+          checkerName,
+          checkerLicense,
         };
 
         const stamp = generateDigitalVerificationStamp(
@@ -2212,26 +2234,32 @@ export async function createServerApp(includeVite: boolean = true) {
       }
 
       const db = getDb();
-      let dbUpdated = false;
       if (db && isDbConnected()) {
-        try {
-          const resRows = await db.update(schema.verificationRecords)
-            .set({
-              isRevoked: true,
-              revocationReason: reason,
-              revokedAt: new Date(),
-              workflowState: 'REJECTED'
-            })
-            .where(eq(schema.verificationRecords.verificationHash, hash))
-            .returning();
-          if (resRows && resRows.length > 0) dbUpdated = true;
-        } catch (dbErr) {
-          console.warn('DB update failed for revocation:', dbErr);
-        }
-        revokeVerificationRecord(hash, reason);
-        if (!dbUpdated) {
+        // Database is authoritative Single Source of Truth
+        const existingRecord = await db.query.verificationRecords.findFirst({
+          where: eq(schema.verificationRecords.verificationHash, hash),
+        });
+
+        if (!existingRecord) {
           return res.status(404).json({ error: 'Record not found in database to revoke' });
         }
+
+        // Cross-Tenant Isolation: Cannot revoke a verification stamp belonging to another tenant
+        if (authData.tenantId && existingRecord.tenantId && existingRecord.tenantId !== authData.tenantId) {
+          return res.status(403).json({ error: 'Forbidden: Cannot revoke verification record belonging to another organization/tenant' });
+        }
+
+        await db.update(schema.verificationRecords)
+          .set({
+            isRevoked: true,
+            revocationReason: reason,
+            revokedAt: new Date(),
+            workflowState: 'REJECTED'
+          })
+          .where(eq(schema.verificationRecords.verificationHash, hash));
+
+        // Sync in-memory cache
+        revokeVerificationRecord(hash, reason);
       } else {
         const memUpdated = revokeVerificationRecord(hash, reason);
         if (!memUpdated) {

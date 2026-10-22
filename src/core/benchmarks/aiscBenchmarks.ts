@@ -246,6 +246,8 @@ export const AISC_BENCHMARK_CASES: AISCBenchmarkCase[] = [
       boltRows: 4,
       boltCols: 2,
       boltPitch: 90,
+      boltPitchPf: 50,
+      boltPitchPb: 90,
       boltGage: 140,
       edgeDistance: 50,
       beamSpan: 6000,

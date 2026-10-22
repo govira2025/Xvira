@@ -124,8 +124,13 @@ export function generateCalculationProvenance(
   const combinedHash = computeSha256(combinedPayload);
 
   // isVerified MUST NEVER be hardcoded to true!
-  // Only explicitly APPROVED calculations from peer review are verified.
-  const isVerified = workflowState === 'APPROVED' && result?.isPass === true;
+  // Only explicitly APPROVED calculations from peer review with valid passing DCR are verified.
+  const rawDcr = (result as any)?.rawUtilization ?? result?.utilization;
+  const isVerified = workflowState === 'APPROVED' &&
+    result?.isPass === true &&
+    typeof rawDcr === 'number' &&
+    Number.isFinite(rawDcr) &&
+    rawDcr <= 1.0;
 
   return {
     engineVersion: CURRENT_ENGINE_VERSION,

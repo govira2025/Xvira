@@ -267,13 +267,7 @@ export function isValidDimensions(
     };
   }
 
-  // Auto-heal missing or 0mm dimensions for standard profiles to prevent false failures
-  try {
-    healConnectionGeometry(input);
-  } catch (err) {
-    // Fail-safe pass-through
-  }
-
+  // Zero Silent Defaults (CALC-02): Inputs are evaluated strictly as provided without synthetic healing
   const category = input.connectionCategory ||
     (input.momentConnectionType || (input as any).isMoment || (input as any).moment ? 'moment' :
      input.basePlateB || (input as any).basePlate ? 'base_plate' :
@@ -449,6 +443,59 @@ export function isValidDimensions(
           ? 'نیروی برشی طراحی (Vu) باید یک عدد مثبت معتبر باشد.'
           : 'Design shear force (Vu) must be a valid positive number.';
       }
+    }
+  } else if (category === 'moment') {
+    const rawMu = input.momentForce ?? input.moment;
+    if (rawMu === undefined || rawMu === null || rawMu === '') {
+      fieldErrors['momentForce'] = isFa
+        ? 'لنگر خمشی طراحی (Mu) برای اتصال گیردار الزامی است.'
+        : 'Design moment (Mu) is required for moment connections.';
+    } else {
+      const mu = Units.normalizeNumber(rawMu);
+      if (mu === undefined || mu <= 0) {
+        fieldErrors['momentForce'] = isFa
+          ? 'لنگر خمشی طراحی (Mu) باید یک عدد مثبت معتبر باشد.'
+          : 'Design moment (Mu) must be a valid positive number.';
+      }
+    }
+  } else if (category === 'bracing_gusset') {
+    const tu = input.braceTensionForce !== undefined && input.braceTensionForce !== null && input.braceTensionForce !== ''
+      ? Units.normalizeNumber(input.braceTensionForce) : undefined;
+    const pu = input.braceCompressionForce !== undefined && input.braceCompressionForce !== null && input.braceCompressionForce !== ''
+      ? Units.normalizeNumber(input.braceCompressionForce) : undefined;
+    const axial = input.axialForce !== undefined && input.axialForce !== null && input.axialForce !== ''
+      ? Units.normalizeNumber(input.axialForce) : undefined;
+    const hasBraceForce = (tu !== undefined && tu > 0) || (pu !== undefined && pu > 0) || (axial !== undefined && Math.abs(axial) > 0);
+    if (!hasBraceForce) {
+      fieldErrors['braceForce'] = isFa
+        ? 'نیروی طراحی مهاربند (کشش Tu یا فشار Pu) برای اتصال گاست الزامی است.'
+        : 'Brace design force (Tension Tu or Compression Pu) is required for bracing gusset connections.';
+    }
+  } else if (category === 'base_plate') {
+    const pu = input.axialForce !== undefined && input.axialForce !== null && input.axialForce !== ''
+      ? Units.normalizeNumber(input.axialForce) : undefined;
+    const mu = input.momentForce !== undefined && input.momentForce !== null && input.momentForce !== ''
+      ? Units.normalizeNumber(input.momentForce) : undefined;
+    const vu = input.shearForce !== undefined && input.shearForce !== null && input.shearForce !== ''
+      ? Units.normalizeNumber(input.shearForce) : undefined;
+    const hasBaseLoad = (pu !== undefined && Math.abs(pu) > 0) || (mu !== undefined && mu > 0) || (vu !== undefined && vu > 0);
+    if (!hasBaseLoad) {
+      fieldErrors['basePlateLoad'] = isFa
+        ? 'حداقل یکی از نیروهای طراحی (محوری Pu، خمشی Mu، یا برشی Vu) برای اتصال کف‌ستون الزامی است.'
+        : 'At least one design load (Axial Pu, Moment Mu, or Shear Vu) is required for base plate connections.';
+    }
+  } else if (category === 'member_splice') {
+    const pu = input.axialForce !== undefined && input.axialForce !== null && input.axialForce !== ''
+      ? Units.normalizeNumber(input.axialForce) : undefined;
+    const mu = input.momentForce !== undefined && input.momentForce !== null && input.momentForce !== ''
+      ? Units.normalizeNumber(input.momentForce) : undefined;
+    const vu = input.shearForce !== undefined && input.shearForce !== null && input.shearForce !== ''
+      ? Units.normalizeNumber(input.shearForce) : undefined;
+    const hasSpliceLoad = (pu !== undefined && Math.abs(pu) > 0) || (mu !== undefined && mu > 0) || (vu !== undefined && vu > 0);
+    if (!hasSpliceLoad) {
+      fieldErrors['spliceLoad'] = isFa
+        ? 'حداقل یکی از نیروهای طراحی (برشی Vu، خمشی Mu، یا محوری Pu) برای وصله عضو الزامی است.'
+        : 'At least one design load (Shear Vu, Moment Mu, or Axial Pu) is required for member splice connections.';
     }
   }
 

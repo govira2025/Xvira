@@ -23,23 +23,9 @@ export interface IntegrationTestResult {
 
 /**
  * Resolves active API endpoint URL:
- * Reuses active local dev server on port 3000 if running, or starts an ephemeral test server instance.
+ * Starts a dedicated ephemeral test server instance on port 0 to prevent stale dev server reuse.
  */
 async function getApiServer(): Promise<{ baseUrl: string; close: () => Promise<void> }> {
-  try {
-    const probe = await fetch('http://127.0.0.1:3000/api/projects', {
-      signal: AbortSignal.timeout(1000)
-    });
-    if (probe.status === 401 || probe.status === 200) {
-      return {
-        baseUrl: 'http://127.0.0.1:3000',
-        close: async () => {}
-      };
-    }
-  } catch {
-    // Port 3000 is not running; spin up an ephemeral server instance for CI
-  }
-
   const app = await createServerApp(false);
   const server = http.createServer(app);
 
@@ -78,14 +64,14 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
   }
 
   let serverHandle: { baseUrl: string; close: () => Promise<void> } | null = null;
+  const testSuffix = Date.now().toString().slice(-6);
+  const createdTenantIds: number[] = [];
 
   try {
     // Ensure all schema tables, indices, and constraints are initialized in the database
     await ensureDatabaseSchema();
     serverHandle = await getApiServer();
     const { baseUrl } = serverHandle;
-
-    const testSuffix = Date.now().toString().slice(-6);
 
     // =========================================================================
     // STAGE 14: Real Database Query Isolation AND Real HTTP Endpoint Authorization
@@ -97,12 +83,14 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
         slug: `tenant-alpha-${testSuffix}`,
         plan: 'enterprise',
       }).returning();
+      createdTenantIds.push(t1.id);
 
       const [t2] = await db.insert(schema.tenants).values({
         name: `Tenant Beta ${testSuffix}`,
         slug: `tenant-beta-${testSuffix}`,
         plan: 'standard',
       }).returning();
+      createdTenantIds.push(t2.id);
 
       const [clientT1] = await db.insert(schema.clients).values({
         tenantId: t1.id,
@@ -161,6 +149,7 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
           organizationName: `Org Alpha ${testSuffix}`
         })
       }).then(r => r.json());
+      if (regUser1?.tenant?.id) createdTenantIds.push(regUser1.tenant.id);
 
       const regUser2 = await fetch(`${baseUrl}/api/auth/register`, {
         method: 'POST',
@@ -172,6 +161,7 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
           organizationName: `Org Beta ${testSuffix}`
         })
       }).then(r => r.json());
+      if (regUser2?.tenant?.id) createdTenantIds.push(regUser2.tenant.id);
 
       // User 1 creates a client under Tenant 1
       const clientHttpRes = await fetch(`${baseUrl}/api/clients`, {
@@ -517,6 +507,20 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
         })
       });
 
+      // TEST 2B: Reviewer attempts approval with the SAME license as the designer (license evasion) -> MUST RETURN 403 Forbidden
+      const matchingLicenseRes = await fetch(`${baseUrl}/api/projects/${testProjectId}/workflow`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regReviewer.token}`,
+          'x-tenant-id': String(regUser1.tenant.id)
+        },
+        body: JSON.stringify({
+          workflowState: 'APPROVED',
+          licenseNumber: 'eng ir 88412' // Matches designer 'ENG-IR-88412' despite spacing and casing!
+        })
+      });
+
       // TEST 3: Independent licensed reviewer completes valid approval -> MUST RETURN 200 OK
       const validApprovalRes = await fetch(`${baseUrl}/api/projects/${testProjectId}/workflow`, {
         method: 'PUT',
@@ -541,18 +545,88 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
       }
       const stampIssued = Boolean(validApprovalJson.stamp && validApprovalJson.stamp.isSafe === true);
 
+      // Verify identities originate authoritatively from users table / session
+      const designerIdentityPreserved = validApprovalJson.stamp?.designer?.name === regUser1.user.name;
+      const checkerIdentityPreserved = validApprovalJson.stamp?.checker?.name === regReviewer.user.name;
+
       const fourEyesPassed =
         selfApprovalRes.status === 403 &&
         missingLicenseRes.status === 400 &&
+        matchingLicenseRes.status === 403 &&
         validApprovalRes.status === 200 &&
-        stampIssued;
+        stampIssued &&
+        designerIdentityPreserved &&
+        checkerIdentityPreserved;
 
       results.push({
         id: 'integration-four-eyes-http-signoff',
-        name: 'Stage 16B AUTH-02 / C-06: Real HTTP API 4-Eyes Principle & Self-Approval Rejection',
+        name: 'Stage 4 / AUTH-02 / C-06: Real HTTP API 4-Eyes Principle & Database Identity Enforcement',
         passed: fourEyesPassed,
-        evidence: `SelfApprovalStatus=${selfApprovalRes.status} (expected 403), MissingLicenseStatus=${missingLicenseRes.status} (expected 400), ValidApprovalStatus=${validApprovalRes.status} (expected 200), StampIssued=${stampIssued}`
+        evidence: `SelfApproval=${selfApprovalRes.status}(403), MissingLicense=${missingLicenseRes.status}(400), MatchingLicense=${matchingLicenseRes.status}(403), ValidApproval=${validApprovalRes.status}(200), DesignerAuthoritative=${designerIdentityPreserved}, CheckerAuthoritative=${checkerIdentityPreserved}`
       });
+
+      // =========================================================================
+      // STAGE 3: Real Database Verification Authority, 410 Revocation & Cross-Tenant Boundary
+      // =========================================================================
+      {
+        const issuedStampHash = validApprovalJson.stamp?.verificationHash;
+
+        // 1. Query /api/verify for the newly approved stamp -> MUST return 200 APPROVED & SAFE from DB
+        const verifyActiveRes = await fetch(`${baseUrl}/api/verify?hash=${issuedStampHash}`);
+        const verifyActiveJson = await verifyActiveRes.json();
+        const activeVerified = verifyActiveRes.status === 200 &&
+          verifyActiveJson.status === 'APPROVED & SAFE' &&
+          verifyActiveJson.isVerified === true;
+
+        // 2. Cross-Tenant Revocation Attack:
+        // regUser2 (belonging to Tenant Beta) attempts to revoke Tenant Alpha's stamp -> MUST RETURN 403 Forbidden!
+        const crossTenantRevokeRes = await fetch(`${baseUrl}/api/verify/revoke`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${regUser2.token}`
+          },
+          body: JSON.stringify({
+            hash: issuedStampHash,
+            reason: 'Malicious cross-tenant revocation attempt'
+          })
+        });
+
+        // 3. Authorized Revocation:
+        // regReviewer (belonging to Tenant Alpha) legitimately revokes the stamp -> MUST RETURN 200 OK
+        const authRevokeRes = await fetch(`${baseUrl}/api/verify/revoke`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${regReviewer.token}`,
+            'x-tenant-id': String(regUser1.tenant.id)
+          },
+          body: JSON.stringify({
+            hash: issuedStampHash,
+            reason: 'Superseded by revised structural calculation'
+          })
+        });
+
+        // 4. Query /api/verify again -> MUST return 410 REVOKED
+        const verifyRevokedRes = await fetch(`${baseUrl}/api/verify?hash=${issuedStampHash}`);
+        const verifyRevokedJson = await verifyRevokedRes.json();
+        const revokedVerified = verifyRevokedRes.status === 410 &&
+          verifyRevokedJson.status === 'REVOKED' &&
+          verifyRevokedJson.isVerified === false;
+
+        const stage3IntegrationPassed =
+          Boolean(activeVerified) &&
+          crossTenantRevokeRes.status === 403 &&
+          authRevokeRes.status === 200 &&
+          Boolean(revokedVerified);
+
+        results.push({
+          id: 'integration-stage3-verification-db-source-of-truth',
+          name: 'Stage 3 VERIFY-02: Real Database Verification Authority, Cross-Tenant Revocation Block & 410 Lifecycle',
+          passed: stage3IntegrationPassed,
+          evidence: `ActiveStatus=${verifyActiveRes.status} (${verifyActiveJson.status}), CrossTenantRevoke=${crossTenantRevokeRes.status} (expected 403), AuthRevoke=${authRevokeRes.status} (expected 200), RevokedLookup=${verifyRevokedRes.status} (${verifyRevokedJson.status})`
+        });
+      }
     }
 
   } catch (err: any) {
@@ -564,6 +638,17 @@ export async function runIntegrationTests(): Promise<{ total: number; passed: nu
       evidence: `Exception: ${err.message}`
     });
   } finally {
+    if (db && isDbConnected()) {
+      try {
+        await db.delete(schema.verificationRecords)
+          .where(sql`${schema.verificationRecords.verificationHash} LIKE ${'%' + testSuffix + '%'}`);
+        for (const tid of createdTenantIds) {
+          await db.delete(schema.tenants).where(eq(schema.tenants.id, tid));
+        }
+      } catch (cleanupErr) {
+        console.warn('Test database cleanup warning:', cleanupErr);
+      }
+    }
     if (serverHandle) {
       await serverHandle.close();
     }

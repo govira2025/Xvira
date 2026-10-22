@@ -240,7 +240,7 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     endPlateBoltDiameter: Number(input.endPlateBoltDiameter ?? mInput.endPlateBoltDiameter ?? boltDia ?? 0),
     boltPitchPf: Number(input.boltPitchPf ?? mInput.boltPitchPf ?? (momentConnectionType === 'EndPlate' ? 50 : (rawPitch || 0))),
     boltGaugeG: Number(input.boltGaugeG ?? mInput.boltGaugeG ?? rawGage ?? 0),
-    boltPitchPb: Number(input.boltPitchPb ?? mInput.boltPitchPb ?? (momentConnectionType === 'EndPlate' ? (rawPitch || 75) : 0)),
+    boltPitchPb: Number(input.boltPitchPb ?? mInput.boltPitchPb ?? (rawPitch || 75)),
     endPlateFlangeWeldType: input.endPlateFlangeWeldType || mInput.endPlateFlangeWeldType || 'groove',
     endPlateFlangeWeldSize: Number(input.endPlateFlangeWeldSize ?? mInput.endPlateFlangeWeldSize ?? effectiveWeldSize ?? 0),
     endPlateWebWeldSize: Number(input.endPlateWebWeldSize ?? mInput.endPlateWebWeldSize ?? effectiveWeldSize ?? 0),

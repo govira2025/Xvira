@@ -72,7 +72,8 @@ export interface VerificationRecord {
 }
 
 /**
- * In-memory / server verification registry for revocable verification tokens.
+ * In-memory cache / offline fallback registry for verification tokens.
+ * Note: PostgreSQL database (schema.verificationRecords) is the authoritative Single Source of Truth.
  */
 const activeVerificationRecords = new Map<string, VerificationRecord>();
 
@@ -95,6 +96,10 @@ export function lookupVerificationRecord(verificationHash: string): Verification
   return activeVerificationRecords.get(verificationHash) || null;
 }
 
+export function clearVerificationCache(): void {
+  activeVerificationRecords.clear();
+}
+
 /**
  * Generates complete digital verification stamp packet.
  * Enforces strict SHA-256 hashing, real metadata checks, and non-bypassable safety audits.
@@ -110,7 +115,7 @@ export function generateDigitalVerificationStamp(
   const year = date.includes('-') ? date.split('-')[0] : '2024';
 
   // 1. Audit Result and Safety (CALC-CRIT-01: Decisions MUST be based on raw, finite DCR)
-  const rawDcr = result?.utilization;
+  const rawDcr = (result as any)?.rawUtilization ?? result?.utilization;
   const calculationPassed =
     result !== null &&
     result !== undefined &&
@@ -165,11 +170,18 @@ export function generateDigitalVerificationStamp(
       .replace(/[\s\u200c]+/g, ' ')
       .trim();
 
+  const normalizeLicense = (lic: string): string =>
+    lic.toLowerCase().replace(/[\s\-_/\\.\u200c]+/g, '').trim();
+
   const normDesigner = normalizePersonName(designerName);
   const normChecker = normalizePersonName(checkerName);
   const isDistinctNames = normDesigner.length > 0 && normChecker.length > 0 && normDesigner !== normChecker;
+
+  const normDesignerLic = normalizeLicense(designerLicense);
+  const normCheckerLic = normalizeLicense(checkerLicense);
   const isDistinctLicenses = hasDesignerLicense && hasCheckerLicense &&
-    designerLicense.toLowerCase() !== checkerLicense.toLowerCase();
+    normDesignerLic.length > 0 && normCheckerLic.length > 0 &&
+    normDesignerLic !== normCheckerLic;
 
   const isDistinctPeerReviewer = isCheckerSpecified && isDesignerSpecified &&
     isDistinctUserIds &&
@@ -186,20 +198,42 @@ export function generateDigitalVerificationStamp(
   const status: DigitalStampStatus = isLegitimateApproval ? 'APPROVED & SAFE' : 'REVIEW REQUIRED';
   const isSafe = isLegitimateApproval;
 
-  // 4. Cryptographic SHA-256 Digest of inputs, metadata, and results
+  // 4. Cryptographic SHA-256 Digest of all 11 provenance factors:
+  // 1. inputHash, 2. outputHash, 3. engineVersion, 4. standardEdition,
+  // 5. workflowState, 6. project (name & id), 7. tenantId,
+  // 8. designer (name, userId, license), 9. checker (name, userId, license),
+  // 10. reviewEvent (timestamp, notes), 11. calculation (rawDcr, maxDcr, calculationPassed)
   const digestPayload = {
-    standard: result?.provenance?.standardEdition || 'AISC 360-16 / INBC 10 (1401)',
     engineVersion: result?.provenance?.engineVersion || 'XVIRA-Core-v4.3.0',
+    standardEdition: result?.provenance?.standardEdition || 'AISC 360-16 / INBC 10 (1401)',
     inputHash: result?.provenance?.inputHash || 'NO_INPUT_HASH',
     outputHash: result?.provenance?.outputHash || 'NO_OUTPUT_HASH',
-    projectName: metadata.projectName || 'UNNAMED_PROJECT',
-    dossier: metadata.dossierNumber || 'NO_DOSSIER',
-    engineer: designerName || 'UNSPECIFIED_ENGINEER',
-    checker: checkerName || 'UNSPECIFIED_CHECKER',
-    maxDcr,
-    calculationPassed,
     workflowState,
-    date
+    project: {
+      name: metadata.projectName || 'UNNAMED_PROJECT',
+      id: (metadata as any).projectId || (metadata as any).id || null,
+      dossier: metadata.dossierNumber || 'NO_DOSSIER'
+    },
+    tenantId: (metadata as any).tenantId || null,
+    designer: {
+      name: designerName || 'UNSPECIFIED_ENGINEER',
+      userId: designerUserId || null,
+      license: designerLicense || null
+    },
+    checker: {
+      name: checkerName || 'UNSPECIFIED_CHECKER',
+      userId: checkerUserId || null,
+      license: checkerLicense || null
+    },
+    reviewEvent: {
+      timestamp: date,
+      notes: (metadata as any).reviewNotes || null
+    },
+    calculation: {
+      calculationPassed,
+      maxDcr,
+      rawUtilization: rawDcr
+    }
   };
 
   const fullDigest = computeSha256(digestPayload);
