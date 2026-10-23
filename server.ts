@@ -894,6 +894,14 @@ export async function createServerApp(includeVite: boolean = true) {
         return res.status(400).json({ error: 'کد کالا، نام و دسته‌بندی اقلام الزامی است.' });
       }
 
+      const parsedQty = quantity !== undefined ? Math.max(0, parseInt(quantity)) : 0;
+      const parsedReserved = reservedQuantity !== undefined ? Math.max(0, parseInt(reservedQuantity)) : 0;
+      if (parsedReserved > parsedQty) {
+        return res.status(400).json({
+          error: 'کنترل موجودی رزرو (INV-03): مقدار رزروشده نمی‌تواند از کل موجودی کالا بیشتر باشد.'
+        });
+      }
+
       const [newItem] = await db.insert(schema.inventoryItems).values({
         tenantId,
         category: category.trim(),
@@ -901,8 +909,8 @@ export async function createServerApp(includeVite: boolean = true) {
         name: name.trim(),
         specification: specification?.trim() || null,
         unit: unit || 'kg',
-        quantity: quantity !== undefined ? Math.max(0, parseInt(quantity)) : 0,
-        reservedQuantity: reservedQuantity !== undefined ? Math.max(0, parseInt(reservedQuantity)) : 0,
+        quantity: parsedQty,
+        reservedQuantity: parsedReserved,
         minStockLevel: minStockLevel !== undefined ? Math.max(0, parseInt(minStockLevel)) : 10,
         unitCost: unitCost ? String(unitCost) : null,
         heatNumber: heatNumber?.trim() || null,
@@ -967,6 +975,21 @@ export async function createServerApp(includeVite: boolean = true) {
         notes,
       } = req.body;
 
+      const targetItem = await db.query.inventoryItems.findFirst({
+        where: and(eq(schema.inventoryItems.id, itemId), eq(schema.inventoryItems.tenantId, tenantId))
+      });
+      if (!targetItem) {
+        return res.status(404).json({ error: 'کالای انبار یافت نشد.' });
+      }
+
+      const effectiveQty = quantity !== undefined ? Math.max(0, parseInt(quantity)) : targetItem.quantity;
+      const effectiveReserved = reservedQuantity !== undefined ? Math.max(0, parseInt(reservedQuantity)) : targetItem.reservedQuantity;
+      if (effectiveReserved > effectiveQty) {
+        return res.status(400).json({
+          error: 'کنترل موجودی رزرو (INV-03): مقدار رزروشده نمی‌تواند از کل موجودی کالا بیشتر باشد.'
+        });
+      }
+
       const [updated] = await db.update(schema.inventoryItems)
         .set({
           category: category ? category.trim() : undefined,
@@ -974,8 +997,8 @@ export async function createServerApp(includeVite: boolean = true) {
           name: name ? name.trim() : undefined,
           specification: specification !== undefined ? (specification ? specification.trim() : null) : undefined,
           unit: unit || undefined,
-          quantity: quantity !== undefined ? Math.max(0, parseInt(quantity)) : undefined,
-          reservedQuantity: reservedQuantity !== undefined ? Math.max(0, parseInt(reservedQuantity)) : undefined,
+          quantity: quantity !== undefined ? effectiveQty : undefined,
+          reservedQuantity: reservedQuantity !== undefined ? effectiveReserved : undefined,
           minStockLevel: minStockLevel !== undefined ? Math.max(0, parseInt(minStockLevel)) : undefined,
           unitCost: unitCost !== undefined ? String(unitCost) : undefined,
           heatNumber: heatNumber !== undefined ? (heatNumber ? heatNumber.trim() : null) : undefined,
@@ -1173,6 +1196,46 @@ export async function createServerApp(includeVite: boolean = true) {
           ))
           .returning();
         updatedItem = atomicUpdated;
+      } else if (type === 'reserve') {
+        // INV-03: Atomic reservation: Only reserves if unreserved stock (quantity - reservedQuantity) >= parsedQty
+        const updatedItems = await db.update(schema.inventoryItems)
+          .set({
+            reservedQuantity: sql`${schema.inventoryItems.reservedQuantity} + ${parsedQty}`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId),
+            gte(sql`${schema.inventoryItems.quantity} - ${schema.inventoryItems.reservedQuantity}`, parsedQty)
+          ))
+          .returning();
+
+        if (!updatedItems || updatedItems.length === 0) {
+          return res.status(400).json({
+            error: 'کسری موجودی آزاد جهت رزرو (INV-03): موجودی تخصیص‌نیافته کالا برای رزرو کافی نمی‌باشد.'
+          });
+        }
+        updatedItem = updatedItems[0];
+      } else if (type === 'release') {
+        // INV-03: Atomic release: Only releases up to currently reserved quantity
+        const updatedItems = await db.update(schema.inventoryItems)
+          .set({
+            reservedQuantity: sql`CASE WHEN ${schema.inventoryItems.reservedQuantity} >= ${parsedQty} THEN ${schema.inventoryItems.reservedQuantity} - ${parsedQty} ELSE 0 END`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, targetItem.id),
+            eq(schema.inventoryItems.tenantId, tenantId),
+            gte(schema.inventoryItems.reservedQuantity, parsedQty)
+          ))
+          .returning();
+
+        if (!updatedItems || updatedItems.length === 0) {
+          return res.status(400).json({
+            error: 'خطای آزادسازی رزرو (INV-03): مقدار درخواستی بیش از موجودی رزروشده فعلی است.'
+          });
+        }
+        updatedItem = updatedItems[0];
       }
 
       // Record transaction in immutable ledger inside double-entry ledger
@@ -1191,6 +1254,11 @@ export async function createServerApp(includeVite: boolean = true) {
 
       res.status(201).json({ success: true, transaction: newTrans, item: updatedItem });
     } catch (err: any) {
+      if (err?.code === '23505' || err?.message?.includes('duplicate key') || err?.message?.includes('uq_inv_trans_tenant_ref')) {
+        return res.status(409).json({
+          error: 'تراکنش تکراری (INV-02 Idempotency): این شماره عطف قبلاً در سیستم ثبت شده است.'
+        });
+      }
       if (err?.message?.includes('INSUFFICIENT_STOCK')) {
         return res.status(400).json({
           error: 'کسری موجودی انبار: موجودی فعلی کافی نیست یا توسط تراکنش هم‌زمان دیگری مصرف شده است.'

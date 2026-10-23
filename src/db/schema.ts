@@ -210,13 +210,14 @@ export const inventoryTransactions = pgTable('inventory_transactions', {
   tenantId: integer('tenant_id').references(() => tenants.id, { onDelete: 'cascade' }).notNull(),
   itemId: integer('item_id').references(() => inventoryItems.id, { onDelete: 'cascade' }).notNull(),
   dossierId: integer('dossier_id').references(() => dossiers.id, { onDelete: 'set null' }),
-  type: varchar('type', { length: 50 }).notNull(), // 'receipt' | 'issue' | 'adjustment' | 'return'
+  type: varchar('type', { length: 50 }).notNull(), // 'receipt' | 'issue' | 'adjustment' | 'return' | 'reserve' | 'release'
   quantity: integer('quantity').notNull(),
   referenceNo: varchar('reference_no', { length: 100 }), // شماره حواله یا رسید ورود
   performedBy: varchar('performed_by', { length: 128 }).references(() => users.id, { onDelete: 'set null' }),
   notes: text('notes'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => [
+  uniqueIndex('uq_inv_trans_tenant_ref').on(table.tenantId, table.referenceNo),
   index('idx_inv_trans_tenant_id').on(table.tenantId),
   index('idx_inv_trans_item_id').on(table.itemId),
   index('idx_inv_trans_dossier_id').on(table.dossierId),

@@ -397,6 +397,84 @@ export async function runIntegrationTests(): Promise<IntegrationTestSuiteResult>
       });
 
       // =========================================================================
+      // STAGE 6 / INV-02 & INV-03: Real HTTP Idempotency (409) & Reserved Stock Control
+      // =========================================================================
+      // 1. INV-03: Attempt to create item with reservedQuantity > quantity -> MUST FAIL with HTTP 400
+      const invalidReservedCreate = await fetch(`${baseUrl}/api/inventory/items`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          itemCode: `PL-OVER-RES-${testSuffix}`,
+          name: 'ورق تست اضافه رزرو',
+          category: 'plate',
+          quantity: 50,
+          reservedQuantity: 80 // 80 > 50 -> INVALID
+        })
+      });
+      const overReservedBlocked = invalidReservedCreate.status === 400;
+
+      // 2. INV-03: Reserve transaction on existing item (35 available stock)
+      // First reserve 20 units -> SHOULD SUCCEED (201)
+      const reserveTxRes = await fetch(`${baseUrl}/api/inventory/transactions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          itemId: httpItemId,
+          type: 'reserve',
+          quantity: 20,
+          referenceNo: `RES-WO-${testSuffix}`
+        })
+      });
+      const reserveSuccess = reserveTxRes.status === 201;
+
+      // Now attempt to reserve 20 more (only 15 unreserved left: 35 - 20 = 15) -> MUST FAIL (400)
+      const overReserveTxRes = await fetch(`${baseUrl}/api/inventory/transactions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          itemId: httpItemId,
+          type: 'reserve',
+          quantity: 20,
+          referenceNo: `RES-WO-EXCEED-${testSuffix}`
+        })
+      });
+      const overReserveBlocked = overReserveTxRes.status === 400;
+
+      // 3. INV-02: Idempotency with unique reference number
+      // Attempt duplicate transaction with exact same referenceNo: RES-WO-${testSuffix} -> MUST RETURN HTTP 409
+      const duplicateRefRes = await fetch(`${baseUrl}/api/inventory/transactions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${regUser1.token}`
+        },
+        body: JSON.stringify({
+          itemId: httpItemId,
+          type: 'receipt',
+          quantity: 10,
+          referenceNo: `RES-WO-${testSuffix}` // Duplicate of the earlier referenceNo!
+        })
+      });
+      const duplicateBlocked409 = duplicateRefRes.status === 409;
+
+      const stage6InvPassed = overReservedBlocked && reserveSuccess && overReserveBlocked && duplicateBlocked409;
+      results.push({
+        id: 'integration-inventory-idempotency-and-reserved-stock',
+        name: 'Stage 6 / INV-02 & INV-03: Real HTTP Idempotency (409) & Reserved Stock Control',
+        passed: stage6InvPassed,
+        evidence: `OverReservedCreateBlocked=${overReservedBlocked}, Reserve20Success=${reserveSuccess}, OverReserveBlocked=${overReserveBlocked}, DuplicateRef409=${duplicateBlocked409}`
+      });
+
+      // =========================================================================
       // STAGE 16: Real DB Verification Persistence & Real HTTP 4-Eyes Signoff
       // =========================================================================
       // 16A: Direct DB Persistence & Revocation Audit
