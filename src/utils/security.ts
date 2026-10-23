@@ -141,7 +141,7 @@ export function isSafeSvg(svg: string): boolean {
   if (!svg) return true;
   const lower = svg.toLowerCase();
 
-  // Disallow active scripting tags & XML entities
+  // Disallow active scripting tags, embedding, forms, and XML entities
   const forbiddenTags = [
     /<script\b/i,
     /<iframe\b/i,
@@ -151,8 +151,12 @@ export function isSafeSvg(svg: string): boolean {
     /<applet\b/i,
     /<meta\b/i,
     /<link\b/i,
+    /<base\b/i,
+    /<form\b/i,
+    /<input\b/i,
     /<!entity\b/i,
     /<!doctype\b/i,
+    /<\?xml-stylesheet\b/i,
   ];
 
   for (const pattern of forbiddenTags) {
@@ -164,12 +168,83 @@ export function isSafeSvg(svg: string): boolean {
     return false;
   }
 
-  // Disallow javascript/vbscript/data URLs in attributes (href, src, xlink:href)
-  if (/(href|src|xlink:href)\s*=\s*['"]?\s*(javascript|vbscript|data:text\/html)/i.test(lower)) {
+  // Disallow javascript/vbscript/data URLs in attributes (href, src, xlink:href, form action)
+  // Also detect HTML numeric/hex entity evasion (e.g. &#x6a;avascript, &#106;avascript)
+  const decodedLower = lower.replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+                            .replace(/&#([0-9]+);?/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+                            .replace(/\s+/g, '');
+
+  if (/(href|src|xlink:href|action)\s*=\s*['"]?\s*(javascript|vbscript|data:text\/html)/i.test(decodedLower)) {
+    return false;
+  }
+
+  if (decodedLower.includes('javascript:') || decodedLower.includes('vbscript:')) {
     return false;
   }
 
   return true;
+}
+
+/**
+ * Validates verification hash format (SHA-256 or stamped hex/alphanumeric token).
+ * Strictly alphanumeric and hyphen/underscore, 8 to 128 characters.
+ */
+export function isValidVerificationHash(hash: unknown): boolean {
+  if (typeof hash !== 'string') return false;
+  const trimmed = hash.trim();
+  return trimmed.length >= 8 && trimmed.length <= 128 && /^[a-zA-Z0-9_\-]+$/.test(trimmed);
+}
+
+/**
+ * Deeply sanitizes incoming request payloads:
+ * 1. Neutralizes prototype pollution attempts (__proto__, constructor, prototype)
+ * 2. Neutralizes null bytes and illegal control characters in strings
+ * 3. Replaces non-finite numbers (NaN, Infinity, -Infinity) with null
+ * 4. Caps recursion depth to prevent stack exhaustion from cyclical payloads
+ */
+export function sanitizeObjectDeep<T = any>(obj: T, depth = 0): T {
+  if (depth > 12) return null as any;
+  if (obj === null || obj === undefined) return obj;
+
+  if (typeof obj === 'number') {
+    return (Number.isFinite(obj) ? obj : null) as any;
+  }
+
+  if (typeof obj === 'string') {
+    // Strip null bytes and non-printable control characters except standard whitespace
+    return obj.replace(/\0/g, '').replace(/[\x01-\x08\x0B-\x0C\x0E-\x1F]/g, '') as any;
+  }
+
+  if (typeof obj === 'boolean') {
+    return obj;
+  }
+
+  if (Array.isArray(obj)) {
+    return obj.map(item => sanitizeObjectDeep(item, depth + 1)) as any;
+  }
+
+  if (typeof obj === 'object') {
+    const clean: Record<string, any> = {};
+    for (const [key, value] of Object.entries(obj)) {
+      // Disallow prototype pollution keys completely
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        continue;
+      }
+      clean[key] = sanitizeObjectDeep(value, depth + 1);
+    }
+    return clean as any;
+  }
+
+  return obj;
+}
+
+/**
+ * Safe finite number parser that rejects NaN, Infinity, -Infinity
+ */
+export function parseFiniteNumber(val: unknown, fallback: number | null = null): number | null {
+  if (val === null || val === undefined || val === '') return fallback;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : fallback;
 }
 
 export const CreateProjectSchema = z.object({
@@ -218,3 +293,4 @@ export function sanitizeClientError(error: any): string {
 
   return msg.length > 200 ? msg.substring(0, 200) + '...' : msg;
 }
+

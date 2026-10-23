@@ -22,7 +22,7 @@ import {
   clearVerificationCache
 } from '../src/core/security/digitalStamp';
 import { calculateConnectionUnified } from '../src/core/calculations/connectionEngineFacade';
-import { isSafeSvg } from '../src/utils/security';
+import { isSafeSvg, sanitizeObjectDeep, isValidVerificationHash, parseFiniteNumber } from '../src/utils/security';
 import { calculateRBSConnection, getRecommendedRBSCutout, auditRBSGeometry } from '../src/core/calculations/rbsSeismicEngine';
 
 export interface UnitTestResult {
@@ -1106,6 +1106,62 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       name: 'Stage 14 Seismic RBS: AISC 358 Chapter 5 Prequalification & Capacity Design Verification',
       passed: rbsPassed,
       evidence: `Cutout(a=${rec.a}, b=${rec.b}, c=${rec.c}, R=${rec.R}), Mpr=${rbsOut.Mpr}kNm, Mcf=${rbsOut.Mcf}kNm, SCWB=${rbsOut.scwbRatio}, PanelDCR=${rbsOut.dcr_panelZone}`
+    });
+  }
+
+  // Stage 6: Zero-Knowledge Input Validation & Security Hardening
+  {
+    // 1. Prototype pollution attempt
+    const maliciousPayload = JSON.parse('{"name":"Beam","__proto__":{"isAdmin":true},"constructor":{"prototype":{"polluted":true}},"nested":{"normal":123,"__proto__":{"bad":true},"infinite":null}}');
+    (maliciousPayload as any).infinite = Infinity;
+    (maliciousPayload as any).nanVal = NaN;
+    (maliciousPayload as any).strWithNull = "Steel\0Grade\x07";
+
+    const sanitized = sanitizeObjectDeep(maliciousPayload);
+
+    const protoBlocked = ({} as any).isAdmin === undefined && ({} as any).polluted === undefined;
+    const protoKeysRemoved = !Object.prototype.hasOwnProperty.call(sanitized, '__proto__') && !Object.prototype.hasOwnProperty.call(sanitized, 'constructor');
+    const infiniteNeutralized = sanitized.infinite === null;
+    const nanNeutralized = sanitized.nanVal === null;
+    const nullBytesStripped = sanitized.strWithNull === "SteelGrade";
+
+    // 2. Obfuscated SVG entity bypass attempt
+    const obfuscatedSvg1 = '<svg><a xlink:href="&#x6a;&#x61;&#x76;&#x61;&#x73;&#x63;&#x72;&#x69;&#x70;&#x74;:alert(1)"><text>Click</text></a></svg>';
+    const obfuscatedSvg2 = '<svg><form action="https://evil.com"><input type="submit"/></form></svg>';
+    const safeSvg = '<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="blue"/></svg>';
+
+    const svgObfuscationBlocked = !isSafeSvg(obfuscatedSvg1);
+    const svgFormBlocked = !isSafeSvg(obfuscatedSvg2);
+    const svgSafeAllowed = isSafeSvg(safeSvg);
+
+    // 3. Verification Hash format validation
+    const validHash = 'a1b2c3d4e5f67890abcdef1234567890abcdef1234567890abcdef1234567890';
+    const invalidShortHash = '123';
+    const invalidSqlInjectHash = "a1b2c3d4' OR '1'='1";
+    const invalidXssHash = '<script>alert(1)</script>';
+
+    const hashChecksPass = 
+      isValidVerificationHash(validHash) &&
+      !isValidVerificationHash(invalidShortHash) &&
+      !isValidVerificationHash(invalidSqlInjectHash) &&
+      !isValidVerificationHash(invalidXssHash);
+
+    const stage6Passed = 
+      protoBlocked &&
+      protoKeysRemoved &&
+      infiniteNeutralized &&
+      nanNeutralized &&
+      nullBytesStripped &&
+      svgObfuscationBlocked &&
+      svgFormBlocked &&
+      svgSafeAllowed &&
+      hashChecksPass;
+
+    results.push({
+      id: 'unit-stage6-security-hardening-zk-validation',
+      name: 'Stage 6: Zero-Knowledge Input Validation & Security Hardening (Prototype, SVG, Hash, Finite)',
+      passed: stage6Passed,
+      evidence: `ProtoBlocked=${protoBlocked}, ProtoKeysRemoved=${protoKeysRemoved}, InfNeutralized=${infiniteNeutralized}, NullStripped=${nullBytesStripped}, SvgObfuscatedBlocked=${svgObfuscationBlocked}, HashSanitized=${hashChecksPass}`
     });
   }
 

@@ -15,6 +15,9 @@ import {
   canAccessProject,
   CreateProjectSchema,
   sanitizeClientError,
+  sanitizeObjectDeep,
+  isValidVerificationHash,
+  isSafeSvg,
   AuthContext,
 } from './src/utils/security.ts';
 
@@ -27,6 +30,14 @@ export async function createServerApp(includeVite: boolean = true) {
 
   // Strict Request Body Size Limits (max 2MB JSON to prevent DoS)
   app.use(express.json({ limit: '2mb' }));
+
+  // Stage 6 Zero-Trust Deep Input Sanitization (prototype pollution, null bytes, non-finite numbers)
+  app.use((req, res, next) => {
+    if (req.body && typeof req.body === 'object') {
+      req.body = sanitizeObjectDeep(req.body);
+    }
+    next();
+  });
 
   // Strict CORS Middleware: no arbitrary reflection of unknown origins
   app.use((req, res, next) => {
@@ -1881,6 +1892,88 @@ export async function createServerApp(includeVite: boolean = true) {
     }
   });
 
+  // Secure Project Modification Endpoint with Invalidation of Prior Approvals on Parameter Mutation
+  app.put('/api/projects/:id', async (req: any, res: any) => {
+    const db = getDb();
+    if (!db) return res.status(503).json({ error: 'Database not configured. Please provide DATABASE_URL.' });
+
+    try {
+      const authData = await resolveAuthUser(req);
+      if (!authData) {
+        return res.status(401).json({ error: 'Authentication required. Please log in.' });
+      }
+
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) {
+        return res.status(400).json({ error: 'Invalid project ID' });
+      }
+
+      const existingProject = await db.query.projects.findFirst({
+        where: eq(schema.projects.id, projectId),
+      });
+
+      if (!existingProject) {
+        return res.status(404).json({ error: 'Project not found' });
+      }
+
+      // Cross-tenant protection
+      if (authData.tenantId && existingProject.tenantId && authData.tenantId !== existingProject.tenantId) {
+        return res.status(403).json({ error: 'Forbidden: Access denied to other organization resources' });
+      }
+
+      // Check access & edit permissions
+      if (authData.role === 'viewer') {
+        return res.status(403).json({ error: 'Forbidden: Viewers cannot modify project calculations' });
+      }
+
+      const { name, connectionType, inputData, thumbnailSvg } = req.body;
+
+      if (thumbnailSvg && !isSafeSvg(thumbnailSvg)) {
+        return res.status(400).json({ error: 'SVG contains disallowed script or event handler elements' });
+      }
+
+      // PROVENANCE INVARIANT:
+      // If project was previously APPROVED and inputData is being modified,
+      // the prior approval is invalidated and status must be reset to DRAFT / CALCULATED.
+      let newStatus = existingProject.status;
+      let cleanedInputData = inputData !== undefined ? inputData : existingProject.inputData;
+
+      if (existingProject.status === 'approved' && inputData !== undefined) {
+        newStatus = 'draft';
+        if (typeof cleanedInputData === 'object' && cleanedInputData !== null) {
+          cleanedInputData = {
+            ...cleanedInputData,
+            workflowState: 'DRAFT',
+            priorApprovalInvalidated: true,
+            invalidatedAt: new Date().toISOString(),
+            invalidatedReason: 'Calculation parameters modified after formal approval'
+          };
+        }
+      }
+
+      const [updatedProject] = await db.update(schema.projects)
+        .set({
+          name: name ? String(name).trim() : undefined,
+          connectionType: connectionType ? String(connectionType).trim() : undefined,
+          inputData: cleanedInputData,
+          thumbnailSvg: thumbnailSvg !== undefined ? thumbnailSvg : undefined,
+          status: newStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.projects.id, projectId))
+        .returning();
+
+      res.json({
+        success: true,
+        project: updatedProject,
+        approvalInvalidated: existingProject.status === 'approved' && inputData !== undefined
+      });
+    } catch (error) {
+      console.error('Failed to update project:', error);
+      res.status(500).json({ error: sanitizeClientError(error) });
+    }
+  });
+
   // Formal Engineering Review Workflow Transition Endpoint (W-03 Implementation)
   app.put(['/api/projects/:id/review', '/api/projects/:id/workflow'], async (req: any, res: any) => {
     const db = getDb();
@@ -2144,8 +2237,8 @@ export async function createServerApp(includeVite: boolean = true) {
   app.get('/api/verify', async (req: any, res: any) => {
     try {
       const hash = req.query.hash as string;
-      if (!hash) {
-        return res.status(400).json({ error: 'Missing verification hash parameter' });
+      if (!hash || !isValidVerificationHash(hash)) {
+        return res.status(400).json({ error: 'Missing or invalid verification hash format' });
       }
 
       let record: any = null;
@@ -2229,8 +2322,8 @@ export async function createServerApp(includeVite: boolean = true) {
       }
 
       const { hash, reason } = req.body;
-      if (!hash || !reason) {
-        return res.status(400).json({ error: 'Verification hash and revocation reason are required' });
+      if (!hash || !isValidVerificationHash(hash) || !reason || typeof reason !== 'string' || reason.trim().length === 0) {
+        return res.status(400).json({ error: 'Valid verification hash and revocation reason are required' });
       }
 
       const db = getDb();
