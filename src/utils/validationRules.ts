@@ -1,5 +1,4 @@
 import { CalcInput, CalcResult, Language, Profile, BuiltUpProfileData } from '../types';
-import { healConnectionGeometry } from '../core/calculations/autoSectionSelector';
 
 /**
  * Geometric and Design Load Constraints for Structural Steel Connections

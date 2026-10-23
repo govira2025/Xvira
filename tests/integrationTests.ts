@@ -25,6 +25,7 @@ export interface IntegrationTestSuiteResult {
   total: number;
   passed: number;
   results: IntegrationTestResult[];
+  status?: 'PASSED' | 'FAILED' | 'ENVIRONMENT_BLOCKED' | 'NOT_VERIFIED';
   skipped?: boolean;
 }
 
@@ -58,11 +59,12 @@ export async function runIntegrationTests(): Promise<IntegrationTestSuiteResult>
   // If database is not configured in this CI/development environment:
   if (!db || !isDbConnected()) {
     const isCI = Boolean(process.env.CI);
-    console.warn(`\n[NOTICE] Database integration tests skipped: DATABASE_URL is not set${isCI ? ' in CI secrets' : ''}.`);
-    console.warn('[NOTICE] Unit, property, and benchmark suites will continue.');
+    console.warn(`\n[ENVIRONMENT_BLOCKED] Database integration tests: DATABASE_URL is not configured${isCI ? ' in GitHub Secrets' : ''}.`);
+    console.warn('[NOTICE] GitHub Secret Environment is not operational runtime (Runtime is Cloudflare).');
     return {
       total: 0,
       passed: 0,
+      status: 'ENVIRONMENT_BLOCKED',
       skipped: true,
       results: []
     };
@@ -759,8 +761,9 @@ export async function runIntegrationTests(): Promise<IntegrationTestSuiteResult>
 
 if (import.meta.url.endsWith(process.argv[1]) || process.argv[1]?.includes('integrationTests')) {
   runIntegrationTests().then(summary => {
-    if (summary.skipped) {
-      console.log('\nNOTICE: Database integration tests skipped (DATABASE_URL is not configured).');
+    if (summary.status === 'ENVIRONMENT_BLOCKED' || summary.skipped) {
+      console.log('\n[CI EVALUATION] Database integration tests: ENVIRONMENT_BLOCKED (DATABASE_URL secret missing in GitHub Environment).');
+      console.log('[CI EVALUATION] Operational runtime environment is Cloudflare.');
       process.exit(0);
     }
     if (summary.total === 0 || summary.passed < summary.total) {
