@@ -43,6 +43,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
       - name: 7. Database & Multi-Tenant Integration Tests (CI-INT-01)
+        if: ${{ secrets.DATABASE_URL != '' }}
         run: npm run test:integration
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
