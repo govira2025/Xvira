@@ -375,9 +375,15 @@ export function OptimizationResultsModal({
                       </td>
                       <td className="p-3 text-center">
                         <span className={`px-2 py-0.5 rounded font-black text-xs ${
-                          current.maxDCR > 0.90 ? 'bg-rose-500/20 text-rose-400' : (current.maxDCR < 0.70 ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400')
+                          current.maxDCR > 1.00 
+                            ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' 
+                            : current.maxDCR > 0.90
+                            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                            : current.maxDCR < 0.70 
+                            ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' 
+                            : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                         }`}>
-                          {(current.maxDCR * 100).toFixed(1)}%
+                          {(current.maxDCR * 100).toFixed(1)}% {current.maxDCR <= 1.00 ? 'PASS' : 'FAIL'}
                         </span>
                       </td>
                       <td className="p-3 text-center bg-amber-500/5 border-s border-amber-500/20">

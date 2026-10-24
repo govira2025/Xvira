@@ -796,6 +796,126 @@ export async function runIntegrationTests(): Promise<IntegrationTestSuiteResult>
           evidence: `BadHashRejected=${badHashRejected}(400), CrossTenantModifyBlocked=${crossTenantModifyBlocked}(403), ApprovalInvalidated=${approvalInvalidated}, ServerPrototypeSafe=${serverPrototypeSafe}`
         });
       }
+
+      // =========================================================================
+      // STAGE 17 VERIFY-SSOT: Multi-Instance & Server Restart Verification Invariant
+      // =========================================================================
+      {
+        console.log('Testing: Multi-Instance / Node Restart DB Single Source of Truth...');
+
+        // 1. Instance 1: Generate & persist verification stamp via API
+        const inst1Server = await getApiServer();
+        const inst1ProjRes = await fetch(`${inst1Server.baseUrl}/api/projects`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${regUser1.token}`,
+            'x-tenant-id': String(regUser1.tenant.id)
+          },
+          body: JSON.stringify({
+            name: `Restart Test Splice ${testSuffix}`,
+            connectionType: 'shear',
+            inputData: {
+              metadata: {
+                projectName: `Restart Test Splice ${testSuffix}`,
+                engineerName: 'دکتر علیرضا کاظمی',
+                licenseNumber: `IR-ENG-DES-${testSuffix}`
+              },
+              calculationResult: {
+                isPass: true,
+                utilization: 0.72,
+                rawUtilization: 0.72,
+                status: 'PASS'
+              }
+            }
+          })
+        });
+        const inst1Proj = await inst1ProjRes.json();
+        const restartProjId = inst1Proj.id || inst1Proj.project?.id;
+
+        // Sign off with 4-eyes principle on Instance 1 using distinct reviewer
+        const inst1SignoffRes = await fetch(`${inst1Server.baseUrl}/api/projects/${restartProjId}/workflow`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${regReviewer.token}`,
+            'x-tenant-id': String(regUser1.tenant.id)
+          },
+          body: JSON.stringify({
+            workflowState: 'APPROVED',
+            licenseNumber: `IR-ENG-CHK-${testSuffix}`,
+            approvalConditionNote: 'Multi-instance restart persistence validation'
+          })
+        });
+        const inst1Signoff = await inst1SignoffRes.json();
+        const verificationHash = inst1Signoff.stamp?.verificationHash;
+
+        // 2. Kill Instance 1 completely (simulates cold restart / crash / container termination)
+        await inst1Server.close();
+
+        // 3. Spin up independent Instance 2 on a different port with no shared in-memory state
+        const inst2Server = await getApiServer();
+
+        // Query verification record from Instance 2
+        const inst2VerifyRes = await fetch(`${inst2Server.baseUrl}/api/verify?hash=${verificationHash}`);
+        const inst2Verify = await inst2VerifyRes.json();
+
+        const inst2FoundInDb =
+          inst2VerifyRes.status === 200 &&
+          inst2Verify.isVerified === true &&
+          inst2Verify.status === 'APPROVED & SAFE' &&
+          inst2Verify.designer === regUser1.user.name &&
+          inst2Verify.checker === regReviewer.user.name &&
+          inst2Verify.verificationHash === verificationHash;
+
+        // 4. Revoke the verification stamp on Instance 2
+        const inst2RevokeRes = await fetch(`${inst2Server.baseUrl}/api/verify/revoke`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${regReviewer.token}`, // Reviewer role in Tenant 1
+            'x-tenant-id': String(regUser1.tenant.id)
+          },
+          body: JSON.stringify({
+            hash: verificationHash,
+            reason: 'Formal design supersession across clustered nodes'
+          })
+        });
+        const inst2Revoke = await inst2RevokeRes.json();
+        const inst2Revoked = inst2RevokeRes.status === 200 && inst2Revoke.success === true;
+
+        // 5. Kill Instance 2 completely
+        await inst2Server.close();
+
+        // 6. Spin up independent Instance 3 on another different port
+        const inst3Server = await getApiServer();
+
+        // Query verification record from Instance 3 (must immediately return 410 REVOKED from PostgreSQL)
+        const inst3VerifyRes = await fetch(`${inst3Server.baseUrl}/api/verify?hash=${verificationHash}`);
+        const inst3Verify = await inst3VerifyRes.json();
+
+        const inst3RevokedInDb =
+          inst3VerifyRes.status === 410 &&
+          inst3Verify.status === 'REVOKED' &&
+          inst3Verify.isVerified === false &&
+          inst3Verify.revocationReason === 'Formal design supersession across clustered nodes';
+
+        // Clean up Instance 3
+        await inst3Server.close();
+
+        const ssotRestartPassed =
+          Boolean(verificationHash) &&
+          inst2FoundInDb &&
+          inst2Revoked &&
+          inst3RevokedInDb;
+
+        results.push({
+          id: 'integration-verify-ssot-restart',
+          name: 'Stage 17 VERIFY-SSOT: Multi-Instance Server Restart Invariant & Database-Only Verification SSOT',
+          passed: ssotRestartPassed,
+          evidence: `Instance1Signed=${Boolean(verificationHash)}, Instance2SurvivesRestart=${inst2FoundInDb}(200), Instance2Revoked=${inst2Revoked}(200), Instance3IndependentRevocationSeen=${inst3RevokedInDb}(410)`
+        });
+      }
     }
 
   } catch (err: any) {
@@ -809,9 +929,8 @@ export async function runIntegrationTests(): Promise<IntegrationTestSuiteResult>
   } finally {
     if (db && isDbConnected()) {
       try {
-        await db.delete(schema.verificationRecords)
-          .where(sql`${schema.verificationRecords.verificationHash} LIKE ${'%' + testSuffix + '%'}`);
         for (const tid of createdTenantIds) {
+          await db.delete(schema.verificationRecords).where(eq(schema.verificationRecords.tenantId, tid));
           await db.delete(schema.tenants).where(eq(schema.tenants.id, tid));
         }
       } catch (cleanupErr) {

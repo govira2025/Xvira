@@ -72,33 +72,11 @@ export interface VerificationRecord {
 }
 
 /**
- * In-memory cache / offline fallback registry for verification tokens.
- * Note: PostgreSQL database (schema.verificationRecords) is the authoritative Single Source of Truth.
+ * Database Authority Note:
+ * PostgreSQL database (schema.verificationRecords via src/db/verification.ts) is the sole Single Source of Truth.
+ * All in-memory maps, mutable singletons, and ephemeral state caches have been fully removed.
  */
-const activeVerificationRecords = new Map<string, VerificationRecord>();
 
-export function registerVerificationRecord(record: VerificationRecord): void {
-  activeVerificationRecords.set(record.verificationHash, record);
-}
-
-export function revokeVerificationRecord(verificationHash: string, reason: string): boolean {
-  const existing = activeVerificationRecords.get(verificationHash);
-  if (existing) {
-    existing.isRevoked = true;
-    existing.revocationReason = reason;
-    existing.workflowState = 'REJECTED';
-    return true;
-  }
-  return false;
-}
-
-export function lookupVerificationRecord(verificationHash: string): VerificationRecord | null {
-  return activeVerificationRecords.get(verificationHash) || null;
-}
-
-export function clearVerificationCache(): void {
-  activeVerificationRecords.clear();
-}
 
 /**
  * Generates complete digital verification stamp packet.
@@ -109,7 +87,8 @@ export function generateDigitalVerificationStamp(
   result?: CalcResult | null,
   dateOverride?: string,
   workflowState: EngineeringWorkflowState = 'CALCULATED',
-  baseUrl: string = 'https://xvira.pro'
+  baseUrl: string = 'https://xvira.pro',
+  revocationState?: { isRevoked: boolean; revocationReason?: string }
 ): DigitalStampData {
   const date = dateOverride || metadata.date || new Date().toISOString().slice(0, 10);
   const year = date.includes('-') ? date.split('-')[0] : '2024';
@@ -240,9 +219,8 @@ export function generateDigitalVerificationStamp(
   const shortHash = fullDigest.substring(0, 8).toUpperCase();
   const verificationHash = `XVIRA-VERIFIED-${year}-${shortHash}`;
 
-  // Check revocation status
-  const registeredRecord = activeVerificationRecords.get(verificationHash);
-  const isRevoked = registeredRecord ? registeredRecord.isRevoked : false;
+  // Revocation status (DB is sole authority; passed via revocationState if pre-queried)
+  const isRevoked = Boolean(revocationState?.isRevoked);
 
   const effectiveStatus: DigitalStampStatus = isRevoked ? 'REVIEW REQUIRED' : status;
   const effectiveSafe = isRevoked ? false : isSafe;

@@ -768,9 +768,124 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
   // =========================================================================
   // 4.B. PROTRUSION & CLEARANCE CHECK (کنترل عدم بیرون‌زدگی نبشی از بال ستون)
   // =========================================================================
-  if (input.connectionType !== 'beam-beam' && (isAngleConn || isDoubleAngle)) {
+  const isBeamToBeam = input.connectionType === 'beam-beam' || (input as any).topology === 'BEAM_TO_BEAM';
+  if (!isBeamToBeam && (isAngleConn || isDoubleAngle)) {
     const protrusionRes = checkProtrusion(col, input, beam, connProfile, lang);
     limitStates.push(protrusionRes.limitState);
+  }
+
+  // =========================================================================
+  // 4.C. BEAM-TO-BEAM GEOMETRIC CLASH & CLEARANCE CHECKS
+  // =========================================================================
+  if (isBeamToBeam) {
+    // Primary Girder properties (stored in col or supportBeamProfile)
+    const girder = col;
+    const tf_girder = Number(girder?.tf ?? tf_col ?? 12);
+    const tw_girder = Number(girder?.tw ?? tw_col ?? 8);
+    const d_girder = Number(girder?.h ?? (girder as any)?.depth ?? 360);
+    const r_girder = Number(girder?.r ?? tf_girder ?? 15); // Root fillet radius of girder
+
+    // 1. Cope Depth Clearance (کنترل عدم برخورد بال تیر فرعی با بال و ماهیچه شاهتیر)
+    // dc_req = tf_girder + r_girder + 5 mm
+    const dc_req = tf_girder + r_girder + 5;
+    const actual_dc = Number(input.copeDetails?.depth || 0);
+    const isTopCoped = input.beamCopeType === 'top' || input.beamCopeType === 'both';
+    
+    // For flush top-of-steel, top flange must be coped
+    const copeClashDCR = actual_dc > 0 ? Number((dc_req / actual_dc).toFixed(4)) : (isTopCoped ? 2.0 : (d_beam <= d_girder ? 1.5 : 2.5));
+    const pass_cope_clearance = isTopCoped && actual_dc >= dc_req;
+
+    limitStates.push({
+      id: 'beam_to_beam_cope_clearance',
+      title: isFa ? 'کنترل عدم برخورد بال تیر با شاهتیر (Cope Depth Clearance)' : 'Cope Depth Geometric Clearance Check',
+      codeReference: 'AISC Manual Part 9 & Table 9-2',
+      demand: Number(dc_req.toFixed(1)),
+      nominalCapacity: Number((actual_dc > 0 ? actual_dc : dc_req).toFixed(1)),
+      phi: 1.00,
+      designCapacity: Number((actual_dc > 0 ? actual_dc : dc_req).toFixed(1)),
+      dcr: pass_cope_clearance ? Number((dc_req / Math.max(1, actual_dc)).toFixed(4)) : Math.max(1.15, copeClashDCR),
+      status: pass_cope_clearance ? 'PASS' : 'FAIL',
+      formulaLatex: `d_{c,\\text{act}} = ${actual_dc.toFixed(1)}\\text{ mm} \\ge d_{c,\\text{req}} = t_{f,g} + r_g + 5 = ${tf_girder.toFixed(1)} + ${r_girder.toFixed(1)} + 5 = ${dc_req.toFixed(1)}\\text{ mm}`
+    });
+
+    if (!pass_cope_clearance) {
+      messages.push({
+        id: 'fail_cope_clash',
+        text: isFa
+          ? `تداخل هندسی: عمق فاقبری تیر فرعی (${actual_dc}mm) برای عبور از بال و ماهیچه شاهتیر ناکافی است (حداقل ${dc_req}mm الزامی است).`
+          : `Geometric Clash: Secondary beam cope depth (${actual_dc}mm) is less than required clearance (${dc_req}mm).`,
+        isPass: false,
+        suggestion: isFa
+          ? `عمق فاقبری (Cope Depth) را به حداقل ${Math.ceil(dc_req)} میلیمتر افزایش دهید.`
+          : `Increase cope depth to at least ${Math.ceil(dc_req)} mm.`
+      });
+    }
+
+    // 2. Girder Web Clear Height (کنترل جاگیری ارتفاع اتصال در جان شاهتیر)
+    // T_girder = d_girder - 2*(tf_girder + r_girder)
+    const T_girder = Math.max(50, d_girder - 2 * (tf_girder + r_girder));
+    const Lp = L_conn; // Length/height of shear plate or angles
+    const dcr_web_clear = Number((Lp / T_girder).toFixed(4));
+    const pass_web_clear = Lp <= T_girder;
+
+    limitStates.push({
+      id: 'girder_web_clear_height',
+      title: isFa ? 'کنترل جاگیری اتصال در ارتفاع صاف جان شاهتیر (Girder Web Clear Height)' : 'Girder Web Flat Depth Clearance (T-Dist)',
+      codeReference: 'AISC Manual Part 10 Table 10-1 & T-Dimension',
+      demand: Number(Lp.toFixed(1)),
+      nominalCapacity: Number(T_girder.toFixed(1)),
+      phi: 1.00,
+      designCapacity: Number(T_girder.toFixed(1)),
+      dcr: dcr_web_clear,
+      status: pass_web_clear ? 'PASS' : 'FAIL',
+      formulaLatex: `L_p = ${Lp.toFixed(1)}\\text{ mm} \\le T_{\\text{girder}} = d_g - 2(t_{f,g} + r_g) = ${d_girder} - 2(${tf_girder.toFixed(1)} + ${r_girder.toFixed(1)}) = ${T_girder.toFixed(1)}\\text{ mm}`
+    });
+
+    if (!pass_web_clear) {
+      messages.push({
+        id: 'fail_web_clear',
+        text: isFa
+          ? `تداخل هندسی: ارتفاع اتصال (${Lp}mm) در ارتفاع صاف جان شاهتیر (${T_girder.toFixed(1)}mm) جا نمی‌شود.`
+          : `Geometric Clash: Connection height (${Lp}mm) exceeds girder web flat depth (${T_girder.toFixed(1)}mm).`,
+        isPass: false,
+        suggestion: isFa
+          ? `تعداد ردیف‌های پیچ یا طول ورق اتصال را کاهش داده یا رده پیچ‌ها را جهت کاهش ارتفاع ارتقا دهید.`
+          : `Reduce bolt rows or connection length to fit within ${T_girder.toFixed(1)}mm.`
+      });
+    }
+
+    // 3. Secondary Beam Depth vs Girder Depth Check (ارتفاع تیر فرعی بزرگتر از شاهتیر)
+    if (d_beam > d_girder) {
+      const isBottomCoped = input.beamCopeType === 'bottom' || input.beamCopeType === 'both';
+      const pass_bottom_clash = isBottomCoped;
+      const dcr_bottom_clash = pass_bottom_clash ? 0.85 : 1.50;
+
+      limitStates.push({
+        id: 'beam_bottom_flange_clash',
+        title: isFa ? 'کنترل تداخل بال پایین تیر فرعی با شاهتیر (Bottom Flange Clash)' : 'Secondary Beam Bottom Flange Clash Check',
+        codeReference: 'AISC Detailing Manual Section 2',
+        demand: Number(d_beam.toFixed(1)),
+        nominalCapacity: Number(d_girder.toFixed(1)),
+        phi: 1.00,
+        designCapacity: Number(d_girder.toFixed(1)),
+        dcr: dcr_bottom_clash,
+        status: pass_bottom_clash ? 'PASS' : 'FAIL',
+        formulaLatex: `d_{\\text{sec}} = ${d_beam}\\text{ mm} > d_{\\text{girder}} = ${d_girder}\\text{ mm} \\quad \\implies \\text{Bottom Cope Required}`
+      });
+
+      if (!pass_bottom_clash) {
+        messages.push({
+          id: 'warn_bottom_flange_clash',
+          text: isFa
+            ? `هشدار تداخل هندسی: ارتفاع تیر فرعی (${d_beam}mm) از شاهتیر اصلی (${d_girder}mm) بزرگتر است و بال پایین فاقبری نشده است.`
+            : `Geometric Clash: Secondary beam depth (${d_beam}mm) exceeds girder depth (${d_girder}mm) without bottom cope.`,
+          isPass: false,
+          suggestion: isFa
+            ? `نوع فاقبری را به «هر دو بال (Both Flanges)» تغییر دهید تا بال پایین نیز فاق زده شود.`
+            : `Set cope type to "Both Flanges" to cope the bottom flange.`
+        });
+      }
+    }
   }
 
   // =========================================================================

@@ -72,6 +72,66 @@
       "rationale": "Dev-only utility not exposed to external untrusted inputs or editor invocations.",
       "mitigation": "Production bundle excludes dev server editor triggers.",
       "expiresAt": "2026-12-31"
+    },
+    {
+      "id": "GHSA-27r3-jxmh-p828",
+      "package": "body-parser",
+      "dependencyPath": "express > body-parser",
+      "severity": "high",
+      "summary": "body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body",
+      "rationale": "Express request parsing in server.ts applies strict request size limits (10mb) and input validation prior to downstream controllers.",
+      "mitigation": "Strict payload length limits and JSON-only body parsing configured in Express middleware.",
+      "expiresAt": "2026-12-31"
+    },
+    {
+      "id": "GHSA-4qv8-2p9j-2685",
+      "package": "undici",
+      "dependencyPath": "wrangler > miniflare > undici",
+      "severity": "high",
+      "summary": "undici vulnerable to Denial of Service via unbounded memory in the EventSource parser",
+      "rationale": "Transitive dev-dependency of Wrangler / Miniflare used exclusively for local Cloudflare Workers testing. Not packaged in production Node.js or Cloudflare bundle.",
+      "mitigation": "Development tooling only; EventSource parsing not invoked in production API runtime.",
+      "expiresAt": "2026-12-31"
+    },
+    {
+      "id": "GHSA-f72v-6w45-q472",
+      "package": "undici",
+      "dependencyPath": "wrangler > miniflare > undici",
+      "severity": "high",
+      "summary": "undici vulnerable to Subresource Integrity bypass via non-lowercase algorithm tokens",
+      "rationale": "Development-only HTTP client inside Miniflare; SRI checks are handled by modern browser clients.",
+      "mitigation": "Excluded from production deployment artifact.",
+      "expiresAt": "2026-12-31"
+    },
+    {
+      "id": "GHSA-xjj6-f33q-929c",
+      "package": "undici",
+      "dependencyPath": "wrangler > miniflare > undici",
+      "severity": "high",
+      "summary": "undici vulnerable to Denial of Service via unhandled error on excessive content-encodings",
+      "rationale": "Dev-only test harness utility bundled with Wrangler CLI.",
+      "mitigation": "Excluded from production server build.",
+      "expiresAt": "2026-12-31"
+    },
+    {
+      "id": "GHSA-9jrq-w75r-8gcw",
+      "package": "vite",
+      "dependencyPath": "vite",
+      "severity": "high",
+      "summary": "Vite: Cross origin script execution through Vite custom middleware",
+      "rationale": "Dev server middleware risk; production environment serves pre-built static bundle files without Vite dev middleware.",
+      "mitigation": "Production bundle is compiled statically using npm run build; dev server is not exposed to public web.",
+      "expiresAt": "2026-12-31"
+    },
+    {
+      "id": "GHSA-rq7h-c2jc-7f22",
+      "package": "vite",
+      "dependencyPath": "vite",
+      "severity": "high",
+      "summary": "Vite: Files outside server.fs.allow could be served when project paths match system paths on non-Windows machine",
+      "rationale": "Dev server file serving restriction; production runtime serves from dist directory via Express static / Cloudflare ASSETS.",
+      "mitigation": "Dev server only accessible locally in dev mode.",
+      "expiresAt": "2026-12-31"
     }
   ]
 }

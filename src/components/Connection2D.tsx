@@ -830,40 +830,51 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                 // 2. COLUMN BASE PLATE CORNER (Base Plate, Anchors & Gusset)
                 <g id="base-plate-corner-view">
                   {(() => {
-                    const cX = 220;
+                    const cX = 180;
                     const bpY = 560;
-                    const bpW = 500 * sc;
                     const bpH = 35 * sc;
                     const colW = (col.h || 260) * sc;
+                    const colLeftOffset = 40 * sc;
+                    const colX = cX + colLeftOffset;
+
+                    // 1. Base plate width: right edge must extend past column by at least Lgbp + 25mm edge projection
+                    // so the entire gusset base (Lgb) and weld wgbp sit fully on base plate without spilling over.
+                    const minBpW = colLeftOffset + colW + (Lgb + 25) * sc;
+                    const bpW = Math.max((input.basePlateB || 500) * sc, minBpW);
+
+                    // 2. Concrete pedestal: must extend at least 50mm on each side beyond the expanded base plate
+                    const pedMargin = 50 * sc;
+                    const pedX = cX - pedMargin;
+                    const pedW = bpW + 2 * pedMargin;
 
                     return (
                       <>
                         {/* Concrete Pedestal */}
-                        <rect x={cX - 60} y={bpY + bpH} width={bpW + 120} height="220" fill="#334155" opacity="0.6" stroke="#475569" strokeWidth="2" strokeDasharray="4,4" />
-                        <text x={cX + bpW / 2} y={bpY + bpH + 140} fill="#94a3b8" fontSize="12" fontWeight="bold" textAnchor="middle">
+                        <rect x={pedX} y={bpY + bpH} width={pedW} height="220" fill="#334155" opacity="0.6" stroke="#475569" strokeWidth="2" strokeDasharray="4,4" />
+                        <text x={pedX + pedW / 2} y={bpY + bpH + 140} fill="#94a3b8" fontSize="12" fontWeight="bold" textAnchor="middle">
                           CONCRETE FOUNDATION / PEDESTAL (f'c = {input.basePlateConcreteFc || input.concreteFc || 25} MPa)
                         </text>
 
                         {/* Base Plate */}
                         <rect x={cX} y={bpY} width={bpW} height={bpH} fill="#64748b" stroke="#38bdf8" strokeWidth="2.5" rx="2" />
                         <text x={cX + bpW / 2} y={bpY + bpH / 2 + 4} fill="#f8fafc" fontSize="11" fontWeight="bold" textAnchor="middle">
-                          BASE PL {input.basePlateB || 500}x{input.basePlateN || 500}x{input.basePlateTp || 30} mm
+                          BASE PL {Math.round(bpW / sc)}x{input.basePlateN || 500}x{input.basePlateTp || 30} mm
                         </text>
 
                         {/* Anchor Bolts */}
-                        <line x1={cX + 40} y1={bpY} x2={cX + 40} y2={bpY + 160} stroke="#f59e0b" strokeWidth="4" />
-                        <line x1={cX + bpW - 40} y1={bpY} x2={cX + bpW - 40} y2={bpY + 160} stroke="#f59e0b" strokeWidth="4" />
-                        <circle cx={cX + 40} cy={bpY - 8} r="8" fill="#f59e0b" stroke="#78350f" strokeWidth="2" />
-                        <circle cx={cX + bpW - 40} cy={bpY - 8} r="8" fill="#f59e0b" stroke="#78350f" strokeWidth="2" />
+                        <line x1={colX - 15} y1={bpY} x2={colX - 15} y2={bpY + 160} stroke="#f59e0b" strokeWidth="4" />
+                        <line x1={cX + bpW - 25} y1={bpY} x2={cX + bpW - 25} y2={bpY + 160} stroke="#f59e0b" strokeWidth="4" />
+                        <circle cx={colX - 15} cy={bpY - 8} r="8" fill="#f59e0b" stroke="#78350f" strokeWidth="2" />
+                        <circle cx={cX + bpW - 25} cy={bpY - 8} r="8" fill="#f59e0b" stroke="#78350f" strokeWidth="2" />
 
                         {/* Column Member */}
-                        <rect x={cX + 30} y="80" width={colW} height={bpY - 80} fill={colors.column} opacity="0.9" stroke="#1d4ed8" strokeWidth="2" />
-                        <line x1={cX + 30 + colW / 2} y1="60" x2={cX + 30 + colW / 2} y2={bpY} stroke="#38bdf8" strokeWidth="1" strokeDasharray="6,4" />
-                        <text x={cX + 30 + colW / 2} y="75" fill="#93c5fd" fontSize="12" fontWeight="bold" textAnchor="middle">{col.name}</text>
+                        <rect x={colX} y="80" width={colW} height={bpY - 80} fill={colors.column} opacity="0.9" stroke="#1d4ed8" strokeWidth="2" />
+                        <line x1={colX + colW / 2} y1="60" x2={colX + colW / 2} y2={bpY} stroke="#38bdf8" strokeWidth="1" strokeDasharray="6,4" />
+                        <text x={colX + colW / 2} y="75" fill="#93c5fd" fontSize="12" fontWeight="bold" textAnchor="middle">{col.name}</text>
 
                         {/* Corner Gusset Plate */}
                         {(() => {
-                          const gx0 = cX + 30 + colW;
+                          const gx0 = colX + colW;
                           const gy0 = bpY;
                           const gw = Lgb * sc;
                           const gh = Lgc * sc;
@@ -2077,6 +2088,11 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
     return <div className="flex h-full items-center justify-center text-slate-400">Missing profiles for 2D drawing</div>;
   }
 
+  // Detect Beam-to-Beam topology
+  const isBeamToBeam = input.connectionType === 'beam-beam' || 
+    (input as any).topology === 'BEAM_TO_BEAM' || 
+    (input as any).type === 'BEAM_TO_BEAM';
+
   // Define scaling and dimensions
   const s = spacingMode === 'manual' && input.boltSpacing ? input.boltSpacing : (bolt ? Math.max(3 * bolt.diameter, 40) : 50);
   const Le = spacingMode === 'manual' && input.edgeDistance ? input.edgeDistance : (bolt ? Math.max(1.5 * bolt.diameter, 25) : 30);
@@ -2087,6 +2103,13 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
   const colWidth = 200 * drawScale;
   const colHeight = Math.max(600, beamProfile.h * 1.5) * drawScale;
   
+  // Primary Girder cross-section dimensions (when isBeamToBeam)
+  const girderH = (columnProfile.h || 300) * drawScale;
+  const girderB = (columnProfile.b || 200) * drawScale;
+  const girderTf = (columnProfile.tf || 12) * drawScale;
+  const girderTw = (columnProfile.tw || 8) * drawScale;
+  const girderR = (columnProfile.r || 12) * drawScale;
+
   const beamHeight = beamProfile.h * drawScale;
   const beamLength = 400 * drawScale;
   
@@ -2107,11 +2130,24 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
   
   const hasTopCope = beamCopeType === 'top' || beamCopeType === 'both';
   const hasBottomCope = beamCopeType === 'bottom' || beamCopeType === 'both';
+
+  // When beam-to-beam with flush TOS, top cope is mandatory to avoid flange clash
+  const effTopCope = isBeamToBeam ? true : hasTopCope;
+  const minRequiredCopeLenMm = isBeamToBeam ? Math.ceil((columnProfile.b - columnProfile.tw) / 2 + 25) : 0;
+  const minRequiredCopeDepthMm = isBeamToBeam ? Math.ceil((columnProfile.tf || 12) + (columnProfile.r || 12) + 5) : 0;
+
+  const actualCopeLengthMm = isBeamToBeam 
+    ? Math.max(Number(copeDetails?.length || 0), minRequiredCopeLenMm) 
+    : Number(copeDetails?.length || 0);
+
+  const actualCopeDepthTopMm = isBeamToBeam
+    ? Math.max(Number(copeDetails?.depth || 0), minRequiredCopeDepthMm)
+    : (hasTopCope ? Number(copeDetails?.depth || 0) : 0);
   
-  const copeLength = (copeDetails?.length || 0) * drawScale;
-  const copeDepthTop = hasTopCope ? (copeDetails?.depth || 0) * drawScale : 0;
+  const copeLength = actualCopeLengthMm * drawScale;
+  const copeDepthTop = actualCopeDepthTopMm * drawScale;
   const copeDepthBottom = hasBottomCope ? (copeDetails?.depth || 0) * drawScale : 0;
-  const hasCope = (hasTopCope && copeDepthTop > 0 && copeLength > 0) || (hasBottomCope && copeDepthBottom > 0 && copeLength > 0);
+  const hasCope = (effTopCope && copeDepthTop > 0 && copeLength > 0) || (hasBottomCope && copeDepthBottom > 0 && copeLength > 0);
   const filletR = hasCope ? Math.min(14 * drawScale, Math.max(4 * drawScale, copeLength / 4), Math.max(4 * drawScale, (copeDepthTop || copeDepthBottom || 20) / 3)) : 0;
   const tfDraw = (beamProfile.tf || 10) * drawScale;
 
@@ -2119,16 +2155,32 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
   const cx = 800;
   const cy = 400;
 
+  // Primary Girder placement
+  const girderX = cx - 350;
+  const girderWebCenterX = girderX + girderB / 2;
+  const girderWebLeftFaceX = girderWebCenterX - girderTw / 2;
+  const girderWebRightFaceX = girderWebCenterX + girderTw / 2;
+  const girderFlangeTipX = girderX + girderB;
+
+  // Flush Top of Steel (TOS) level when beam-to-beam
+  const tosY = cy - Math.max(isBeamToBeam ? girderH : colHeight, beamHeight) / 2 + (isBeamToBeam ? 60 : 0);
+
   // Column positioning (Support face is at x=0 in relative terms)
-  const colX = cx - colWidth / 2;
-  const colY = cy - colHeight / 2;
+  const colX = isBeamToBeam ? girderX : (cx - colWidth / 2);
+  const colY = isBeamToBeam ? tosY : (cy - colHeight / 2);
 
   // Beam positioning
-  // Beam attaches to the face of the column (cx + colWidth/2)
-  const beamFaceX = colX + colWidth;
-  const beamY = cy - beamHeight / 2;
+  // When beam-to-beam, secondary beam top is FLUSH with primary girder top flange (tosY)
+  // and enters the girder web with a 12mm fabrication clearance gap
+  const beamFaceX = isBeamToBeam ? (girderWebRightFaceX + 12 * drawScale) : (colX + colWidth);
+  const beamY = isBeamToBeam ? tosY : (cy - beamHeight / 2);
   
-  const angleY = cy - angleHeight / 2;
+  const angleY = isBeamToBeam 
+    ? (beamY + copeDepthTop + Math.max(10, (beamHeight - copeDepthTop - angleHeight) / 2))
+    : (cy - angleHeight / 2);
+
+  const connFaceX = isBeamToBeam ? girderWebRightFaceX : beamFaceX;
+  const connPlateWidth = isBeamToBeam ? (angleWidth + (beamFaceX - girderWebRightFaceX)) : angleWidth;
 
   const handleDownloadSVG = () => {
     if (!svgRef.current) return;
@@ -2179,8 +2231,8 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
       <div className="bg-slate-50 border-b border-slate-200 p-3 flex justify-between items-center text-sm font-semibold text-slate-700">
         <span>{t('2dSchematic', lang)}</span>
         <div className="flex gap-4 items-center">
-           <div className="flex items-center gap-1.5 text-xs"><span className="w-3 h-3 rounded-sm border border-slate-300" style={{backgroundColor: colors.column}}></span> {t('column', lang)}</div>
-           <div className="flex items-center gap-1.5 text-xs"><span className="w-3 h-3 rounded-sm border border-slate-300" style={{backgroundColor: colors.beam}}></span> {t('beam', lang)}</div>
+           <div className="flex items-center gap-1.5 text-xs"><span className="w-3 h-3 rounded-sm border border-slate-300" style={{backgroundColor: colors.column}}></span> {isBeamToBeam ? (lang === 'fa' ? 'شاه‌تیر اصلی (Girder)' : 'Primary Girder') : t('column', lang)}</div>
+           <div className="flex items-center gap-1.5 text-xs"><span className="w-3 h-3 rounded-sm border border-slate-300" style={{backgroundColor: colors.beam}}></span> {isBeamToBeam ? (lang === 'fa' ? 'تیر فرعی (Beam)' : 'Secondary Beam') : t('beam', lang)}</div>
            <div className="flex items-center gap-1.5 text-xs"><span className="w-3 h-3 rounded-sm border border-slate-300" style={{backgroundColor: colors.angle}}></span> {isDoubleAngle ? t('angle', lang) : (isEndPlate ? t('endPlate', lang) : t('finPlate', lang))}</div>
            <div className="h-4 border-l border-slate-300 mx-1"></div>
            <button onClick={() => zoom(1.2)} className="p-1.5 bg-white border border-slate-200 rounded hover:bg-slate-100" title={t('zoomInTip', lang)}><ZoomIn className="w-4 h-4" /></button>
@@ -2237,44 +2289,169 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
             <rect width="100%" height="100%" fill="white" className="hidden print:block" />
 
             <g transform="translate(0, 0)">
-              {/* Column (Side View with dynamic internal details for Box / Built-up sections) */}
-              <rect x={colX} y={colY} width={colWidth} height={colHeight} fill={colors.column} stroke="#334155" strokeWidth="2" />
-              
-              {/* If Box Column: Draw Hollow Void and wall lines */}
-              {((columnProfile.type || '').toUpperCase() === 'BOX' || columnProfile.name.toUpperCase().includes('BOX')) && (
-                <g id="box-column-side-lines">
-                  <line x1={colX + Math.max(6, (columnProfile.tw || 10) * drawScale)} y1={colY} x2={colX + Math.max(6, (columnProfile.tw || 10) * drawScale)} y2={colY + colHeight} stroke="#93c5fd" strokeWidth="1.5" strokeDasharray="6,4" />
-                  <line x1={colX + colWidth - Math.max(6, (columnProfile.tw || 10) * drawScale)} y1={colY} x2={colX + colWidth - Math.max(6, (columnProfile.tw || 10) * drawScale)} y2={colY + colHeight} stroke="#93c5fd" strokeWidth="1.5" strokeDasharray="6,4" />
+              {/* Support: Column or Primary Girder */}
+              {isBeamToBeam ? (
+                /* Primary Girder Cross-Section (I-Shape) */
+                <g id="primary-girder-cross-section">
+                  {/* Girder Top Flange */}
+                  <rect 
+                    x={girderX} 
+                    y={tosY} 
+                    width={girderB} 
+                    height={girderTf} 
+                    fill={colors.column} 
+                    stroke="#1e3a8a" 
+                    strokeWidth="2" 
+                    rx="1" 
+                  />
+                  {/* Girder Bottom Flange */}
+                  <rect 
+                    x={girderX} 
+                    y={tosY + girderH - girderTf} 
+                    width={girderB} 
+                    height={girderTf} 
+                    fill={colors.column} 
+                    stroke="#1e3a8a" 
+                    strokeWidth="2" 
+                    rx="1" 
+                  />
+                  {/* Girder Web */}
+                  <rect 
+                    x={girderWebLeftFaceX} 
+                    y={tosY + girderTf} 
+                    width={girderTw} 
+                    height={girderH - 2 * girderTf} 
+                    fill={colors.column} 
+                    stroke="#1e3a8a" 
+                    strokeWidth="2" 
+                  />
+
+                  {/* Root Fillets between Girder Flanges and Web */}
+                  {/* Top-Right Fillet */}
+                  <path 
+                    d={`M ${girderWebRightFaceX} ${tosY + girderTf + girderR} A ${girderR} ${girderR} 0 0 1 ${girderWebRightFaceX + girderR} ${tosY + girderTf} L ${girderWebRightFaceX} ${tosY + girderTf} Z`} 
+                    fill={colors.column} 
+                  />
+                  {/* Bottom-Right Fillet */}
+                  <path 
+                    d={`M ${girderWebRightFaceX} ${tosY + girderH - girderTf - girderR} A ${girderR} ${girderR} 0 0 0 ${girderWebRightFaceX + girderR} ${tosY + girderH - girderTf} L ${girderWebRightFaceX} ${tosY + girderH - girderTf} Z`} 
+                    fill={colors.column} 
+                  />
+                  {/* Top-Left Fillet */}
+                  <path 
+                    d={`M ${girderWebLeftFaceX} ${tosY + girderTf + girderR} A ${girderR} ${girderR} 0 0 0 ${girderWebLeftFaceX - girderR} ${tosY + girderTf} L ${girderWebLeftFaceX} ${tosY + girderTf} Z`} 
+                    fill={colors.column} 
+                  />
+                  {/* Bottom-Left Fillet */}
+                  <path 
+                    d={`M ${girderWebLeftFaceX} ${tosY + girderH - girderTf - girderR} A ${girderR} ${girderR} 0 0 1 ${girderWebLeftFaceX - girderR} ${tosY + girderH - girderTf} L ${girderWebLeftFaceX} ${tosY + girderH - girderTf} Z`} 
+                    fill={colors.column} 
+                  />
+
+                  {/* Girder Vertical Centerline */}
+                  <line 
+                    x1={girderWebCenterX} 
+                    y1={tosY - 30} 
+                    x2={girderWebCenterX} 
+                    y2={tosY + girderH + 30} 
+                    stroke="#ef4444" 
+                    strokeWidth="1.2" 
+                    strokeDasharray="10,3,2,3" 
+                  />
+                  {/* Girder Horizontal Centerline */}
+                  <line 
+                    x1={girderX - 25} 
+                    y1={tosY + girderH / 2} 
+                    x2={girderX + girderB + 25} 
+                    y2={tosY + girderH / 2} 
+                    stroke="#ef4444" 
+                    strokeWidth="1.2" 
+                    strokeDasharray="10,3,2,3" 
+                  />
+
+                  {/* Flush Top of Steel Level Marker */}
+                  <line 
+                    x1={girderX - 60} 
+                    y1={tosY} 
+                    x2={beamFaceX + 260} 
+                    y2={tosY} 
+                    stroke="#0284c7" 
+                    strokeWidth="1.5" 
+                    strokeDasharray="6 3" 
+                  />
+                  <polygon 
+                    points={`${girderX - 45},${tosY} ${girderX - 55},${tosY - 14} ${girderX - 35},${tosY - 14}`} 
+                    fill="#0284c7" 
+                  />
+                  <line x1={girderX - 55} y1={tosY - 14} x2={girderX - 15} y2={tosY - 14} stroke="#0284c7" strokeWidth="1.2" />
+                  <text x={girderX - 10} y={tosY - 18} fill="#0284c7" fontSize="10.5" fontWeight="bold">
+                    T.O.S (Flush EL. ±0.00)
+                  </text>
+
+                  {/* Girder Header Title Badge */}
+                  <rect x={girderWebCenterX - 110} y={tosY - 50} width="220" height="24" rx="4" fill="#0f172a" opacity="0.95" />
+                  <text x={girderWebCenterX} y={tosY - 34} fill="#38bdf8" fontSize="11" fontWeight="bold" textAnchor="middle">
+                    {lang === 'fa' ? `شاه‌تیر اصلی: ${columnProfile.name}` : `Primary Girder: ${columnProfile.name}`}
+                  </text>
+
+                  {/* Dimension: Girder Flange Width bf */}
+                  <line x1={girderX} y1={tosY + girderH + 25} x2={girderX + girderB} y2={tosY + girderH + 25} stroke="#64748b" strokeWidth="1.2" />
+                  <line x1={girderX} y1={tosY + girderH + 18} x2={girderX} y2={tosY + girderH + 32} stroke="#64748b" strokeWidth="1.2" />
+                  <line x1={girderX + girderB} y1={tosY + girderH + 18} x2={girderX + girderB} y2={tosY + girderH + 32} stroke="#64748b" strokeWidth="1.2" />
+                  <text x={girderWebCenterX} y={tosY + girderH + 42} fill="#64748b" fontSize="11" fontWeight="bold" textAnchor="middle">
+                    bf,g = {columnProfile.b || 200} mm
+                  </text>
+
+                  {/* Dimension: Girder Depth dg */}
+                  <line x1={girderX - 25} y1={tosY} x2={girderX - 25} y2={tosY + girderH} stroke="#64748b" strokeWidth="1.2" />
+                  <line x1={girderX - 32} y1={tosY} x2={girderX - 18} y2={tosY} stroke="#64748b" strokeWidth="1.2" />
+                  <line x1={girderX - 32} y1={tosY + girderH} x2={girderX - 18} y2={tosY + girderH} stroke="#64748b" strokeWidth="1.2" />
+                  <text x={girderX - 35} y={tosY + girderH / 2} fill="#64748b" fontSize="11" fontWeight="bold" textAnchor="end" dominantBaseline="middle">
+                    dg = {columnProfile.h} mm
+                  </text>
+                </g>
+              ) : (
+                /* Standard Vertical Column (Side View with dynamic internal details for Box / Built-up sections) */
+                <g id="standard-column-view">
+                  <rect x={colX} y={colY} width={colWidth} height={colHeight} fill={colors.column} stroke="#334155" strokeWidth="2" />
+                  
+                  {/* If Box Column: Draw Hollow Void and wall lines */}
+                  {((columnProfile.type || '').toUpperCase() === 'BOX' || columnProfile.name.toUpperCase().includes('BOX')) && (
+                    <g id="box-column-side-lines">
+                      <line x1={colX + Math.max(6, (columnProfile.tw || 10) * drawScale)} y1={colY} x2={colX + Math.max(6, (columnProfile.tw || 10) * drawScale)} y2={colY + colHeight} stroke="#93c5fd" strokeWidth="1.5" strokeDasharray="6,4" />
+                      <line x1={colX + colWidth - Math.max(6, (columnProfile.tw || 10) * drawScale)} y1={colY} x2={colX + colWidth - Math.max(6, (columnProfile.tw || 10) * drawScale)} y2={colY + colHeight} stroke="#93c5fd" strokeWidth="1.5" strokeDasharray="6,4" />
+                    </g>
+                  )}
+
+                  {/* If 2IPE Column: Draw middle divider and cover plate lines */}
+                  {(columnProfile.name.toUpperCase().startsWith('2IPE') || (columnProfile.type || '').toUpperCase() === '2IPE') && (
+                    <g id="2ipe-column-side-lines">
+                      <line x1={colX + colWidth / 2} y1={colY} x2={colX + colWidth / 2} y2={colY + colHeight} stroke="#60a5fa" strokeWidth="2" strokeDasharray="8,4" />
+                      {/* Flange face line */}
+                      <line x1={colX + 12} y1={colY} x2={colX + 12} y2={colY + colHeight} stroke="#1e40af" strokeWidth="1.5" />
+                      <line x1={colX + colWidth - 12} y1={colY} x2={colX + colWidth - 12} y2={colY + colHeight} stroke="#1e40af" strokeWidth="1.5" />
+                    </g>
+                  )}
+
+                  {/* If 3IPE Column: Draw 2 internal divider lines for 3 profiles */}
+                  {(columnProfile.name.toUpperCase().startsWith('3IPE') || (columnProfile.type || '').toUpperCase() === '3IPE') && (
+                    <g id="3ipe-column-side-lines">
+                      <line x1={colX + colWidth / 3} y1={colY} x2={colX + colWidth / 3} y2={colY + colHeight} stroke="#60a5fa" strokeWidth="2" strokeDasharray="8,4" />
+                      <line x1={colX + (2 * colWidth) / 3} y1={colY} x2={colX + (2 * colWidth) / 3} y2={colY + colHeight} stroke="#60a5fa" strokeWidth="2" strokeDasharray="8,4" />
+                    </g>
+                  )}
+
+                  {/* Column Centerline */}
+                  <line x1={colX + colWidth / 2} y1={colY - 15} x2={colX + colWidth / 2} y2={colY + colHeight + 15} stroke="#ef4444" strokeWidth="1" strokeDasharray="10,3,2,3" />
+
+                  <text x={colX + colWidth/2} y={colY + 30} fill="#f8fafc" fontSize="16" textAnchor="middle" transform={`rotate(-90 ${colX + colWidth/2} ${colY + 30})`} fontWeight="bold">{columnProfile.name}</text>
                 </g>
               )}
-
-              {/* If 2IPE Column: Draw middle divider and cover plate lines */}
-              {(columnProfile.name.toUpperCase().startsWith('2IPE') || (columnProfile.type || '').toUpperCase() === '2IPE') && (
-                <g id="2ipe-column-side-lines">
-                  <line x1={colX + colWidth / 2} y1={colY} x2={colX + colWidth / 2} y2={colY + colHeight} stroke="#60a5fa" strokeWidth="2" strokeDasharray="8,4" />
-                  {/* Flange face line */}
-                  <line x1={colX + 12} y1={colY} x2={colX + 12} y2={colY + colHeight} stroke="#1e40af" strokeWidth="1.5" />
-                  <line x1={colX + colWidth - 12} y1={colY} x2={colX + colWidth - 12} y2={colY + colHeight} stroke="#1e40af" strokeWidth="1.5" />
-                </g>
-              )}
-
-              {/* If 3IPE Column: Draw 2 internal divider lines for 3 profiles */}
-              {(columnProfile.name.toUpperCase().startsWith('3IPE') || (columnProfile.type || '').toUpperCase() === '3IPE') && (
-                <g id="3ipe-column-side-lines">
-                  <line x1={colX + colWidth / 3} y1={colY} x2={colX + colWidth / 3} y2={colY + colHeight} stroke="#60a5fa" strokeWidth="2" strokeDasharray="8,4" />
-                  <line x1={colX + (2 * colWidth) / 3} y1={colY} x2={colX + (2 * colWidth) / 3} y2={colY + colHeight} stroke="#60a5fa" strokeWidth="2" strokeDasharray="8,4" />
-                </g>
-              )}
-
-              {/* Column Centerline */}
-              <line x1={colX + colWidth / 2} y1={colY - 15} x2={colX + colWidth / 2} y2={colY + colHeight + 15} stroke="#ef4444" strokeWidth="1" strokeDasharray="10,3,2,3" />
-
-              <text x={colX + colWidth/2} y={colY + 30} fill="#f8fafc" fontSize="16" textAnchor="middle" transform={`rotate(-90 ${colX + colWidth/2} ${colY + 30})`} fontWeight="bold">{columnProfile.name}</text>
               
               {/* Beam (Side View with Realistic Coped Geometry & AISC J4.5 Detailing) */}
               <g id="beam-2d-assembly">
                 {/* 1. Phantom outline of removed beam flange in cope zone */}
-                {hasTopCope && copeDepthTop > 0 && copeLength > 0 && (
+                {effTopCope && copeDepthTop > 0 && copeLength > 0 && (
                   <g id="top-cope-phantom-zone">
                     <line x1={beamFaceX} y1={beamY} x2={beamFaceX + copeLength} y2={beamY} stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 3" />
                     <line x1={beamFaceX} y1={beamY} x2={beamFaceX} y2={beamY + copeDepthTop} stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 3" />
@@ -2296,7 +2473,7 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                 {/* 2. Beam Profile Vector Path with Re-entrant Corner Fillet Arcs */}
                 <path 
                   d={`
-                    ${hasTopCope && copeDepthTop > 0 && copeLength > 0
+                    ${effTopCope && copeDepthTop > 0 && copeLength > 0
                       ? `M ${beamFaceX} ${beamY + copeDepthTop}
                          L ${beamFaceX + copeLength - filletR} ${beamY + copeDepthTop}
                          A ${filletR} ${filletR} 0 0 0 ${beamFaceX + copeLength} ${beamY + copeDepthTop - filletR}
@@ -2320,7 +2497,7 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                 {/* 3. Internal Flange Thickness Lines */}
                 {/* Top Flange internal line (starts after top cope) */}
                 <line 
-                  x1={beamFaceX + (hasTopCope ? copeLength : 0)} 
+                  x1={beamFaceX + (effTopCope ? copeLength : 0)} 
                   y1={beamY + tfDraw} 
                   x2={beamFaceX + beamLength} 
                   y2={beamY + tfDraw} 
@@ -2338,7 +2515,7 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                 />
 
                 {/* 4. Fillet Center Mark & Radius Tag */}
-                {hasTopCope && copeDepthTop > 0 && copeLength > 0 && (
+                {effTopCope && copeDepthTop > 0 && copeLength > 0 && (
                   <g id="fillet-center-mark" opacity={0.8}>
                     <line x1={beamFaceX + copeLength - filletR - 3} y1={beamY + copeDepthTop - filletR} x2={beamFaceX + copeLength - filletR + 3} y2={beamY + copeDepthTop - filletR} stroke="#d97706" strokeWidth="1" />
                     <line x1={beamFaceX + copeLength - filletR} y1={beamY + copeDepthTop - filletR - 3} x2={beamFaceX + copeLength - filletR} y2={beamY + copeDepthTop - filletR + 3} stroke="#d97706" strokeWidth="1" />
@@ -2346,11 +2523,13 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                   </g>
                 )}
 
-                <text x={beamFaceX + beamLength/2} y={beamY + beamHeight/2} fill="#334155" fontSize="18" textAnchor="middle" fontWeight="bold">{beamProfile.name}</text>
+                <text x={beamFaceX + beamLength/2} y={beamY + beamHeight/2} fill="#334155" fontSize="18" textAnchor="middle" fontWeight="bold">
+                  {isBeamToBeam ? (lang === 'fa' ? `تیر فرعی: ${beamProfile.name}` : `Secondary Beam: ${beamProfile.name}`) : beamProfile.name}
+                </text>
               </g>
 
               {/* 5. Coped Beam Dimensioning Lines (c & dc with auxiliary ticks & labels) */}
-              {hasTopCope && copeDepthTop > 0 && copeLength > 0 && (
+              {effTopCope && copeDepthTop > 0 && copeLength > 0 && (
                 <g id="cope-cad-dimensions">
                   {/* Horizontal Cope Length Dimension (c) */}
                   <line x1={beamFaceX} y1={beamY + copeDepthTop} x2={beamFaceX} y2={beamY - 35} stroke="#d97706" strokeWidth="1.2" strokeDasharray="3 2" />
@@ -2363,7 +2542,7 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                   {/* Label Box & Text */}
                   <rect x={beamFaceX + copeLength/2 - 28} y={beamY - 38} width={56} height={15} rx={3} fill="#fffbeb" stroke="#f59e0b" strokeWidth="1" />
                   <text x={beamFaceX + copeLength/2} y={beamY - 27} fill="#b45309" fontSize="11" fontWeight="bold" textAnchor="middle">
-                    c = {copeDetails?.length || 0}
+                    c = {actualCopeLengthMm}
                   </text>
 
                   {/* Vertical Cope Depth Dimension (dc) */}
@@ -2377,16 +2556,16 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                   {/* Label Box & Text */}
                   <rect x={beamFaceX + copeLength + 30} y={beamY + copeDepthTop/2 - 8} width={64} height={16} rx={3} fill="#fffbeb" stroke="#f59e0b" strokeWidth="1" />
                   <text x={beamFaceX + copeLength + 62} y={beamY + copeDepthTop/2 + 4} fill="#b45309" fontSize="10.5" fontWeight="bold" textAnchor="middle">
-                    dc = {copeDetails?.depth || 0}
+                    dc = {actualCopeDepthTopMm}
                   </text>
 
                   {/* Visual Guide / Callout Badge */}
                   <g transform={`translate(${beamFaceX + copeLength - filletR}, ${beamY + copeDepthTop})`}>
                     <circle cx={0} cy={0} r={3} fill="#d97706" />
                     <path d="M 0 0 L 22 -22 L 120 -22" fill="none" stroke="#d97706" strokeWidth="1.4" />
-                    <rect x={22} y={-35} width={100} height={13} rx={2} fill="#fef3c7" stroke="#d97706" strokeWidth="0.8" />
-                    <text x={72} y={-26} fill="#92400e" fontSize="8.5" fontWeight="bold" textAnchor="middle">
-                      {lang === 'fa' ? 'کُپ تیر (AISC J4.5)' : 'COPE (AISC J4.5)'}
+                    <rect x={22} y={-35} width={110} height={13} rx={2} fill="#fef3c7" stroke="#d97706" strokeWidth="0.8" />
+                    <text x={77} y={-26} fill="#92400e" fontSize="8.5" fontWeight="bold" textAnchor="middle">
+                      {lang === 'fa' ? (isBeamToBeam ? 'فاق تیر فرعی (Cope Notch)' : 'کُپ تیر (AISC J4.5)') : 'COPE (AISC J4.5)'}
                     </text>
                   </g>
                 </g>
@@ -2534,13 +2713,32 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                 <g id="web-connection-2d">
                   {/* Angle (Side View on beam web) */}
                   <rect 
-                    x={beamFaceX} 
+                    x={connFaceX} 
                     y={angleY} 
-                    width={isEndPlate ? (connProfile.tw * drawScale) : angleWidth} 
+                    width={isEndPlate ? (connProfile.tw * drawScale) : connPlateWidth} 
                     height={angleHeight} 
                     fill={colors.angle} opacity={0.9} stroke="#1e293b" strokeWidth="2.5" 
                   />
-                  <text x={beamFaceX + angleWidth/2} y={angleY - 10} fill="#1e293b" fontSize="14" textAnchor="middle" fontWeight="bold">{connProfile.name}</text>
+                  <text x={connFaceX + connPlateWidth/2} y={angleY - 10} fill="#1e293b" fontSize="14" textAnchor="middle" fontWeight="bold">{connProfile.name}</text>
+
+                  {/* Girder Web Weld when Beam-to-Beam */}
+                  {isBeamToBeam && (
+                    <g id="girder-web-weld">
+                      <line 
+                        x1={girderWebRightFaceX} 
+                        y1={angleY} 
+                        x2={girderWebRightFaceX} 
+                        y2={angleY + angleHeight} 
+                        stroke="#10b981" 
+                        strokeWidth="5" 
+                        strokeLinecap="round" 
+                        strokeDasharray="8 4" 
+                      />
+                      <text x={girderWebRightFaceX - 8} y={angleY + angleHeight/2} fill="#10b981" fontSize="10" fontWeight="bold" textAnchor="end" transform={`rotate(-90 ${girderWebRightFaceX - 8} ${angleY + angleHeight/2})`}>
+                        {lang === 'fa' ? 'جوش جان شاه‌تیر' : 'Girder Web Weld'}
+                      </text>
+                    </g>
+                  )}
 
                   {/* Bolts on Beam Web */}
                   {!isEndPlate && fasteningMethod === 'bolted' && bolt && Array.from({ length: boltCols }).map((_, colIdx) => (
@@ -2630,13 +2828,15 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                 </g>
               )}
 
-              {/* Column Cross-Section Detail Callout (Section A-A) */}
+              {/* Support Cross-Section Detail Callout (Section A-A) */}
               <g id="column-cross-section-callout" transform={`translate(${colX - 160}, ${colY + colHeight - 110})`}>
                 <rect x="-95" y="-95" width="190" height="200" rx="8" fill="#ffffff" stroke="#94a3b8" strokeWidth="1.2" />
                 <rect x="-95" y="-95" width="190" height="24" rx="8" fill="#0f172a" />
                 <rect x="-95" y="-75" width="190" height="4" fill="#0f172a" />
                 <text x="0" y="-79" fill="#f8fafc" fontSize="10" fontWeight="bold" textAnchor="middle">
-                  {lang === 'fa' ? `مقطع عرضی ستون (Section A-A)` : `Column Section (A-A)`}
+                  {isBeamToBeam 
+                    ? (lang === 'fa' ? `مقطع شاه‌تیر اصلی (Section A-A)` : `Primary Girder Section (A-A)`) 
+                    : (lang === 'fa' ? `مقطع عرضی ستون (Section A-A)` : `Column Section (A-A)`)}
                 </text>
                 <ColumnCrossSection
                   cx={0}

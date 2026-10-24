@@ -103,8 +103,11 @@ export function ConnectionSwitcherBar({
 
   if (!activeConn) return null;
 
-  const dcrPercent = Math.round(activeConn.dcrMax * 100);
-  const isPass = activeConn.status === 'PASS';
+  const maxDcr = activeConn.dcrMax ?? 0;
+  const dcrPercent = Math.round(maxDcr * 100);
+  // Code-compliant acceptance is strictly DCR <= 1.00
+  const isPass = maxDcr <= 1.00 && activeConn.status !== 'FAIL';
+  const isMarginal = isPass && maxDcr > 0.90;
 
   // Localized title for default connections
   const getConnectionDisplayName = (conn: ProjectConnection) => {
@@ -187,8 +190,9 @@ export function ConnectionSwitcherBar({
               >
                 {connections.map(conn => {
                   const isSelected = conn.id === activeConn.id;
-                  const itemDCR = Math.round(conn.dcrMax * 100);
-                  const itemPass = conn.status === 'PASS';
+                  const itemDCR = Math.round((conn.dcrMax ?? 0) * 100);
+                  const itemPass = (conn.dcrMax ?? 0) <= 1.00 && conn.status !== 'FAIL';
+                  const itemMarginal = itemPass && (conn.dcrMax ?? 0) > 0.90;
 
                   return (
                     <button
@@ -214,7 +218,11 @@ export function ConnectionSwitcherBar({
 
                       <div className="flex items-center gap-2 shrink-0 ms-2">
                         <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full ${
-                          itemPass ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          !itemPass 
+                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' 
+                            : itemMarginal 
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' 
+                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         }`}>
                           {itemDCR}%
                         </span>
@@ -276,12 +284,14 @@ export function ConnectionSwitcherBar({
         {/* DCR & Status Badge */}
         <div className="flex items-center gap-1.5 shrink-0">
           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold ${
-            isPass 
-              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' 
-              : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
+            !isPass 
+              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30' 
+              : isMarginal
+              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
           }`}>
             {isPass ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-            <span>{isPass ? 'PASS' : 'FAIL'}</span>
+            <span>{isPass ? (isMarginal ? (lang === 'fa' ? 'PASS (مرزی)' : 'PASS (Marginal)') : 'PASS') : 'FAIL'}</span>
             <span className="font-mono">({dcrPercent}%)</span>
           </span>
 

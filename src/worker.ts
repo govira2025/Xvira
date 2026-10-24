@@ -1,6 +1,6 @@
 import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './db/index';
 import { registerUser, loginUser, validateSession, revokeSession, cleanupExpiredSessions } from './db/auth';
-import { lookupVerificationRecord, revokeVerificationRecord } from './core/security/digitalStamp';
+import { lookupVerificationRecordDb, revokeVerificationRecordDb } from './db/verification';
 import { eq, desc, and } from 'drizzle-orm';
 import {
   getCorsHeaders,
@@ -294,37 +294,42 @@ export default {
           return jsonResponse({ success: true, message: 'Project deleted successfully' }, 200, request, env);
         }
 
-        // 5. Verification Records & Revocation
+        // 5. Verification Records & Revocation (PostgreSQL Authoritative SSOT)
         if (url.pathname === '/api/verify' && request.method === 'GET') {
           const hash = url.searchParams.get('hash');
           if (!hash) return errorResponse('Missing verification hash parameter', 400, request, env);
 
-          const record = lookupVerificationRecord(hash);
-          if (!record) {
+          const lookup = await lookupVerificationRecordDb(hash, dbUrl);
+          if (lookup.error) {
+            return errorResponse(lookup.error, 503, request, env);
+          }
+
+          if (!lookup.found || !lookup.record) {
             return jsonResponse({
               status: 'NOT_FOUND',
               isVerified: false,
-              message: 'No official verification record found for this hash. Review required.'
+              message: 'No official verification record found for this hash in the authoritative database. Review required.'
             }, 404, request, env);
           }
 
+          const record = lookup.record;
           if (record.isRevoked) {
             return jsonResponse({
               status: 'REVOKED',
               isVerified: false,
               revocationReason: record.revocationReason,
-              message: 'This engineering calculation verification stamp has been formally revoked.'
+              message: 'This engineering calculation verification stamp has been formally revoked in the authoritative database.'
             }, 410, request, env);
           }
 
           return jsonResponse({
-            status: record.workflowState === 'APPROVED' ? 'APPROVED & SAFE' : 'REVIEW REQUIRED',
-            isVerified: record.workflowState === 'APPROVED' && record.isSafe,
+            status: record.status,
+            isVerified: record.isVerified,
             workflowState: record.workflowState,
             maxDCR: record.maxDCR,
             issuedAt: record.issuedAt,
-            designer: record.designerName,
-            checker: record.checkerName,
+            designer: record.designer,
+            checker: record.checker,
             verificationHash: record.verificationHash
           }, 200, request, env);
         }
@@ -333,18 +338,16 @@ export default {
           const authData = await resolveAuthUser(request, dbUrl);
           if (!authData) return errorResponse('Authentication required', 401, request, env);
 
-          if (authData.role !== 'owner' && authData.role !== 'admin' && authData.role !== 'reviewer') {
-            return errorResponse('Forbidden: Insufficient permissions to revoke calculations', 403, request, env);
-          }
-
           const body = await request.json().catch(() => ({}));
           const { hash, reason } = body as any;
           if (!hash || !reason) return errorResponse('Hash and reason are required', 400, request, env);
 
-          const success = revokeVerificationRecord(hash, reason);
-          if (!success) return errorResponse('Record not found to revoke', 404, request, env);
+          const result = await revokeVerificationRecordDb(hash, reason, authData, dbUrl);
+          if (!result.success) {
+            return errorResponse(result.message, result.status, request, env);
+          }
 
-          return jsonResponse({ success: true, message: `Verification stamp ${hash} revoked successfully` }, 200, request, env);
+          return jsonResponse({ success: true, message: result.message }, 200, request, env);
         }
 
         return errorResponse('API endpoint not found', 404, request, env);

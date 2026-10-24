@@ -16,6 +16,7 @@
     "test:property": "tsx tests/propertyTests.ts",
     "test:benchmark": "tsx tests/benchmarkRunner.ts",
     "test:integration": "tsx tests/integrationTests.ts",
+    "smoke:worker": "tsx tests/workerSmokeTest.ts",
     "audit:check": "tsx scripts/securityAuditCheck.ts"
   },
   "dependencies": {

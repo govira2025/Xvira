@@ -4,7 +4,8 @@ import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { getDb, isDbConnected, ensureDatabaseSchema, schema } from './src/db/index.ts';
 import { registerUser, loginUser, validateSession, revokeSession, cleanupExpiredSessions } from './src/db/auth.ts';
-import { registerVerificationRecord, revokeVerificationRecord, lookupVerificationRecord, generateDigitalVerificationStamp } from './src/core/security/digitalStamp.ts';
+import { lookupVerificationRecordDb, revokeVerificationRecordDb } from './src/db/verification.ts';
+import { generateDigitalVerificationStamp } from './src/core/security/digitalStamp.ts';
 import { eq, desc, and, or, sql, gte } from 'drizzle-orm';
 import dotenv from 'dotenv';
 import {
@@ -2198,23 +2199,7 @@ export async function createServerApp(includeVite: boolean = true) {
         }
         digitalStampData = stamp;
 
-        // Register in active in-memory registry
-        registerVerificationRecord({
-          verificationHash: stamp.verificationHash,
-          fullDigest: stamp.fullDigest,
-          projectId,
-          workflowState: 'APPROVED',
-          isSafe: stamp.isSafe,
-          maxDCR: stamp.maxDCR,
-          issuedAt: stamp.timestamp,
-          isRevoked: false,
-          designerName: stamp.designer.name,
-          designerLicense: stamp.designer.license,
-          checkerName: stamp.checker.name,
-          checkerLicense: stamp.checker.license
-        });
-
-        // Persist to Neon PostgreSQL database for permanent verification
+        // Persist strictly to PostgreSQL database (Single Source of Truth)
         try {
           await db.insert(schema.verificationRecords).values({
             verificationHash: stamp.verificationHash,
@@ -2301,7 +2286,7 @@ export async function createServerApp(includeVite: boolean = true) {
     }
   });
 
-  // 5. Digital Verification Record & Revocation Routes (Persistent & In-Memory - C-04 & C-05)
+  // 5. Digital Verification Record & Revocation Routes (Authoritative Database SSOT)
   app.get('/api/verify', async (req: any, res: any) => {
     try {
       const hash = req.query.hash as string;
@@ -2309,66 +2294,38 @@ export async function createServerApp(includeVite: boolean = true) {
         return res.status(400).json({ error: 'Missing or invalid verification hash format' });
       }
 
-      let record: any = null;
-
-      // 1. Persistent PostgreSQL DB is the authoritative Single Source of Truth (VERIFY-02)
-      const db = getDb();
-      if (db && isDbConnected()) {
-        try {
-          const dbRecord = await db.query.verificationRecords.findFirst({
-            where: eq(schema.verificationRecords.verificationHash, hash),
-          });
-          if (dbRecord) {
-            record = {
-              verificationHash: dbRecord.verificationHash,
-              fullDigest: dbRecord.fullDigest,
-              projectId: dbRecord.projectId,
-              workflowState: dbRecord.workflowState as any,
-              isSafe: dbRecord.isSafe,
-              maxDCR: parseFloat(dbRecord.maxDcr) || 0,
-              issuedAt: dbRecord.issuedAt?.toISOString() || new Date().toISOString(),
-              isRevoked: dbRecord.isRevoked,
-              revocationReason: dbRecord.revocationReason || undefined,
-              designerName: dbRecord.designerName,
-              designerLicense: dbRecord.designerLicense || undefined,
-              checkerName: dbRecord.checkerName || undefined,
-              checkerLicense: dbRecord.checkerLicense || undefined,
-            };
-          }
-        } catch (dbErr) {
-          console.warn('DB query error in /api/verify:', dbErr);
-        }
-      } else {
-        // Fallback only if database is completely absent (offline test runner)
-        record = lookupVerificationRecord(hash);
+      const lookup = await lookupVerificationRecordDb(hash);
+      if (lookup.error) {
+        return res.status(503).json({ error: lookup.error });
       }
 
-      if (!record) {
+      if (!lookup.found || !lookup.record) {
         return res.status(404).json({
           status: 'NOT_FOUND',
           isVerified: false,
-          message: 'No official verification record found for this hash. Review required.'
+          message: 'No official verification record found for this hash in the authoritative database. Review required.'
         });
       }
 
+      const record = lookup.record;
       if (record.isRevoked) {
         return res.status(410).json({
           status: 'REVOKED',
           isVerified: false,
           revocationReason: record.revocationReason,
-          message: 'This engineering calculation verification stamp has been formally revoked.'
+          message: 'This engineering calculation verification stamp has been formally revoked in the authoritative database.'
         });
       }
 
       res.json({
-        status: record.workflowState === 'APPROVED' && record.isSafe ? 'APPROVED & SAFE' : 'REVIEW REQUIRED',
-        isVerified: record.workflowState === 'APPROVED' && record.isSafe,
+        status: record.status,
+        isVerified: record.isVerified,
         workflowState: record.workflowState,
         maxDCR: record.maxDCR,
         issuedAt: record.issuedAt,
-        designer: record.designerName,
+        designer: record.designer,
         designerLicense: record.designerLicense,
-        checker: record.checkerName,
+        checker: record.checker,
         checkerLicense: record.checkerLicense,
         verificationHash: record.verificationHash
       });
@@ -2384,51 +2341,9 @@ export async function createServerApp(includeVite: boolean = true) {
         return res.status(401).json({ error: 'Authentication required' });
       }
 
-      // Only owner, admin, or reviewer can revoke calculations
-      if (authData.role !== 'owner' && authData.role !== 'admin' && authData.role !== 'reviewer') {
-        return res.status(403).json({ error: 'Forbidden: Insufficient permissions to revoke calculations' });
-      }
-
       const { hash, reason } = req.body;
-      if (!hash || !isValidVerificationHash(hash) || !reason || typeof reason !== 'string' || reason.trim().length === 0) {
-        return res.status(400).json({ error: 'Valid verification hash and revocation reason are required' });
-      }
-
-      const db = getDb();
-      if (db && isDbConnected()) {
-        // Database is authoritative Single Source of Truth
-        const existingRecord = await db.query.verificationRecords.findFirst({
-          where: eq(schema.verificationRecords.verificationHash, hash),
-        });
-
-        if (!existingRecord) {
-          return res.status(404).json({ error: 'Record not found in database to revoke' });
-        }
-
-        // Cross-Tenant Isolation: Cannot revoke a verification stamp belonging to another tenant
-        if (authData.tenantId && existingRecord.tenantId && existingRecord.tenantId !== authData.tenantId) {
-          return res.status(403).json({ error: 'Forbidden: Cannot revoke verification record belonging to another organization/tenant' });
-        }
-
-        await db.update(schema.verificationRecords)
-          .set({
-            isRevoked: true,
-            revocationReason: reason,
-            revokedAt: new Date(),
-            workflowState: 'REJECTED'
-          })
-          .where(eq(schema.verificationRecords.verificationHash, hash));
-
-        // Sync in-memory cache
-        revokeVerificationRecord(hash, reason);
-      } else {
-        const memUpdated = revokeVerificationRecord(hash, reason);
-        if (!memUpdated) {
-          return res.status(404).json({ error: 'Record not found to revoke' });
-        }
-      }
-
-      res.json({ success: true, message: `Verification stamp ${hash} has been revoked successfully` });
+      const result = await revokeVerificationRecordDb(hash, reason, authData);
+      return res.status(result.status).json(result.success ? { success: true, message: result.message } : { error: result.message });
     } catch (err) {
       res.status(500).json({ error: sanitizeClientError(err) });
     }

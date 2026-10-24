@@ -14,13 +14,7 @@ import { generateCalculationProvenance, CURRENT_ENGINE_VERSION } from '../src/co
 import { validateXviraFileContent } from '../src/core/project/projectFileManager';
 import { sha256Hex } from '../src/utils/cryptoHash';
 import { convertForce, convertStress, convertMoment } from '../src/utils/engineeringUnits';
-import {
-  generateDigitalVerificationStamp,
-  registerVerificationRecord,
-  lookupVerificationRecord,
-  revokeVerificationRecord,
-  clearVerificationCache
-} from '../src/core/security/digitalStamp';
+import { generateDigitalVerificationStamp } from '../src/core/security/digitalStamp';
 import { calculateConnectionUnified } from '../src/core/calculations/connectionEngineFacade';
 import { isSafeSvg, sanitizeObjectDeep, isValidVerificationHash, parseFiniteNumber } from '../src/utils/security';
 import { calculateRBSConnection, getRecommendedRBSCutout, auditRBSGeometry } from '../src/core/calculations/rbsSeismicEngine';
@@ -742,23 +736,9 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       stampBase.fullDigest !== stampDiffDate.fullDigest &&
       stampBase.fullDigest !== stampDiffDcr.fullDigest;
 
-    // Test in-memory cache lifecycle
-    clearVerificationCache();
-    registerVerificationRecord({
-      verificationHash: stampBase.verificationHash,
-      fullDigest: stampBase.fullDigest,
-      workflowState: 'APPROVED',
-      isSafe: true,
-      maxDCR: 0.75,
-      issuedAt: '2024-06-01',
-      isRevoked: false,
-      designerName: 'مهندس احمدی'
-    });
-
-    const cachedBefore = lookupVerificationRecord(stampBase.verificationHash);
-    const initialRevocationState = Boolean(cachedBefore && cachedBefore.isRevoked === false);
-    const revokeResult = revokeVerificationRecord(stampBase.verificationHash, 'Superseded by REV 2');
-    const cachedAfter = lookupVerificationRecord(stampBase.verificationHash);
+    // Test revocation state propagation via digital stamp
+    const stampActive = generateDigitalVerificationStamp(baseMeta, { isPass: true, status: 'PASS', utilization: 0.75, rawUtilization: 0.75 } as any, '2024-06-01', 'APPROVED', 'https://xvira.pro');
+    const stampRevoked = generateDigitalVerificationStamp(baseMeta, { isPass: true, status: 'PASS', utilization: 0.75, rawUtilization: 0.75 } as any, '2024-06-01', 'APPROVED', 'https://xvira.pro', { isRevoked: true, revocationReason: 'Superseded by REV 2' });
 
     // Also verify provenance fail-closed when rawUtilization > 1.0 even if isPass was spoofed as true
     const provenanceSpoofed = generateCalculationProvenance(
@@ -777,9 +757,12 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
 
     const stage3Passed =
       all11FactorsSensitive &&
-      initialRevocationState &&
-      revokeResult === true &&
-      Boolean(cachedAfter && cachedAfter.isRevoked === true && cachedAfter.workflowState === 'REJECTED') &&
+      stampActive.isRevoked === false &&
+      stampActive.status === 'APPROVED & SAFE' &&
+      stampActive.isSafe === true &&
+      stampRevoked.isRevoked === true &&
+      stampRevoked.status === 'REVIEW REQUIRED' &&
+      stampRevoked.isSafe === false &&
       provenanceSpoofed.isVerified === false && // Must NOT verify if DCR > 1.0!
       provenanceGenuine.isVerified === true;
 
@@ -787,7 +770,7 @@ export function runUnitTests(): { total: number; passed: number; results: UnitTe
       id: 'unit-stage3-verification-provenance-11factors',
       name: 'Stage 3: Provenance & Cryptographic 11-Factor Stamp Binding Invariant & Revocation Lifecycle',
       passed: stage3Passed,
-      evidence: `11FactorsSensitive=${all11FactorsSensitive}, CacheRevoked=${cachedAfter?.isRevoked}, SpoofedDcrIsVerified=${provenanceSpoofed.isVerified} (expected false), GenuineIsVerified=${provenanceGenuine.isVerified}`
+      evidence: `11FactorsSensitive=${all11FactorsSensitive}, StampRevoked=${stampRevoked.isRevoked}, SpoofedDcrIsVerified=${provenanceSpoofed.isVerified} (expected false), GenuineIsVerified=${provenanceGenuine.isVerified}`
     });
   }
 

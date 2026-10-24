@@ -57,3 +57,10 @@ jobs:
       - name: 10. Security Scan & Vulnerability Governance (CI-02)
         run: npm run audit:check
 
+      - name: 11. Cloudflare Workers Production Build & Runtime Smoke Test
+        run: |
+          npx wrangler deploy --dry-run
+          npm run smoke:worker
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
