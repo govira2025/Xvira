@@ -147,7 +147,10 @@ export type AppMode = 'check' | 'design';
 export interface CalcInput {
   appMode?: AppMode;
   connectionCategory?: 'shear' | 'moment' | 'base_plate' | 'bracing_gusset' | 'member_splice';
-  momentConnectionType?: 'BFP' | 'WUF-W' | 'EndPlate' | 'RBS';
+  momentConnectionType?: 'BFP' | 'WUF-W' | 'EndPlate' | 'RBS' | 'WFP';
+  fastenerType?: 'bolted' | 'welded';
+  connectionMethod?: string;
+  detailing?: string;
   momentForce?: number;
   designCode?: DesignCode;
   designMethod: DesignMethod;
@@ -642,7 +645,7 @@ export interface FieldInspectionSignOff {
 export interface SharedProjectPayload {
   v: number;
   category?: ConnectionCategory;
-  mType?: 'BFP' | 'WUF-W' | 'EndPlate' | 'RBS';
+  mType?: 'BFP' | 'WUF-W' | 'EndPlate' | 'RBS' | 'WFP';
   mForce?: number;
   cType?: string;
   cFamily?: string;

@@ -273,6 +273,18 @@ export function isValidDimensions(
      input.gussetThickness ? 'bracing_gusset' :
      input.spliceType ? 'member_splice' : 'shear');
 
+  const isWelded = input.fastenerType === 'welded' ||
+    input.connectionMethod === 'welded' ||
+    (input.connectionMethod as any) === 'WELDED' ||
+    input.fasteningMethod === 'welded' ||
+    input.detailing === 'WUF-W' ||
+    input.detailing === 'WFP' ||
+    input.spliceType === 'CJP' ||
+    input.spliceDetailingType === 'welded_cjp' ||
+    input.momentConnectionType === 'WUF-W' ||
+    input.momentConnectionType === 'WFP' ||
+    input.momentConnectionType === 'welded';
+
   // Steel Material Validation (CALC-02: Zero Silent Defaults for Fy/Fu)
   const matFy = Number(input.material?.fy ?? (input as any).fy ?? (input as any).materialYield);
   const matFu = Number(input.material?.fu ?? (input as any).fu ?? (input as any).materialUltimate);
@@ -348,8 +360,8 @@ export function isValidDimensions(
     }
   }
 
-  // Bolt Diameter
-  if (input.bolt && (input.fasteningMethod === 'bolted' || input.braceFasteningMethod === 'bolted')) {
+  // Bolt Diameter (Exempt for welded connections)
+  if (!isWelded && input.bolt && (input.fasteningMethod === 'bolted' || input.braceFasteningMethod === 'bolted')) {
     const boltDia = Number(input.bolt.diameter);
     if (isNaN(boltDia) || boltDia < GEOMETRY_CONSTRAINTS.boltDiameter.min) {
       fieldErrors['boltDiameter'] = isFa

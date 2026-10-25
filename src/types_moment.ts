@@ -1,10 +1,15 @@
 import { Profile, DesignCode } from './types';
 
-export type MomentConnectionType = 'BFP' | 'WUF-W' | 'EndPlate' | 'RBS';
+export type MomentConnectionType = 'BFP' | 'WUF-W' | 'EndPlate' | 'RBS' | 'WFP';
 
 export interface MomentCalcInput {
   connectionCategory?: 'moment';
   connectionType: MomentConnectionType;
+  fastenerType?: 'bolted' | 'welded';
+  fasteningMethod?: 'bolted' | 'welded';
+  connectionMethod?: string;
+  detailing?: string;
+  spliceType?: string;
   columnProfile: Profile;
   beamProfile: Profile;
   material?: any;

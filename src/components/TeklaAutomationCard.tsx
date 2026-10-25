@@ -107,11 +107,29 @@ export const TeklaAutomationCard: React.FC<TeklaAutomationCardProps> = ({
     plateDim = `L${inp.angleCustom?.h || 100}x${inp.angleCustom?.b || 100}x${inp.angleCustom?.t || 10}`;
   }
 
+  const isWelded =
+    inp.fastenerType === 'welded' ||
+    inp.connectionMethod === 'welded' ||
+    (inp as any).fasteningMethod === 'welded' ||
+    (inp as any).connectionMethod === 'WELDED' ||
+    (appState as any).fasteningMethod === 'welded' ||
+    (appState as any).connectionMethod === 'WELDED' ||
+    inp.detailing === 'WUF-W' ||
+    inp.detailing === 'WFP' ||
+    (inp as any).spliceType === 'CJP' ||
+    (inp as any).spliceDetailingType === 'welded_cjp' ||
+    inp.momentConnectionType === 'WUF-W' ||
+    inp.momentConnectionType === 'WFP' ||
+    inp.momentConnectionType === 'welded';
+
+  const effWeldSize = inp.weldSize || appState.weldSize || inp.endPlateWebWeldSize || 6;
   const boltDia = inp.endPlateBoltDiameter || appState.endPlateBoltDiameter || inp.boltDiameter || appState.boltDiameter || 24;
   const boltGrd = inp.endPlateBoltGrade || appState.endPlateBoltGrade || inp.boltGrade || appState.boltGrade || 'A325';
-  const boltInfo = isBasePlate
-    ? `${inp.anchorBoltCount || 4}x M${inp.anchorBoltDiameter || 24} Rods`
-    : `${inp.boltRows || (isEndPlate ? 4 : 3)}×${inp.boltCols || 2} M${boltDia} Gr ${boltGrd}`;
+  const boltInfo = isWelded
+    ? (isFa ? `فاقد پیچ (اتصال تمام‌جوشی - جوش a=${effWeldSize}mm)` : `No Bolts (All-Welded - a=${effWeldSize}mm)`)
+    : isBasePlate
+      ? `${inp.anchorBoltCount || 4}x M${inp.anchorBoltDiameter || 24} Rods`
+      : `${inp.boltRows || (isEndPlate ? 4 : 3)}×${inp.boltCols || 2} M${boltDia} Gr ${boltGrd}`;
 
   return (
     <div 

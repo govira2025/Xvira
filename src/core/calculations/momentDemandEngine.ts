@@ -182,9 +182,20 @@ export function computeMomentConnectionDemands(
   }
 
   // 5. Applied Analysis Loads
-  const M_u_applied = Math.abs(Number(input.moment || 0)); // kN.m
-  const V_u_applied = Math.abs(Number(input.shear || 0));  // kN
-  const P_u_applied = Number(input.axial || 0);            // kN
+  let M_u_applied = Math.abs(Number(input.momentForce ?? input.moment ?? (input as any).Mu ?? 0)); // kN.m
+  let V_u_applied = Math.abs(Number(input.shearForce ?? input.shear ?? (input as any).Vu ?? 0));  // kN
+  let P_u_applied = Number(input.axialForce ?? input.axial ?? (input as any).Pu ?? 0);            // kN
+
+  // Robust unit guard: in structural steel frames, if shear Vu was passed in N (e.g. > 5,000 N)
+  if (V_u_applied > 5000) {
+    V_u_applied = V_u_applied / 1e3;
+  }
+  if (M_u_applied > 50000) {
+    M_u_applied = M_u_applied / 1e6;
+  }
+  if (Math.abs(P_u_applied) > 10000) {
+    P_u_applied = P_u_applied / 1e3;
+  }
 
   // 6. Capacity Design Parameters (AISC 358-16 Chapter 2, 5, 6, 7, 8 & INBC 10-3)
   const Ry = input.ryFactor || 1.1; // Expected yield stress ratio (AISC 341 Table A3.1)

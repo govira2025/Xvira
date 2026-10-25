@@ -109,7 +109,9 @@ export function ConnectionSwitcherBar({
     ? Math.max(...activeLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
     : (activeConn.dcrMax ?? 0);
   const hasFailedLs = activeLimitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
-  const isPass = maxDcr <= 1.00 && !hasFailedLs && activeConn.status !== 'FAIL';
+  const isPass = activeLimitStates.length > 0
+    ? (maxDcr <= 1.00 && !hasFailedLs)
+    : (maxDcr <= 1.00 && activeConn.status !== 'FAIL');
   const dcrPercent = Math.round(maxDcr * 100);
   const isMarginal = isPass && maxDcr > 0.90;
 
@@ -199,7 +201,9 @@ export function ConnectionSwitcherBar({
                     ? Math.max(...connLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
                     : (conn.dcrMax ?? 0);
                   const itemHasFailedLs = connLimitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
-                  const itemPass = itemMaxDcr <= 1.00 && !itemHasFailedLs && conn.status !== 'FAIL';
+                  const itemPass = connLimitStates.length > 0
+                    ? (itemMaxDcr <= 1.00 && !itemHasFailedLs)
+                    : (itemMaxDcr <= 1.00 && conn.status !== 'FAIL');
                   const itemDCR = Math.round(itemMaxDcr * 100);
                   const itemMarginal = itemPass && itemMaxDcr > 0.90;
 

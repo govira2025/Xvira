@@ -27,6 +27,7 @@ import {
   FasteningMethod 
 } from '../types';
 import { useAppStore } from '../store';
+import { useProjectConnectionsStore } from '../core/store/projectConnectionsStore';
 import { t } from '../locales';
 import { DESIGN_CODES, getDesignCodeDefinition } from '../core/database/ConnectionDesignCodes';
 import { DesignCodeInfoButton } from './common/DesignCodeInfoButton';
@@ -61,6 +62,8 @@ export interface Step1ConnectionTypeProps {
   setSpliceDetailingType?: (type: 'bolted_cover_plates' | 'bolted_end_plate' | 'welded_cjp') => void;
   designCode?: any;
   setDesignCode?: (code: any) => void;
+  fasteningMethod?: FasteningMethod;
+  setFasteningMethod?: (method: FasteningMethod) => void;
   designMethod?: 'LRFD' | 'ASD';
   setDesignMethod?: (method: 'LRFD' | 'ASD') => void;
   onDesignCodeChange?: (newCode: any) => void;
@@ -86,6 +89,8 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
   setBracingJointLocation: propSetJointLocation,
   braceFasteningMethod,
   setBraceFasteningMethod,
+  fasteningMethod: propFasteningMethod,
+  setFasteningMethod: propSetFasteningMethod,
   momentForce,
   setMomentForce,
   spliceType = 'column_splice',
@@ -101,6 +106,40 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
   labelClass = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5'
 }) => {
   const isFa = lang === 'fa';
+
+  // Fastening Method Two-Way Synchronization with Store & Project Connections
+  const storeFasteningMethod = useAppStore(state => state.fasteningMethod);
+  const storeSetFasteningMethod = useAppStore(state => state.setFasteningMethod);
+  const effectiveFasteningMethod: FasteningMethod = propFasteningMethod || storeFasteningMethod || 'bolted';
+
+  const handleFasteningMethodChange = (method: FasteningMethod) => {
+    storeSetFasteningMethod(method);
+    if (propSetFasteningMethod) {
+      propSetFasteningMethod(method);
+    }
+    setBraceFasteningMethod(method);
+    const connMethod = method === 'welded' ? 'WELDED' : 'BOLTED';
+    useProjectConnectionsStore.getState().updateConnectionInputs({
+      fasteningMethod: method,
+      connectionMethod: connMethod,
+      fastenerType: method,
+      ...(method === 'welded' ? {
+        detailing: connectionCategory === 'moment' ? 'WFP' : undefined,
+        spliceDetailingType: connectionCategory === 'member_splice' ? 'welded_cjp' : undefined
+      } : {
+        spliceDetailingType: connectionCategory === 'member_splice' ? 'bolted_cover_plates' : undefined
+      })
+    });
+    if (method === 'welded') {
+      if (connectionCategory === 'member_splice' && setSpliceDetailingType) {
+        setSpliceDetailingType('welded_cjp');
+      }
+    } else {
+      if (connectionCategory === 'member_splice' && setSpliceDetailingType) {
+        setSpliceDetailingType('bolted_cover_plates');
+      }
+    }
+  };
 
   // Active Regional Code Definition
   const codeDef = getDesignCodeDefinition(designCode);
@@ -316,34 +355,70 @@ export const Step1ConnectionType: React.FC<Step1ConnectionTypeProps> = ({
           </div>
         </div>
 
-        {/* Right Side: Design Philosophy Switcher (LRFD / ASD) */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-            {t('designPhilosophy', lang)}:
-          </span>
-          <div className="inline-flex p-0.5 rounded-lg bg-slate-200 dark:bg-slate-700/80 border border-slate-300 dark:border-slate-600">
-            <button
-              type="button"
-              onClick={() => setDesignMethod && setDesignMethod('LRFD')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                designMethod === 'LRFD'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs border border-emerald-500/30 ring-1 ring-emerald-500/20'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              LRFD
-            </button>
-            <button
-              type="button"
-              onClick={() => setDesignMethod && setDesignMethod('ASD')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                designMethod === 'ASD'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs border border-emerald-500/30 ring-1 ring-emerald-500/20'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              ASD
-            </button>
+        {/* Right Side: Fastening Method (Bolted / Welded) & Design Philosophy (LRFD / ASD) */}
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {/* Fastening Method Switcher: Bolted | Welded */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+              {lang === 'fa' ? 'روش اجرای اتصال:' : (lang === 'ar' ? 'طريقة الوصل:' : 'Fastening Method:')}
+            </span>
+            <div className="inline-flex p-0.5 rounded-lg bg-slate-200 dark:bg-slate-700/80 border border-slate-300 dark:border-slate-600">
+              <button
+                type="button"
+                onClick={() => handleFasteningMethodChange('bolted')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                  effectiveFasteningMethod === 'bolted'
+                    ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-xs border border-blue-500/30 ring-1 ring-blue-500/20'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {lang === 'fa' ? 'پیچی (Bolted)' : (lang === 'ar' ? 'براغي' : 'Bolted')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleFasteningMethodChange('welded')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                  effectiveFasteningMethod === 'welded'
+                    ? 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400 shadow-xs border border-amber-500/30 ring-1 ring-amber-500/20'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {lang === 'fa' ? 'جوشی (Welded)' : (lang === 'ar' ? 'لحام' : 'Welded')}
+              </button>
+            </div>
+          </div>
+
+          <div className="h-4 w-px bg-slate-300 dark:bg-slate-600 hidden sm:block" />
+
+          {/* Design Philosophy Switcher (LRFD / ASD) */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+              {t('designPhilosophy', lang)}:
+            </span>
+            <div className="inline-flex p-0.5 rounded-lg bg-slate-200 dark:bg-slate-700/80 border border-slate-300 dark:border-slate-600">
+              <button
+                type="button"
+                onClick={() => setDesignMethod && setDesignMethod('LRFD')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                  designMethod === 'LRFD'
+                    ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs border border-emerald-500/30 ring-1 ring-emerald-500/20'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                LRFD
+              </button>
+              <button
+                type="button"
+                onClick={() => setDesignMethod && setDesignMethod('ASD')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                  designMethod === 'ASD'
+                    ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs border border-emerald-500/30 ring-1 ring-emerald-500/20'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                ASD
+              </button>
+            </div>
           </div>
         </div>
       </div>

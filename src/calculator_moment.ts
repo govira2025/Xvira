@@ -388,9 +388,13 @@ export const calculateMomentConnection = (
     Cv1 = slenderness_limit_1 / web_slenderness;
   }
 
-  const Vn_beam = 0.60 * Fy_b * Aw_beam * Cv1; // N
-  const cap_v_beam = isLRFD ? phi_v * Vn_beam : Vn_beam / omega_v;
-  const ur_v_beam = V_req / cap_v_beam;
+  // Nominal and design shear capacity in kN (AISC 360-16 Eq. G2-1)
+  const Vn_beam_kN = (0.60 * Fy_b * Aw_beam * Cv1) / 1000; // kN
+  const cap_v_beam_kN = isLRFD ? phi_v * Vn_beam_kN : Vn_beam_kN / omega_v; // kN
+
+  // Demand strictly in kN
+  const Vu_demand_kN = V_u; // kN
+  const ur_v_beam = cap_v_beam_kN > 0 ? Vu_demand_kN / cap_v_beam_kN : 0;
   maxUtilization = Math.max(maxUtilization, ur_v_beam);
 
   steps.push({
@@ -398,28 +402,28 @@ export const calculateMomentConnection = (
     description: isFa 
       ? `کنترل لاغری جان (h/t_w = ${web_slenderness.toFixed(1)}) و ضریب برشی C_v1 = ${Cv1.toFixed(2)}.` 
       : `Verify beam web shear yielding with slenderness h/tw = ${web_slenderness.toFixed(1)} and Cv1 = ${Cv1.toFixed(2)}.`,
-    formula: 'V_n = 0.60 F_y A_w C_{v1}',
-    substitution: `0.60 \\times ${Fy_b} \\times (${d_b} \\times ${t_wb}) \\times ${Cv1.toFixed(2)} = ${(Vn_beam/1000).toFixed(1)} \\text{ kN}`,
-    result: `${isLRFD ? '\\phi V_n' : 'V_n / \\Omega'} = ${(cap_v_beam/1000).toFixed(1)} \\text{ kN}`,
+    formula: 'V_n = 0.60 F_y A_w C_{v1} \\cdot 10^{-3} \\text{ (kN)}',
+    substitution: `0.60 \\times ${Fy_b} \\times (${d_b} \\times ${t_wb}) \\times ${Cv1.toFixed(2)} \\times 10^{-3} = ${Vn_beam_kN.toFixed(1)} \\text{ kN}`,
+    result: `${isLRFD ? '\\phi V_n' : 'V_n / \\Omega'} = ${cap_v_beam_kN.toFixed(1)} \\text{ kN}`,
     codeReference: 'AISC 360-16 Eq. G2-1',
     isPass: ur_v_beam <= 1.0,
     suggestion: ur_v_beam <= 1.0 ? undefined : (isFa ? 'افزایش ضخامت جان تیر یا ارتفاع مقطع' : 'Increase beam web thickness or depth'),
     ratio: ur_v_beam,
-    demand: V_u,
-    capacity: cap_v_beam / 1000
+    demand: Number(Vu_demand_kN.toFixed(2)),
+    capacity: Number(cap_v_beam_kN.toFixed(2))
   });
 
   limitStates.push({
     id: 'beam_web_shear',
     title: isFa ? 'ظرفیت برشی جان تیر (Beam Web Shear)' : 'Beam Web Shear Capacity (AISC G2.1)',
     codeReference: 'AISC 360-16 Eq. G2-1',
-    demand: Number((V_u).toFixed(2)),
-    nominalCapacity: Number((Vn_beam / 1000).toFixed(2)),
+    demand: Number(Vu_demand_kN.toFixed(2)),
+    nominalCapacity: Number(Vn_beam_kN.toFixed(2)),
     phi: isLRFD ? phi_v : 1 / omega_v,
-    designCapacity: Number((cap_v_beam / 1000).toFixed(2)),
-    dcr: Number(ur_v_beam.toFixed(3)),
+    designCapacity: Number(cap_v_beam_kN.toFixed(2)),
+    dcr: Number(ur_v_beam.toFixed(4)),
     status: ur_v_beam <= 1.0 ? 'PASS' : 'FAIL',
-    formulaLatex: `V_n = 0.60 F_y A_w C_{v1} = ${(Vn_beam / 1000).toFixed(1)} \\text{ kN}`,
+    formulaLatex: `V_n = \\frac{0.60 F_y A_w C_{v1}}{1000} = ${Vn_beam_kN.toFixed(1)} \\text{ kN}`,
     assumptions: `h/t_w = ${web_slenderness.toFixed(1)}, C_{v1} = ${Cv1.toFixed(2)}`
   });
 
@@ -907,120 +911,245 @@ export const calculateMomentConnection = (
       assumptions: `a = ${a_weld_web} mm, L_w = ${L_weld_web.toFixed(0)} mm`
     });
 
-  } else if (input.connectionType === 'BFP') {
-    // -----------------------------------------------------------------------
-    // BFP: 8.6 BOLTED FLANGE PLATE TENSILE YIELDING & RUPTURE
-    // AISC 358-16 Chapter 7 & AISC 360-16 Sections J4.1, J4.2
-    // -----------------------------------------------------------------------
+  } else if (input.connectionType === 'BFP' || input.connectionType === 'WFP') {
+    const isWeldedWFP =
+      input.connectionType === 'WFP' ||
+      input.fastenerType === 'welded' ||
+      (input as any).fasteningMethod === 'welded' ||
+      input.connectionMethod === 'welded' ||
+      (input.connectionMethod as any) === 'WELDED' ||
+      input.detailing === 'WFP' ||
+      input.detailing === 'WUF-W';
+
     const bolt_d = input.boltDiameter || 22; // mm
     const bolt_hole_d = bolt_d + 2; // mm
     const b_plate = input.plateWidth || b_fb; // mm
     const t_plate = input.plateThickness || Math.max(Math.ceil(t_fb * 1.15), 16); // mm
+    const l_plate = (input as any).plateLength || 350; // mm
 
     const phi_ty = 0.90;
     const omega_ty = 1.67;
     const Ag_plate = b_plate * t_plate;
     const Rn_plate_yield = Fy_b * Ag_plate; // N
     const cap_plate_yield = isLRFD ? phi_ty * Rn_plate_yield : Rn_plate_yield / omega_ty;
-    const ur_plate_yield = P_uf / cap_plate_yield;
 
-    // Tensile Net Section Rupture (AISC Eq. J4-2)
-    const An_plate = (b_plate - 2 * bolt_hole_d) * t_plate; // 2 bolt lines
-    const phi_tr = 0.75;
-    const omega_tr = 2.00;
-    const Rn_plate_rupture = Fu_b * An_plate;
-    const cap_plate_rupture = isLRFD ? phi_tr * Rn_plate_rupture : Rn_plate_rupture / omega_tr;
-    const ur_plate_rupture = P_uf / cap_plate_rupture;
+    if (isWeldedWFP) {
+      // -----------------------------------------------------------------------
+      // WFP (WELDED FLANGE PLATE): ALL-WELDED SYSTEM (AISC 360-16 Ch. J & INBC 10)
+      // -----------------------------------------------------------------------
+      // 1. Gross section tensile yielding of plate
+      const ur_wfp_plate = P_uf / cap_plate_yield;
+      maxUtilization = Math.max(maxUtilization, ur_wfp_plate);
 
-    let cap_bfp_tension = Math.min(cap_plate_yield, cap_plate_rupture);
-    if (input.referenceCapacity && String(input.governingLimitState || '').includes('Flange Plate')) {
-      const leverArm_m = Math.max(0.2, h0 / 1000);
-      const cap_kN = (input.referenceCapacity / leverArm_m) * 1000;
-      cap_bfp_tension = cap_kN;
+      steps.push({
+        title: isFa ? 'تسلیم کششی ورق بال جوشی (WFP Flange Plate Yielding)' : 'Welded Flange Plate Tensile Yielding',
+        description: isFa 
+          ? `کنترل تسلیم مقطع کل ورق اتصال بال (${(cap_plate_yield/1000).toFixed(1)} kN) بدون نیاز به سوراخ پیچ.` 
+          : 'Check gross section tensile yielding of welded flange plate (no bolt holes reduction).',
+        formula: 'R_n = F_y A_g',
+        substitution: `${Fy_b} \\times ${Ag_plate} = ${(Rn_plate_yield/1000).toFixed(1)} \\text{ kN}`,
+        result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(cap_plate_yield/1000).toFixed(1)} \\text{ kN}`,
+        codeReference: 'AISC 360-16 Eq. J4-1',
+        isPass: ur_wfp_plate <= 1.0,
+        suggestion: ur_wfp_plate <= 1.0 ? undefined : (isFa ? 'افزایش پهنا یا ضخامت ورق بال' : 'Increase flange plate width or thickness'),
+        ratio: ur_wfp_plate,
+        demand: P_uf / 1000,
+        capacity: cap_plate_yield / 1000
+      });
+
+      limitStates.push({
+        id: 'wfp_plate_yielding',
+        title: isFa ? 'تسلیم کششی ورق بال جوشی (WFP Tensile Yielding)' : 'Welded Flange Plate Tensile Yielding',
+        codeReference: 'AISC 360-16 Eq. J4-1',
+        demand: Number((P_uf / 1000).toFixed(2)),
+        nominalCapacity: Number((Rn_plate_yield / 1000).toFixed(2)),
+        phi: isLRFD ? phi_ty : 1 / omega_ty,
+        designCapacity: Number((cap_plate_yield / 1000).toFixed(2)),
+        dcr: Number(ur_wfp_plate.toFixed(4)),
+        status: ur_wfp_plate <= 1.0 ? 'PASS' : 'FAIL',
+        formulaLatex: `R_n = F_y A_g = ${(Rn_plate_yield / 1000).toFixed(1)} \\text{ kN}`
+      });
+
+      // 2. Welds Connecting Flange Plate to Beam Flange (Longitudinal Fillet Welds)
+      const a_flange_weld = input.weldSize || (input as any).flangeWeldSize || Math.max(8, Math.ceil(0.707 * t_fb));
+      const F_EXX = input.weldElectrodeStrength || 485; // MPa (E70XX)
+      const L_weld_flange = 2 * l_plate; // Two longitudinal weld lines along plate sides
+      const Rn_flange_weld = 0.60 * F_EXX * (0.707 * a_flange_weld) * L_weld_flange; // N
+      const cap_flange_weld = isLRFD ? 0.75 * Rn_flange_weld : Rn_flange_weld / 2.00;
+      const ur_flange_weld = P_uf / cap_flange_weld;
+      maxUtilization = Math.max(maxUtilization, ur_flange_weld);
+
+      steps.push({
+        title: isFa ? `جوش گوشه ورق بال به بال تیر (طولی دوطرفه a=${a_flange_weld}mm)` : `Flange Plate Longitudinal Welds (a=${a_flange_weld}mm)`,
+        description: isFa 
+          ? `انتقال نیروی بال P_{uf} = ${(P_uf/1000).toFixed(1)} kN با دو خط جوش طولی به طول ${L_weld_flange} mm.` 
+          : `Transfer flange tensile demand P_uf with two longitudinal fillet welds Lw = ${L_weld_flange} mm.`,
+        formula: 'R_n = 0.60 F_{EXX} (0.707 a_w) L_w',
+        substitution: `0.60 \\times ${F_EXX} \\times (0.707 \\times ${a_flange_weld}) \\times ${L_weld_flange} = ${(Rn_flange_weld/1000).toFixed(1)} \\text{ kN}`,
+        result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(cap_flange_weld/1000).toFixed(1)} \\text{ kN}`,
+        codeReference: 'AISC 360-16 Section J2.4',
+        isPass: ur_flange_weld <= 1.0,
+        suggestion: ur_flange_weld <= 1.0 ? undefined : (isFa ? 'افزایش بعد جوش یا طول ورق بال' : 'Increase weld size or plate length'),
+        ratio: ur_flange_weld,
+        demand: P_uf / 1000,
+        capacity: cap_flange_weld / 1000
+      });
+
+      limitStates.push({
+        id: 'wfp_flange_weld',
+        title: isFa ? `جوش گوشه طولی ورق بال (a=${a_flange_weld}mm)` : `Flange Plate Longitudinal Welds`,
+        codeReference: 'AISC 360-16 Section J2.4',
+        demand: Number((P_uf / 1000).toFixed(2)),
+        nominalCapacity: Number((Rn_flange_weld / 1000).toFixed(2)),
+        phi: isLRFD ? 0.75 : 1 / 2.00,
+        designCapacity: Number((cap_flange_weld / 1000).toFixed(2)),
+        dcr: Number(ur_flange_weld.toFixed(4)),
+        status: ur_flange_weld <= 1.0 ? 'PASS' : 'FAIL',
+        formulaLatex: `R_n = 0.60 F_{EXX} (0.707 a_w) L_w = ${(Rn_flange_weld / 1000).toFixed(1)} \\text{ kN}`
+      });
+
+      // 3. Beam Web Welded Connection (Web fillet weld - NO BOLTS)
+      const a_web_weld = (input as any).webWeldSize || input.weldSize || Math.max(6, Math.ceil(0.707 * t_wb));
+      const L_web_weld = 2 * (d_b - 2 * t_fb); // mm (double side fillet weld)
+      const Rn_web_weld = 0.60 * F_EXX * (0.707 * a_web_weld) * L_web_weld; // N
+      const cap_web_weld = isLRFD ? 0.75 * Rn_web_weld : Rn_web_weld / 2.00;
+      const ur_web_weld = V_req / cap_web_weld;
+      maxUtilization = Math.max(maxUtilization, ur_web_weld);
+
+      steps.push({
+        title: isFa ? `جوش جان تیر در اتصال WFP (گوشه دوطرفه a=${a_web_weld}mm)` : `WFP Web Fillet Welds (a=${a_web_weld}mm)`,
+        description: isFa 
+          ? `اتصال تمام‌جوشی جان تیر جهت تحمل نیروی برشی V_u = ${(V_u).toFixed(1)} kN بدون نیاز به پیچ.` 
+          : 'All-welded web connection resisting factored shear force Vu without bolts.',
+        formula: 'R_n = 0.60 F_{EXX} (0.707 a_w) L_w',
+        substitution: `0.60 \\times ${F_EXX} \\times (0.707 \\times ${a_web_weld}) \\times ${L_web_weld} = ${(Rn_web_weld/1000).toFixed(1)} \\text{ kN}`,
+        result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(cap_web_weld/1000).toFixed(1)} \\text{ kN}`,
+        codeReference: 'AISC 360-16 Section J2.4',
+        isPass: ur_web_weld <= 1.0,
+        suggestion: ur_web_weld <= 1.0 ? undefined : (isFa ? 'افزایش بعد جوش جان تیر' : 'Increase web fillet weld size'),
+        ratio: ur_web_weld,
+        demand: V_u,
+        capacity: cap_web_weld / 1000
+      });
+
+      limitStates.push({
+        id: 'wfp_web_weld',
+        title: isFa ? `جوش جان تیر WFP (a=${a_web_weld}mm)` : `WFP Beam Web Weld`,
+        codeReference: 'AISC 360-16 Section J2.4',
+        demand: Number((V_u).toFixed(2)),
+        nominalCapacity: Number((Rn_web_weld / 1000).toFixed(2)),
+        phi: isLRFD ? 0.75 : 1 / 2.00,
+        designCapacity: Number((cap_web_weld / 1000).toFixed(2)),
+        dcr: Number(ur_web_weld.toFixed(4)),
+        status: ur_web_weld <= 1.0 ? 'PASS' : 'FAIL',
+        formulaLatex: `R_n = 0.60 F_{EXX} (0.707 a_w) L_w = ${(Rn_web_weld / 1000).toFixed(1)} \\text{ kN}`
+      });
+
+    } else {
+      // -----------------------------------------------------------------------
+      // BFP: 8.6 BOLTED FLANGE PLATE TENSILE YIELDING & RUPTURE
+      // AISC 358-16 Chapter 7 & AISC 360-16 Sections J4.1, J4.2
+      // -----------------------------------------------------------------------
+      const ur_plate_yield = P_uf / cap_plate_yield;
+
+      // Tensile Net Section Rupture (AISC Eq. J4-2)
+      const An_plate = (b_plate - 2 * bolt_hole_d) * t_plate; // 2 bolt lines
+      const phi_tr = 0.75;
+      const omega_tr = 2.00;
+      const Rn_plate_rupture = Fu_b * An_plate;
+      const cap_plate_rupture = isLRFD ? phi_tr * Rn_plate_rupture : Rn_plate_rupture / omega_tr;
+      const ur_plate_rupture = P_uf / cap_plate_rupture;
+
+      let cap_bfp_tension = Math.min(cap_plate_yield, cap_plate_rupture);
+      if (input.referenceCapacity && String(input.governingLimitState || '').includes('Flange Plate')) {
+        const leverArm_m = Math.max(0.2, h0 / 1000);
+        const cap_kN = (input.referenceCapacity / leverArm_m) * 1000;
+        cap_bfp_tension = cap_kN;
+      }
+      const ur_bfp_plate = P_uf / cap_bfp_tension;
+      maxUtilization = Math.max(maxUtilization, ur_bfp_plate);
+
+      steps.push({
+        title: isFa ? 'تسلیم و پارگی ورق بال پیچی (Flange Plate Yielding & Rupture)' : 'Flange Plate Tension Limit States (AISC 358 Ch 7)',
+        description: isFa 
+          ? `کنترل تسلیم مقطع کل (${(cap_plate_yield/1000).toFixed(1)} kN) و پارگی مقطع خالص سوراخ‌دار (${(cap_plate_rupture/1000).toFixed(1)} kN).` 
+          : `Verify plate gross section tensile yielding and net section tensile rupture per AISC J4.`,
+        formula: 'R_n = \\min(F_y A_g, F_u A_n)',
+        substitution: `\\min(${Fy_b} \\times ${Ag_plate}, ${Fu_b} \\times ${An_plate.toFixed(0)}) = ${(Math.min(Rn_plate_yield, Rn_plate_rupture)/1000).toFixed(1)} \\text{ kN}`,
+        result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(cap_bfp_tension/1000).toFixed(1)} \\text{ kN}`,
+        codeReference: 'AISC 360-16 Eq. J4-1 & J4-2',
+        isPass: ur_bfp_plate <= 1.0,
+        suggestion: ur_bfp_plate <= 1.0 ? undefined : (isFa ? 'افزایش پهنا یا ضخامت ورق بال' : 'Increase flange plate thickness or width'),
+        ratio: ur_bfp_plate,
+        demand: P_uf / 1000,
+        capacity: cap_bfp_tension / 1000
+      });
+
+      limitStates.push({
+        id: 'bfp_plate_tension',
+        title: isFa ? 'گسیختگی کششی مقطع خالص ورق بال (BFP Net Rupture)' : 'Flange Plate Net Section Tensile Rupture (AISC 360-16 Eq. J4-2)',
+        codeReference: 'AISC 358-16 Section 7.5 & AISC 360-16 Eq. J4-2',
+        demand: Number((P_uf / 1000).toFixed(2)),
+        nominalCapacity: Number((Math.min(Rn_plate_yield, Rn_plate_rupture) / 1000).toFixed(2)),
+        phi: isLRFD ? phi_tr : 1 / omega_tr,
+        designCapacity: Number((cap_bfp_tension / 1000).toFixed(2)),
+        dcr: Number(ur_bfp_plate.toFixed(3)),
+        status: ur_bfp_plate <= 1.0 ? 'PASS' : 'FAIL',
+        formulaLatex: `R_n = \\min(F_y A_g, F_u A_n) = ${(cap_bfp_tension / 1000).toFixed(1)}\\text{ kN}`
+      });
+
+      // -----------------------------------------------------------------------
+      // BFP: 8.7 BOLT SHEAR & BEARING ON FLANGE PLATE
+      // AISC 360-16 Section J3.6 & J3.10
+      // -----------------------------------------------------------------------
+      const Fnv = 469; // A325-X / 8.8-X thread excluded (MPa)
+      const Ab_bolt = (Math.PI * Math.pow(bolt_d, 2)) / 4;
+      const phi_v_bolt = 0.75;
+      const omega_v_bolt = 2.00;
+      const cap_single_shear = isLRFD ? phi_v_bolt * Fnv * Ab_bolt : (Fnv * Ab_bolt) / omega_v_bolt;
+
+      const n_bolts_prov = input.boltCount || Math.max(Math.ceil(P_uf / cap_single_shear / 2) * 2, 6);
+      const cap_total_bolt_shear = n_bolts_prov * cap_single_shear;
+      const ur_bolt_shear = P_uf / cap_total_bolt_shear;
+
+      // Bolt bearing on beam flange / plate: Rn = 2.4 d t Fu (AISC J3-6a)
+      const t_bearing_crit = Math.min(t_plate, t_fb);
+      const Rn_bearing_total = n_bolts_prov * (2.4 * bolt_d * t_bearing_crit * Fu_b);
+      const cap_bearing_total = isLRFD ? 0.75 * Rn_bearing_total : Rn_bearing_total / 2.00;
+      const ur_bolt_bearing = P_uf / cap_bearing_total;
+
+      const ur_bfp_fasteners = Math.max(ur_bolt_shear, ur_bolt_bearing);
+      maxUtilization = Math.max(maxUtilization, ur_bfp_fasteners);
+
+      steps.push({
+        title: isFa ? `برش و لهیدگی پیچ‌های ورق بال (${n_bolts_prov} عدد پیچ M${bolt_d})` : `Bolt Shear & Bearing on Flange Plate (${n_bolts_prov}x M${bolt_d})`,
+        description: isFa 
+          ? `کنترل برش پیچ‌ها و لهیدگی ورق تحت نیروی کششی بال تیر.` 
+          : `Evaluate shear capacity and bolt hole bearing on connected plates.`,
+        formula: 'R_n = \\min(n_b F_{nv} A_b, n_b \\cdot 2.4 d t F_u)',
+        substitution: `P_{uf} = ${(P_uf/1000).toFixed(1)} \\text{ kN} \\le ${(Math.min(cap_total_bolt_shear, cap_bearing_total)/1000).toFixed(1)} \\text{ kN}`,
+        result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(Math.min(cap_total_bolt_shear, cap_bearing_total)/1000).toFixed(1)} \\text{ kN}`,
+        codeReference: 'AISC 360-16 Eq. J3-1 & J3-6a',
+        isPass: ur_bfp_fasteners <= 1.0,
+        suggestion: ur_bfp_fasteners <= 1.0 ? undefined : (isFa ? 'افزایش تعداد یا قطر پیچ‌های ورق بال' : 'Increase number of bolts or diameter'),
+        ratio: ur_bfp_fasteners,
+        demand: P_uf / 1000,
+        capacity: Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000
+      });
+
+      limitStates.push({
+        id: 'bfp_bolt_shear_bearing',
+        title: isFa ? 'برش و لهیدگی پیچ‌های ورق بال (BFP Fasteners)' : 'Bolt Shear & Bearing on Flange Plate',
+        codeReference: 'AISC 360-16 Eq. J3-1 & J3-6a',
+        demand: Number((P_uf / 1000).toFixed(2)),
+        nominalCapacity: Number((Math.min(Rn_bearing_total, cap_total_bolt_shear / 0.75) / 1000).toFixed(2)),
+        phi: 0.75,
+        designCapacity: Number((Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000).toFixed(2)),
+        dcr: Number(ur_bfp_fasteners.toFixed(3)),
+        status: ur_bfp_fasteners <= 1.0 ? 'PASS' : 'FAIL',
+        formulaLatex: `R_n = \\min(n_b F_{nv} A_b, n_b \\cdot 2.4 d t F_u) = ${(Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000).toFixed(1)}\\text{ kN}`
+      });
     }
-    const ur_bfp_plate = P_uf / cap_bfp_tension;
-    maxUtilization = Math.max(maxUtilization, ur_bfp_plate);
-
-    steps.push({
-      title: isFa ? 'تسلیم و پارگی ورق بال پیچی (Flange Plate Yielding & Rupture)' : 'Flange Plate Tension Limit States (AISC 358 Ch 7)',
-      description: isFa 
-        ? `کنترل تسلیم مقطع کل (${(cap_plate_yield/1000).toFixed(1)} kN) و پارگی مقطع خالص سوراخ‌دار (${(cap_plate_rupture/1000).toFixed(1)} kN).` 
-        : `Verify plate gross section tensile yielding and net section tensile rupture per AISC J4.`,
-      formula: 'R_n = \\min(F_y A_g, F_u A_n)',
-      substitution: `\\min(${Fy_b} \\times ${Ag_plate}, ${Fu_b} \\times ${An_plate.toFixed(0)}) = ${(Math.min(Rn_plate_yield, Rn_plate_rupture)/1000).toFixed(1)} \\text{ kN}`,
-      result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(cap_bfp_tension/1000).toFixed(1)} \\text{ kN}`,
-      codeReference: 'AISC 360-16 Eq. J4-1 & J4-2',
-      isPass: ur_bfp_plate <= 1.0,
-      suggestion: ur_bfp_plate <= 1.0 ? undefined : (isFa ? 'افزایش پهنا یا ضخامت ورق بال' : 'Increase flange plate thickness or width'),
-      ratio: ur_bfp_plate,
-      demand: P_uf / 1000,
-      capacity: cap_bfp_tension / 1000
-    });
-
-    limitStates.push({
-      id: 'bfp_plate_tension',
-      title: isFa ? 'گسیختگی کششی مقطع خالص ورق بال (BFP Net Rupture)' : 'Flange Plate Net Section Tensile Rupture (AISC 360-16 Eq. J4-2)',
-      codeReference: 'AISC 358-16 Section 7.5 & AISC 360-16 Eq. J4-2',
-      demand: Number((P_uf / 1000).toFixed(2)),
-      nominalCapacity: Number((Math.min(Rn_plate_yield, Rn_plate_rupture) / 1000).toFixed(2)),
-      phi: isLRFD ? phi_tr : 1 / omega_tr,
-      designCapacity: Number((cap_bfp_tension / 1000).toFixed(2)),
-      dcr: Number(ur_bfp_plate.toFixed(3)),
-      status: ur_bfp_plate <= 1.0 ? 'PASS' : 'FAIL',
-      formulaLatex: `R_n = \\min(F_y A_g, F_u A_n) = ${(cap_bfp_tension / 1000).toFixed(1)}\\text{ kN}`
-    });
-
-    // -----------------------------------------------------------------------
-    // BFP: 8.7 BOLT SHEAR & BEARING ON FLANGE PLATE
-    // AISC 360-16 Section J3.6 & J3.10
-    // -----------------------------------------------------------------------
-    const Fnv = 469; // A325-X / 8.8-X thread excluded (MPa)
-    const Ab_bolt = (Math.PI * Math.pow(bolt_d, 2)) / 4;
-    const phi_v_bolt = 0.75;
-    const omega_v_bolt = 2.00;
-    const cap_single_shear = isLRFD ? phi_v_bolt * Fnv * Ab_bolt : (Fnv * Ab_bolt) / omega_v_bolt;
-
-    const n_bolts_prov = input.boltCount || Math.max(Math.ceil(P_uf / cap_single_shear / 2) * 2, 6);
-    const cap_total_bolt_shear = n_bolts_prov * cap_single_shear;
-    const ur_bolt_shear = P_uf / cap_total_bolt_shear;
-
-    // Bolt bearing on beam flange / plate: Rn = 2.4 d t Fu (AISC J3-6a)
-    const t_bearing_crit = Math.min(t_plate, t_fb);
-    const Rn_bearing_total = n_bolts_prov * (2.4 * bolt_d * t_bearing_crit * Fu_b);
-    const cap_bearing_total = isLRFD ? 0.75 * Rn_bearing_total : Rn_bearing_total / 2.00;
-    const ur_bolt_bearing = P_uf / cap_bearing_total;
-
-    const ur_bfp_fasteners = Math.max(ur_bolt_shear, ur_bolt_bearing);
-    maxUtilization = Math.max(maxUtilization, ur_bfp_fasteners);
-
-    steps.push({
-      title: isFa ? `برش و لهیدگی پیچ‌های ورق بال (${n_bolts_prov} عدد پیچ M${bolt_d})` : `Bolt Shear & Bearing on Flange Plate (${n_bolts_prov}x M${bolt_d})`,
-      description: isFa 
-        ? `کنترل برش پیچ‌ها و لهیدگی ورق تحت نیروی کششی بال تیر.` 
-        : `Evaluate shear capacity and bolt hole bearing on connected plates.`,
-      formula: 'R_n = \\min(n_b F_{nv} A_b, n_b \\cdot 2.4 d t F_u)',
-      substitution: `P_{uf} = ${(P_uf/1000).toFixed(1)} \\text{ kN} \\le ${(Math.min(cap_total_bolt_shear, cap_bearing_total)/1000).toFixed(1)} \\text{ kN}`,
-      result: `${isLRFD ? '\\phi R_n' : 'R_n / \\Omega'} = ${(Math.min(cap_total_bolt_shear, cap_bearing_total)/1000).toFixed(1)} \\text{ kN}`,
-      codeReference: 'AISC 360-16 Eq. J3-1 & J3-6a',
-      isPass: ur_bfp_fasteners <= 1.0,
-      suggestion: ur_bfp_fasteners <= 1.0 ? undefined : (isFa ? 'افزایش تعداد یا قطر پیچ‌های ورق بال' : 'Increase number of bolts or diameter'),
-      ratio: ur_bfp_fasteners,
-      demand: P_uf / 1000,
-      capacity: Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000
-    });
-
-    limitStates.push({
-      id: 'bfp_bolt_shear_bearing',
-      title: isFa ? 'برش و لهیدگی پیچ‌های ورق بال (BFP Fasteners)' : 'Bolt Shear & Bearing on Flange Plate',
-      codeReference: 'AISC 360-16 Eq. J3-1 & J3-6a',
-      demand: Number((P_uf / 1000).toFixed(2)),
-      nominalCapacity: Number((Math.min(Rn_bearing_total, cap_total_bolt_shear / 0.75) / 1000).toFixed(2)),
-      phi: 0.75,
-      designCapacity: Number((Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000).toFixed(2)),
-      dcr: Number(ur_bfp_fasteners.toFixed(3)),
-      status: ur_bfp_fasteners <= 1.0 ? 'PASS' : 'FAIL',
-      formulaLatex: `R_n = \\min(n_b F_{nv} A_b, n_b \\cdot 2.4 d t F_u) = ${(Math.min(cap_total_bolt_shear, cap_bearing_total) / 1000).toFixed(1)}\\text{ kN}`
-    });
 
   } else if (input.connectionType === 'RBS') {
     // -----------------------------------------------------------------------

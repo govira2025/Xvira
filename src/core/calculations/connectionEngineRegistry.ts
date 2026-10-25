@@ -80,8 +80,21 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     throw new Error('مشخصات مصالح فولادی (تنش گسیختگی نهایی Fu) برای اتصال تعریف نشده یا نامعتبر است.');
   }
 
-  // Bolt validation for bolted moment connections
-  const isBoltedMoment = momentConnectionType === 'EndPlate' || momentConnectionType === 'BFP' || input.connectionFamily === 'end_plate';
+  // Welded detection: completely bypass bolt validation if connection is welded
+  const isWelded =
+    input.fastenerType === 'welded' ||
+    (input as any).fasteningMethod === 'welded' ||
+    input.connectionMethod === 'welded' ||
+    (input.connectionMethod as any) === 'WELDED' ||
+    input.detailing === 'WUF-W' ||
+    input.detailing === 'WFP' ||
+    (input as any).spliceType === 'CJP' ||
+    momentConnectionType === 'WUF-W' ||
+    momentConnectionType === 'WFP' ||
+    momentConnectionType === 'welded';
+
+  // Bolt validation for bolted moment connections ONLY
+  const isBoltedMoment = !isWelded && (momentConnectionType === 'EndPlate' || momentConnectionType === 'BFP' || input.connectionFamily === 'end_plate');
   const boltDia = Number(input.bolt?.diameter ?? mInput.boltDiameter ?? mInput.endPlateBoltDiameter);
   if (isBoltedMoment && (!boltDia || isNaN(boltDia) || boltDia <= 0)) {
     throw new Error('قطر پیچ اتصال برای اتصال گیردار پیچی الزامی است.');
@@ -112,12 +125,12 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     }
   }
 
-  const effectiveBfpThk = Number(input.plateProfile?.tw ?? (input.plateProfile as any)?.t ?? mInput.plateThickness ?? input.endPlateThickness);
-  const rawBfpWidth = input.plateProfile?.b ?? (input.plateProfile as any)?.w ?? mInput.plateWidth ?? input.endPlateWidth;
-  const rawBfpLength = input.plateProfile?.h ?? (input.plateProfile as any)?.l ?? mInput.plateLength ?? input.endPlateHeight;
-  if (momentConnectionType === 'BFP') {
+  const effectiveBfpThk = Number(input.plateProfile?.tw ?? (input.plateProfile as any)?.t ?? mInput.plateThickness ?? input.endPlateThickness ?? 16);
+  const rawBfpWidth = input.plateProfile?.b ?? (input.plateProfile as any)?.w ?? mInput.plateWidth ?? input.endPlateWidth ?? beamProfile.b;
+  const rawBfpLength = input.plateProfile?.h ?? (input.plateProfile as any)?.l ?? mInput.plateLength ?? input.endPlateHeight ?? 350;
+  if (momentConnectionType === 'BFP' || momentConnectionType === 'WFP') {
     if (!effectiveBfpThk || isNaN(effectiveBfpThk) || effectiveBfpThk <= 0) {
-      throw new Error('ضخامت ورق بال پیچی (Flange Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
+      throw new Error('ضخامت ورق بال (Flange Plate Thickness) الزامی است و مقدار آن باید مثبت باشد.');
     }
     if (!rawBfpWidth || isNaN(Number(rawBfpWidth)) || Number(rawBfpWidth) <= 0) {
       throw new Error('عرض ورق اتصال بال (Flange Plate Width) الزامی است.');
@@ -164,8 +177,9 @@ export function normalizeMomentInput(input: CalcInput): MomentCalcInput {
     }
   }
 
-  const effectiveWeldSize = Number(input.weldSize ?? mInput.weldSize ?? mInput.flangeWeldSize ?? mInput.webWeldSize);
-  if ((momentConnectionType === 'WUF-W' || momentConnectionType === 'welded') && (!effectiveWeldSize || isNaN(effectiveWeldSize) || effectiveWeldSize <= 0)) {
+  const rawWeldSize = input.weldSize ?? mInput.weldSize ?? mInput.flangeWeldSize ?? mInput.webWeldSize;
+  const effectiveWeldSize = Number(rawWeldSize || (isWelded ? 8 : 0));
+  if (isWelded && (!effectiveWeldSize || isNaN(effectiveWeldSize) || effectiveWeldSize <= 0)) {
     throw new Error('بعد جوش طراحی (Weld Size) برای اتصال گیردار جوشی الزامی است و مقدار آن باید مثبت باشد.');
   }
 

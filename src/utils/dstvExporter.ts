@@ -104,6 +104,21 @@ export function extractConnectionParts(
   const isSeat = input.connectionFamily === 'seated' || input.connectionFamily === 'top_seat_angle';
   const isSinglePlate = input.connectionFamily === 'single_plate' || (!isDoubleAngle && !isEndPlate && !isSeat);
 
+  const isWelded =
+    input.fastenerType === 'welded' ||
+    input.connectionMethod === 'welded' ||
+    (input as any).fasteningMethod === 'welded' ||
+    (input as any).connectionMethod === 'WELDED' ||
+    input.detailing === 'WUF-W' ||
+    input.detailing === 'WFP' ||
+    (input as any).spliceType === 'CJP' ||
+    (input as any).spliceDetailingType === 'welded_cjp' ||
+    input.momentConnectionType === 'WUF-W' ||
+    input.momentConnectionType === 'WFP' ||
+    (input.momentConnectionType as any) === 'welded';
+
+  const effWeldSize = input.weldSize || (input as any).webWeldSize || 6;
+
   // -------------------------------------------------------------
   // 0. COLUMN BASE PLATE (صفحه ستون و سوراخ‌های میل‌مهار)
   // -------------------------------------------------------------
@@ -214,18 +229,20 @@ export function extractConnectionParts(
     const length = 2 * edgeDistE + (boltRows - 1) * pitchS;
     const weightPerM = (angleProf as any).w || (2 * leg1 * thickness * 0.00785);
 
-    // Holes on Web Leg (face 'v')
+    // Holes on Web Leg (face 'v') - omitted if all-welded
     const webHoles: NC1Hole[] = [];
-    for (let r = 0; r < boltRows; r++) {
-      const x = edgeDistE + r * pitchS;
-      for (let c = 0; c < boltCols; c++) {
-        const y = Math.min(edgeDistE + c * gaugeG, leg1 - edgeDistE);
-        webHoles.push({
-          face: 'v',
-          x,
-          y,
-          diameter: holeDia
-        });
+    if (!isWelded) {
+      for (let r = 0; r < boltRows; r++) {
+        const x = edgeDistE + r * pitchS;
+        for (let c = 0; c < boltCols; c++) {
+          const y = Math.min(edgeDistE + c * gaugeG, leg1 - edgeDistE);
+          webHoles.push({
+            face: 'v',
+            x,
+            y,
+            diameter: holeDia
+          });
+        }
       }
     }
 
@@ -255,8 +272,12 @@ export function extractConnectionParts(
       weightPerMeterKg: weightPerM,
       holes: webHoles,
       outerContour: contourV,
-      descriptionFa: `نبشی ${leg1}×${leg2}×${thickness} میلی‌متر به طول ${length} میلی‌متر با ${webHoles.length} سوراخ Ø${holeDia}`,
-      descriptionEn: `Angle L${leg1}x${leg2}x${thickness} L=${length}mm with ${webHoles.length} holes Ø${holeDia}`
+      descriptionFa: isWelded
+        ? `نبشی ${leg1}×${leg2}×${thickness} میلی‌متر به طول ${length} میلی‌متر - فاقد سوراخکاری (اتصال تمام‌جوشی - جوش a=${effWeldSize}mm)`
+        : `نبشی ${leg1}×${leg2}×${thickness} میلی‌متر به طول ${length} میلی‌متر با ${webHoles.length} سوراخ Ø${holeDia}`,
+      descriptionEn: isWelded
+        ? `Angle L${leg1}x${leg2}x${thickness} L=${length}mm - All-welded (weld a=${effWeldSize}mm, no holes)`
+        : `Angle L${leg1}x${leg2}x${thickness} L=${length}mm with ${webHoles.length} holes Ø${holeDia}`
     });
 
     // Part 2: Angle Web Left (Mirrored / Identical)
@@ -303,16 +324,18 @@ export function extractConnectionParts(
     const length = Math.max(beamH + 100, 2 * edgeDistE + (boltRows - 1) * pitchS);
     const weightPerM = width * thickness * 0.00785;
 
-    // Symmetrical holes along width
+    // Symmetrical holes along width - omitted if all-welded
     const holes: NC1Hole[] = [];
-    const yLeft = Math.max(edgeDistE, (width - gaugeG) / 2);
-    const yRight = Math.min(width - edgeDistE, (width + gaugeG) / 2);
+    if (!isWelded) {
+      const yLeft = Math.max(edgeDistE, (width - gaugeG) / 2);
+      const yRight = Math.min(width - edgeDistE, (width + gaugeG) / 2);
 
-    for (let r = 0; r < boltRows; r++) {
-      const x = edgeDistE + r * pitchS;
-      holes.push({ face: 'v', x, y: yLeft, diameter: holeDia });
-      if (boltCols >= 2) {
-        holes.push({ face: 'v', x, y: yRight, diameter: holeDia });
+      for (let r = 0; r < boltRows; r++) {
+        const x = edgeDistE + r * pitchS;
+        holes.push({ face: 'v', x, y: yLeft, diameter: holeDia });
+        if (boltCols >= 2) {
+          holes.push({ face: 'v', x, y: yRight, diameter: holeDia });
+        }
       }
     }
 
@@ -339,8 +362,12 @@ export function extractConnectionParts(
       weightPerMeterKg: weightPerM,
       holes,
       outerContour: contour,
-      descriptionFa: `ورق انتهایی ضخامت ${thickness} میلی‌متر ابعاد ${length}×${width} با ${holes.length} سوراخ پیچ Ø${holeDia}`,
-      descriptionEn: `End plate t=${thickness}mm ${length}x${width}mm with ${holes.length} holes Ø${holeDia}`
+      descriptionFa: isWelded
+        ? `ورق انتهایی ضخامت ${thickness} میلی‌متر ابعاد ${length}×${width} - فاقد سوراخکاری (اتصال تمام‌جوشی - جوش a=${effWeldSize}mm)`
+        : `ورق انتهایی ضخامت ${thickness} میلی‌متر ابعاد ${length}×${width} با ${holes.length} سوراخ پیچ Ø${holeDia}`,
+      descriptionEn: isWelded
+        ? `End plate t=${thickness}mm ${length}x${width}mm - All-welded (weld a=${effWeldSize}mm, no holes)`
+        : `End plate t=${thickness}mm ${length}x${width}mm with ${holes.length} holes Ø${holeDia}`
     });
   }
 
@@ -445,16 +472,18 @@ export function extractConnectionParts(
     const weightPerM = width * thickness * 0.00785;
 
     const holes: NC1Hole[] = [];
-    for (let r = 0; r < boltRows; r++) {
-      const x = edgeDistE + r * pitchS;
-      for (let c = 0; c < boltCols; c++) {
-        const y = edgeDistE + c * gaugeG;
-        holes.push({
-          face: 'v',
-          x,
-          y,
-          diameter: holeDia
-        });
+    if (!isWelded) {
+      for (let r = 0; r < boltRows; r++) {
+        const x = edgeDistE + r * pitchS;
+        for (let c = 0; c < boltCols; c++) {
+          const y = edgeDistE + c * gaugeG;
+          holes.push({
+            face: 'v',
+            x,
+            y,
+            diameter: holeDia
+          });
+        }
       }
     }
 
@@ -481,8 +510,12 @@ export function extractConnectionParts(
       weightPerMeterKg: weightPerM,
       holes,
       outerContour: contour,
-      descriptionFa: `ورق برشی به ابعاد ${length}×${width} با ضخامت ${thickness} میلی‌متر و ${holes.length} سوراخ Ø${holeDia}`,
-      descriptionEn: `Shear tab ${length}x${width}mm t=${thickness}mm with ${holes.length} holes Ø${holeDia}`
+      descriptionFa: isWelded
+        ? `ورق برشی به ابعاد ${length}×${width} با ضخامت ${thickness} میلی‌متر - فاقد سوراخکاری (اتصال تمام‌جوشی - جوش a=${effWeldSize}mm)`
+        : `ورق برشی به ابعاد ${length}×${width} با ضخامت ${thickness} میلی‌متر و ${holes.length} سوراخ Ø${holeDia}`,
+      descriptionEn: isWelded
+        ? `Shear tab ${length}x${width}mm t=${thickness}mm - All-welded (weld a=${effWeldSize}mm, no holes)`
+        : `Shear tab ${length}x${width}mm t=${thickness}mm with ${holes.length} holes Ø${holeDia}`
     });
   }
 
