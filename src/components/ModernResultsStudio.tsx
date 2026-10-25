@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { t } from '../locales';
 import { useAppStore } from '../store';
-import { useProjectConnectionsStore } from '../core/store/projectConnectionsStore';
+import { useProjectConnectionsStore, calculateLimitStates } from '../core/store/projectConnectionsStore';
 import { EnvelopeResult } from '../loadCombinations';
 import { FieldShareModal } from './FieldShareModal';
 import { OptimizationResultsModal } from './OptimizationResultsModal';
@@ -241,9 +241,21 @@ export const ModernResultsStudio: React.FC<ModernResultsStudioProps> = ({
   }
 
   const isInvalidInput = result.status === 'INVALID_INPUT' || result.isValid === false;
-  const isPass = !isInvalidInput && result.isPass;
-  const isFailed = isInvalidInput || !isPass || result.status === 'FAIL' || (result.utilization || 0) > 1.00 || ((result as any).maxDCR || 0) > 1.00;
-  const utilPercent = Math.round(result.utilization * 100);
+  
+  // Single Source of Truth: derive maxDcr and isPass strictly and exclusively from limitStates
+  const activeLimitStates = (result.limitStates && Array.isArray(result.limitStates) && result.limitStates.length > 0)
+    ? result.limitStates
+    : calculateLimitStates(activeConnection || { inputs: input, results: result });
+
+  const maxDcr = activeLimitStates.length > 0
+    ? Math.max(...activeLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
+    : (typeof result.utilization === 'number' ? result.utilization : 0);
+  
+  const hasFailedLs = activeLimitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
+  const isPass = !isInvalidInput && maxDcr <= 1.00 && !hasFailedLs;
+  const isFailed = isInvalidInput || !isPass;
+  const effectiveDcr = Number(maxDcr.toFixed(4));
+  const utilPercent = Math.round(effectiveDcr * 100);
 
   // Derive check status safely from step properties
   const getStepPassed = (step: any) => {
@@ -374,7 +386,7 @@ export const ModernResultsStudio: React.FC<ModernResultsStudioProps> = ({
               <div className="flex justify-between items-center text-xs mb-1.5">
                 <span className="text-[#555555] dark:text-slate-300 font-bold">{t('maxDCR', lang)}</span>
                 <span className={`font-mono font-extrabold ${isInvalidInput ? 'text-amber-600 dark:text-amber-400' : isPass ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
-                  {isInvalidInput ? (lang === 'fa' ? 'نامعتبر (N/A)' : 'Invalid (N/A)') : `${result.utilization.toFixed(2)} (${utilPercent}%)`}
+                  {isInvalidInput ? (lang === 'fa' ? 'نامعتبر (N/A)' : 'Invalid (N/A)') : `${effectiveDcr.toFixed(2)} (${utilPercent}%)`}
                 </span>
               </div>
               <div className="w-full bg-[#d0d5dd] dark:bg-slate-700 h-2.5 rounded-full overflow-hidden shadow-inner">
@@ -383,7 +395,7 @@ export const ModernResultsStudio: React.FC<ModernResultsStudioProps> = ({
                     isInvalidInput
                       ? 'bg-amber-500'
                       : isPass 
-                        ? (result.utilization > 0.85 ? 'bg-amber-500' : 'bg-emerald-600') 
+                        ? (effectiveDcr > 0.85 ? 'bg-amber-500' : 'bg-emerald-600') 
                         : 'bg-rose-600'
                   }`}
                   style={{ width: `${isInvalidInput ? 0 : Math.min(utilPercent, 100)}%` }}

@@ -810,7 +810,8 @@ const _legacyCalculateConnection = (input: CalcInput, lang: Language): CalcResul
     const beamThicknessPass = beamProfile.tw >= t_min_beam * 0.80;
 
     const baseMetalPass = angleThicknessPass && beamThicknessPass;
-    if (!baseMetalPass) maxUtilization = Math.max(maxUtilization, 1.1);
+    const baseMetalRatio = beamProfile.tw > 0 ? Number(((t_min_beam * 0.80) / beamProfile.tw).toFixed(4)) : 1.0;
+    if (!baseMetalPass) maxUtilization = Math.max(maxUtilization, baseMetalRatio);
 
     steps.push({
       title: translate('baseMetalThk', lang),
@@ -821,7 +822,7 @@ const _legacyCalculateConnection = (input: CalcInput, lang: Language): CalcResul
       isPass: baseMetalPass,
       suggestion: baseMetalPass ? undefined : translate("sugBaseMetal", lang),
       codeReference: 'AISC 360-16 J2.4',
-      ratio: baseMetalPass ? Math.min(0.95, (t_min_beam * 0.80) / beamProfile.tw) : 1.15,
+      ratio: baseMetalRatio,
       demand: t_min_beam,
       capacity: beamProfile.tw
     });
@@ -1623,8 +1624,12 @@ const _legacyCalculateConnection = (input: CalcInput, lang: Language): CalcResul
   const beamRigorous = calculateBeamConnection(input, lang);
   const combinedLimitStates = [...beamRigorous.limitStates];
 
-  const finalMaxDCR = Math.max(maxUtilization, beamRigorous.maxDCR);
-  const isPass = finalMaxDCR > 0 && finalMaxDCR <= 1.0;
+  // Single Source of Truth: Max DCR and isPass strictly derived from limitStates
+  const limitStatesDcr = combinedLimitStates.length > 0
+    ? Math.max(...combinedLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
+    : beamRigorous.maxDCR;
+  const finalMaxDCR = Number(limitStatesDcr.toFixed(4));
+  const isPass = finalMaxDCR > 0 && finalMaxDCR <= 1.00 && !combinedLimitStates.some(ls => ls.status === 'FAIL');
 
   return {
     isPass,

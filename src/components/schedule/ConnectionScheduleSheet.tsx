@@ -3,7 +3,7 @@ import {
   Layers, CheckCircle2, AlertTriangle, 
   Scale, Wrench, ShieldCheck, Sparkles, Paintbrush 
 } from 'lucide-react';
-import { useProjectConnectionsStore, TotalProjectMTO } from '../../core/store/projectConnectionsStore';
+import { useProjectConnectionsStore, TotalProjectMTO, calculateLimitStates } from '../../core/store/projectConnectionsStore';
 import { Language } from '../../types';
 import { t } from '../../locales';
 
@@ -176,8 +176,13 @@ export function ConnectionScheduleSheet({ lang }: ConnectionScheduleSheetProps) 
               </thead>
               <tbody className="divide-y divide-slate-200 font-medium text-slate-800">
                 {connections.map((conn, idx) => {
-                  const isPass = conn.status === 'PASS';
-                  const dcrPct = Math.round((conn.dcrMax || 0) * 100);
+                  const connLimitStates = calculateLimitStates(conn);
+                  const maxDcr = connLimitStates.length > 0
+                    ? Math.max(...connLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
+                    : (conn.dcrMax || 0);
+                  const hasFailedLs = connLimitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
+                  const isPass = maxDcr <= 1.00 && !hasFailedLs && conn.status === 'PASS';
+                  const dcrPct = Math.round(maxDcr * 100);
 
                   return (
                     <tr key={conn.id} className="hover:bg-slate-50/80 transition-colors">
@@ -228,9 +233,9 @@ export function ConnectionScheduleSheet({ lang }: ConnectionScheduleSheetProps) 
                       </td>
                       <td className="py-2.5 px-3 border-e border-slate-200 text-center font-mono font-bold">
                         <span className={`px-1.5 py-0.5 rounded text-[11px] ${
-                          conn.dcrMax > 1.0 
+                          maxDcr > 1.0 
                             ? 'bg-rose-100 text-rose-800' 
-                            : conn.dcrMax > 0.9 
+                            : maxDcr > 0.9 
                             ? 'bg-amber-100 text-amber-800' 
                             : 'bg-emerald-100 text-emerald-800'
                         }`}>

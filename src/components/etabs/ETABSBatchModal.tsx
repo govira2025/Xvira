@@ -37,7 +37,8 @@ import {
   EtabsClusteredType, 
   parseEtabsBuildingExcel,
   parseEtabsBuildingJson,
-  executeBatchBuildingDesign 
+  executeBatchBuildingDesign,
+  generateDemoEtabsProject
 } from '../../core/etabs/etabsBatchProcessor';
 import { 
   generateEtabsBridgePythonScript, 

@@ -11,7 +11,7 @@
  * - Replaces divergent calls across UI, Store, Optimizer, and Reports.
  */
 
-import { CalcInput, CalcResult, Language, ConnectionCategory } from '../../types';
+import { CalcInput, CalcResult, Language, ConnectionCategory, LimitStateResult } from '../../types';
 import { isValidDimensions, createInvalidCalcResult } from '../../utils/validationRules';
 import { generateCalculationProvenance, ENGINEERING_DISCLAIMER } from './provenanceGenerator';
 import { CONNECTION_ENGINE_REGISTRY } from './connectionEngineRegistry';
@@ -151,3 +151,63 @@ export function calculateConnectionUnified(
  * @deprecated Use calculateConnectionUnified(input, lang) instead.
  */
 export const calculateConnection = calculateConnectionUnified;
+
+/**
+ * Single Source of Truth helper to calculate and extract all limit states for any connection.
+ * Used by Header badge, ConnectionSwitcherBar, ModernResultsStudio, DCRDashboard, and ConnectionScheduleSheet.
+ */
+export function calculateLimitStates(conn: { inputs?: Record<string, any>; results?: any } | null | undefined): LimitStateResult[] {
+  if (!conn) return [];
+  // 1. If limitStates array already exists in results, return it
+  if (conn.results?.limitStates && Array.isArray(conn.results.limitStates) && conn.results.limitStates.length > 0) {
+    return conn.results.limitStates;
+  }
+  // 2. Otherwise calculate unified from connection inputs
+  if (conn.inputs) {
+    try {
+      const res = calculateConnectionUnified(conn.inputs as any, 'fa');
+      if (res?.limitStates && Array.isArray(res.limitStates) && res.limitStates.length > 0) {
+        return res.limitStates;
+      }
+    } catch (err) {
+      console.warn('calculateLimitStates evaluation error:', err);
+    }
+  }
+  return [];
+}
+
+/**
+ * Derives maxDcr, isPass, and governingLimitState strictly and exclusively from limitStates.
+ */
+export function evaluateLimitStatesSSOT(conn: { inputs?: Record<string, any>; results?: any; dcrMax?: number; status?: string } | null | undefined): {
+  maxDcr: number;
+  isPass: boolean;
+  governingLimitState: string;
+  limitStates: LimitStateResult[];
+} {
+  const limitStates = calculateLimitStates(conn);
+  if (limitStates.length > 0) {
+    const validDCRs = limitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0);
+    const maxDcr = Number(Math.max(...validDCRs).toFixed(4));
+    const hasFailedLs = limitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
+    const isPass = maxDcr <= 1.00 && !hasFailedLs;
+    const governing = limitStates.find(ls => ls.dcr === maxDcr) || limitStates[0];
+    return {
+      maxDcr,
+      isPass,
+      governingLimitState: governing?.title || '',
+      limitStates
+    };
+  }
+
+  // Fallback when no limitStates defined yet
+  const fallbackDcr = typeof conn?.dcrMax === 'number' && !isNaN(conn.dcrMax) 
+    ? conn.dcrMax 
+    : (typeof conn?.results?.utilization === 'number' ? conn.results.utilization : 0);
+  return {
+    maxDcr: Number(fallbackDcr.toFixed(4)),
+    isPass: fallbackDcr <= 1.00 && conn?.status !== 'FAIL',
+    governingLimitState: conn?.results?.criticalFailureMode || '',
+    limitStates: []
+  };
+}

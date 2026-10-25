@@ -3,6 +3,7 @@ import { SmartFixPanel, SmartFixPanelProps } from './SmartFixPanel';
 import { CalcInput, CalcResult, Language } from '../../types';
 import { SmartFixScenario } from '../../core/calculations/smartFixEngine';
 import { CheckCircle2, AlertOctagon, TrendingDown, ArrowRight } from 'lucide-react';
+import { calculateLimitStates } from '../../core/store/projectConnectionsStore';
 
 export interface DCRDashboardProps {
   connection?: any;
@@ -26,10 +27,18 @@ export const DCRDashboard: React.FC<DCRDashboardProps> = ({
   const currentConnection = activeConnection || connection || input;
   const currentResult = result || connection?.results || activeConnection?.results;
   
-  const currentDCR = currentResult?.utilization ?? (currentConnection?.dcrMax ?? 0);
-  const isFailed = currentResult 
-    ? (!currentResult.isPass || currentResult.utilization > 1.00) 
-    : (currentConnection?.status === 'FAIL' || currentDCR > 1.00);
+  // Single Source of Truth: derive max DCR and failure state directly from limitStates
+  const activeLimitStates = (currentResult?.limitStates && Array.isArray(currentResult.limitStates) && currentResult.limitStates.length > 0)
+    ? currentResult.limitStates
+    : calculateLimitStates(currentConnection || { inputs: input, results: currentResult });
+  
+  const maxDcr = activeLimitStates.length > 0
+    ? Math.max(...activeLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
+    : (currentResult?.utilization ?? (currentConnection?.dcrMax ?? 0));
+  
+  const hasFailedLs = activeLimitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
+  const currentDCR = Number(maxDcr.toFixed(4));
+  const isFailed = currentDCR > 1.00 || hasFailedLs || (currentResult ? !currentResult.isPass : currentConnection?.status === 'FAIL');
 
   const handleApply = onApplyFix || onApply || (() => {});
 

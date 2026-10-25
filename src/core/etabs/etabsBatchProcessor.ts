@@ -252,8 +252,57 @@ export function generateDemoEtabsProject(): EtabsBuildingModel {
     },
     {
       id: 'demo-typ-4',
+      mark: 'CON-04',
+      name: 'اتصال مفصلی برشی تیر فرعی به بال ستون با تک‌ورق زبانه (Fin Plate)',
+      topology: 'BEAM_TO_COLUMN',
+      category: 'shear',
+      behavior: 'SHEAR',
+      family: 'single_plate',
+      beamSection: 'IPE 240',
+      columnSection: 'BOX 300x300x12',
+      instanceCount: 24,
+      stories: ['Story 1', 'Story 2', 'Story 3', 'Story 4'],
+      criticalLoads: {
+        Pu: 0,
+        Vu: 85,
+        Mu: 0,
+        combo: '1.2D + 1.6L',
+        governingLocation: 'Story 2 - محور D-2'
+      },
+      suggestedDesign: {
+        plateOrAngleDesc: 'PL 180×100×10 mm',
+        boltDesc: '3× M20 Gr 8.8 (تک ردیف جان)',
+        weldDesc: 'جوش گوشه 6mm دوطرفه ورق به ستون',
+        dcr: 0.61,
+        status: 'PASS',
+        governingLimitState: 'برش خالص و لهیدگی پیچ تک‌ورق (AISC 360 J4.2)',
+        steelWeightKg: 5.6,
+        totalSteelWeightKg: 5.6 * 24
+      },
+      inputs: {
+        connectionCategory: 'shear',
+        connectionType: 'beam-column',
+        connectionFamily: 'single_plate',
+        beamProfileId: 'ipe240',
+        columnProfileId: 'custom-box-300-12',
+        beamProfileName: 'IPE 240',
+        columnProfileName: 'BOX 300x300x12',
+        momentForce: 0,
+        shearForce: 85,
+        axialForce: 0,
+        fasteningMethod: 'bolted',
+        boltDiameter: 20,
+        boltGrade: '8.8',
+        boltRows: 3,
+        boltCols: 1,
+        weldSize: 6,
+        weldLength: 180
+      }
+    },
+    {
+      id: 'demo-typ-5',
       mark: 'B2B-01',
-      name: 'اتصال تیر به تیر (تیرچه فرعی به شاه‌تیر باربر سقف)',
+      name: 'اتصال تیر به تیر (تیرچه فرعی به شاه‌تیر باربر با فاقبری بال بالا)',
       topology: 'BEAM_TO_BEAM',
       category: 'shear',
       behavior: 'SHEAR',
@@ -270,7 +319,7 @@ export function generateDemoEtabsProject(): EtabsBuildingModel {
         governingLocation: 'Story 2 - دهانه وسط ۴-۵'
       },
       suggestedDesign: {
-        plateOrAngleDesc: '2L 80×80×8 (طول ۱۶۰ میلی‌متر)',
+        plateOrAngleDesc: '2L 80×80×8 (L=160mm) + فاق 35×80mm',
         boltDesc: '4× M20 Gr 8.8',
         weldDesc: 'جوش نبشی 5mm به جان شاه‌تیر',
         dcr: 0.58,
@@ -290,6 +339,11 @@ export function generateDemoEtabsProject(): EtabsBuildingModel {
         momentForce: 0,
         shearForce: 72,
         axialForce: 0,
+        beamCopeType: 'top',
+        copeDetails: {
+          depth: 35,
+          length: 80
+        },
         fasteningMethod: 'bolted',
         boltDiameter: 20,
         boltGrade: '8.8',
@@ -300,7 +354,61 @@ export function generateDemoEtabsProject(): EtabsBuildingModel {
       }
     },
     {
-      id: 'demo-typ-5',
+      id: 'demo-typ-6',
+      mark: 'B2B-02',
+      name: 'اتصال تیر فرعی سنگین دهانه بلند به شاه‌تیر مرکزی سقف',
+      topology: 'BEAM_TO_BEAM',
+      category: 'shear',
+      behavior: 'SHEAR',
+      family: 'double_angle',
+      beamSection: 'IPE 270 (فرعی)',
+      columnSection: 'IPE 450 (شاه‌تیر باربر)',
+      instanceCount: 20,
+      stories: ['Story 1', 'Story 2', 'Story 3'],
+      criticalLoads: {
+        Pu: 0,
+        Vu: 110,
+        Mu: 0,
+        combo: '1.2D + 1.6L',
+        governingLocation: 'Story 2 - دهانه اصلی مرکزی'
+      },
+      suggestedDesign: {
+        plateOrAngleDesc: '2L 90×90×9 (L=210mm) + فاق 40×90mm',
+        boltDesc: '6× M20 Gr 8.8',
+        weldDesc: 'جوش نبشی 6mm به جان شاه‌تیر',
+        dcr: 0.67,
+        status: 'PASS',
+        governingLimitState: 'لهیدگی پیچ در جان تیر فرعی فاق‌خورده (AISC J4.5)',
+        steelWeightKg: 9.2,
+        totalSteelWeightKg: 9.2 * 20
+      },
+      inputs: {
+        connectionCategory: 'shear',
+        connectionType: 'beam-beam',
+        connectionFamily: 'double_angle',
+        beamProfileId: 'ipe270',
+        columnProfileId: 'ipe450',
+        beamProfileName: 'IPE 270',
+        columnProfileName: 'IPE 450',
+        momentForce: 0,
+        shearForce: 110,
+        axialForce: 0,
+        beamCopeType: 'top',
+        copeDetails: {
+          depth: 40,
+          length: 90
+        },
+        fasteningMethod: 'bolted',
+        boltDiameter: 20,
+        boltGrade: '8.8',
+        boltRows: 3,
+        boltCols: 1,
+        weldSize: 6,
+        weldLength: 210
+      }
+    },
+    {
+      id: 'demo-typ-7',
       mark: 'BP-01',
       name: 'صفحه زیرستون پای فونداسیون با انکربولت (Base Plate)',
       topology: 'BASE_PLATE',
@@ -349,7 +457,7 @@ export function generateDemoEtabsProject(): EtabsBuildingModel {
       }
     },
     {
-      id: 'demo-typ-6',
+      id: 'demo-typ-8',
       mark: 'BRC-01',
       name: 'اتصال لچکی مهاربند شورون/همگرا به قاب (Bracing Gusset)',
       topology: 'BRACING_GUSSET',
@@ -403,7 +511,7 @@ export function generateDemoEtabsProject(): EtabsBuildingModel {
     }
   ];
 
-  const totalConnections = types.reduce((acc, t) => acc + t.instanceCount, 0); // 184
+  const totalConnections = types.reduce((acc, t) => acc + t.instanceCount, 0); // 228
   const totalSteelKg = types.reduce((acc, t) => acc + t.suggestedDesign.totalSteelWeightKg, 0);
 
   return {
@@ -416,16 +524,16 @@ export function generateDemoEtabsProject(): EtabsBuildingModel {
     detectedTypes: types,
     stats: {
       beamToColumnMoment: 64, // 32 + 32
-      beamToColumnShear: 48,
+      beamToColumnShear: 72, // 48 + 24
       basePlates: 16,
       bracings: 24,
-      beamToBeam: 32,
+      beamToBeam: 52, // 32 + 20
       splices: 0
     },
     isDesigned: false,
     totalBuildingSteelWeightKg: Math.round(totalSteelKg),
-    totalBuildingBoltsCount: 32 * 12 + 32 * 9 + 48 * 6 + 32 * 4 + 16 * 8, // 1520 bolts
-    totalBuildingWeldMeters: 420,
+    totalBuildingBoltsCount: 32 * 12 + 32 * 9 + 48 * 6 + 24 * 3 + 32 * 4 + 20 * 6 + 16 * 8, // 1800+ bolts
+    totalBuildingWeldMeters: 480,
     maxGoverningDcr: 0.81
   };
 }

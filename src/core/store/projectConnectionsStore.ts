@@ -3,8 +3,10 @@ import { persist } from 'zustand/middleware';
 import { CalcInput, ConnectionCategory, Language, ProjectMetadata } from '../../types';
 import { useAppStore, defaultProjectMetadata } from '../../store';
 import { columnProfiles, beamProfiles, angleProfiles, plateProfiles, materials, bolts } from '../../data';
-import { calculateConnectionUnified } from '../calculations/connectionEngineFacade';
+import { calculateConnectionUnified, calculateLimitStates, evaluateLimitStatesSSOT } from '../calculations/connectionEngineFacade';
 import { calculateConnectionSurfaceArea } from '../calculations/surfaceAreaCalculator';
+
+export { calculateLimitStates, evaluateLimitStatesSSOT };
 
 export type ConnectionTopology = 
   | 'BEAM_TO_COLUMN'
@@ -674,6 +676,11 @@ export function createDefaultConnection(
       shearForce: 85,
       momentForce: 0,
       axialForce: 0,
+      beamCopeType: 'top',
+      copeDetails: {
+        depth: 35,
+        length: 80
+      },
       weldSize: 5,
       weldLength: 150
     };
@@ -1132,21 +1139,12 @@ export const useProjectConnectionsStore = create<ProjectConnectionsStore>()(
 
         const isBP = cleanInputs.connectionCategory === 'base_plate';
         const isGusset = cleanInputs.connectionCategory === 'bracing_gusset';
-        const dcr = results?.utilization !== undefined ? Number(results.utilization) : 0.5;
-        const isPass = results?.isPass ?? (dcr <= 1.0);
-
-        // Find governing limit state step if available
-        let gov = 'تنش تسلیم برش / لهیدگی';
-        if (results?.steps && Array.isArray(results.steps)) {
-          const maxStep = results.steps.reduce((prev: any, curr: any) => {
-            const currDCR = curr.demand && curr.capacity ? curr.demand / curr.capacity : 0;
-            const prevDCR = prev && prev.demand && prev.capacity ? prev.demand / prev.capacity : 0;
-            return currDCR > prevDCR ? curr : prev;
-          }, null);
-          if (maxStep && maxStep.title) {
-            gov = maxStep.title;
-          }
-        }
+        
+        // Single Source of Truth: derive dcrMax and isPass directly from limitStates
+        const limitStateSummary = evaluateLimitStatesSSOT({ inputs: cleanInputs, results });
+        const dcr = limitStateSummary.maxDcr;
+        const isPass = limitStateSummary.isPass;
+        let gov = limitStateSummary.governingLimitState || 'تنش تسلیم برش / لهیدگی';
 
         const colName = inputs.columnProfile?.name || 'ستون BOX 300';
         const beamName = isBP ? undefined : (inputs.beamProfile?.name || 'تیر IPE 300');
@@ -1240,11 +1238,12 @@ export const useProjectConnectionsStore = create<ProjectConnectionsStore>()(
         const weldsBySize: Record<number, { sizeMm: number; lengthMeters: number; weightKg: number }> = {};
 
         connections.forEach(conn => {
-          if (conn.status === 'PASS') passCount++;
+          const evalRes = evaluateLimitStatesSSOT(conn);
+          if (evalRes.isPass) passCount++;
           else failCount++;
 
-          if (conn.dcrMax > maxGoverningDCR) {
-            maxGoverningDCR = conn.dcrMax;
+          if (evalRes.maxDcr > maxGoverningDCR) {
+            maxGoverningDCR = evalRes.maxDcr;
             governingConnectionMark = conn.mark;
           }
 
@@ -1498,12 +1497,14 @@ export function applyUpdatesAndRecalculate(connectionId: string, rawUpdates: Rec
     console.warn('Calculation error in applyUpdatesAndRecalculate:', err);
   }
 
-  // 5. Update and sync in projectConnectionsStore
+  // 5. Update and sync in projectConnectionsStore strictly from limitStates SSOT
+  const limitStateSummary = evaluateLimitStatesSSOT({ inputs: mergedInputs, results: newResult });
   store.updateConnection(targetId, {
     inputs: mergedInputs,
     results: newResult,
-    dcrMax: newResult?.utilization || 0.75,
-    status: (newResult?.isPass ?? true) ? 'PASS' : 'FAIL'
+    dcrMax: limitStateSummary.maxDcr,
+    status: limitStateSummary.isPass ? 'PASS' : 'FAIL',
+    governingLimitState: limitStateSummary.governingLimitState || 'تنش تسلیم برش / لهیدگی'
   });
 
   store.syncActiveConnection(mergedInputs, newResult);

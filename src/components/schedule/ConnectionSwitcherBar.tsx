@@ -4,7 +4,7 @@ import {
   AlertTriangle, FileSpreadsheet, Sparkles, Check, Edit3,
   Undo2, Redo2
 } from 'lucide-react';
-import { useProjectConnectionsStore, ProjectConnection } from '../../core/store/projectConnectionsStore';
+import { useProjectConnectionsStore, ProjectConnection, calculateLimitStates } from '../../core/store/projectConnectionsStore';
 import { useUndoRedoStore } from '../../core/history/useUndoRedoStore';
 import { Language, ConnectionCategory } from '../../types';
 import { t } from '../../locales';
@@ -103,10 +103,14 @@ export function ConnectionSwitcherBar({
 
   if (!activeConn) return null;
 
-  const maxDcr = activeConn.dcrMax ?? 0;
+  // Single Source of Truth: derive maxDcr and isPass strictly from limitStates
+  const activeLimitStates = calculateLimitStates(activeConn);
+  const maxDcr = activeLimitStates.length > 0
+    ? Math.max(...activeLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
+    : (activeConn.dcrMax ?? 0);
+  const hasFailedLs = activeLimitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
+  const isPass = maxDcr <= 1.00 && !hasFailedLs && activeConn.status !== 'FAIL';
   const dcrPercent = Math.round(maxDcr * 100);
-  // Code-compliant acceptance is strictly DCR <= 1.00
-  const isPass = maxDcr <= 1.00 && activeConn.status !== 'FAIL';
   const isMarginal = isPass && maxDcr > 0.90;
 
   // Localized title for default connections
@@ -190,9 +194,14 @@ export function ConnectionSwitcherBar({
               >
                 {connections.map(conn => {
                   const isSelected = conn.id === activeConn.id;
-                  const itemDCR = Math.round((conn.dcrMax ?? 0) * 100);
-                  const itemPass = (conn.dcrMax ?? 0) <= 1.00 && conn.status !== 'FAIL';
-                  const itemMarginal = itemPass && (conn.dcrMax ?? 0) > 0.90;
+                  const connLimitStates = calculateLimitStates(conn);
+                  const itemMaxDcr = connLimitStates.length > 0
+                    ? Math.max(...connLimitStates.map(ls => (typeof ls.dcr === 'number' && !isNaN(ls.dcr)) ? ls.dcr : 0))
+                    : (conn.dcrMax ?? 0);
+                  const itemHasFailedLs = connLimitStates.some(ls => ls.status === 'FAIL' || ls.dcr > 1.00);
+                  const itemPass = itemMaxDcr <= 1.00 && !itemHasFailedLs && conn.status !== 'FAIL';
+                  const itemDCR = Math.round(itemMaxDcr * 100);
+                  const itemMarginal = itemPass && itemMaxDcr > 0.90;
 
                   return (
                     <button
