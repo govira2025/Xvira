@@ -788,7 +788,7 @@ const _legacyCalculateConnection = (input: CalcInput, lang: Language): CalcResul
       isPass: weldSizePass,
       suggestion: weldSizePass ? undefined : translate("sugWeldLimits", lang),
       codeReference: 'AISC 360-16 J2.2b',
-      ratio: weldSizePass ? weldSize / a_max : 1.15,
+      ratio: weldSizePass ? (weldSize / a_max) : (a_max > 0 ? Number((weldSize / a_max).toFixed(4)) : 1.05),
       demand: weldSize,
       capacity: a_max
     });
@@ -1098,7 +1098,7 @@ const _legacyCalculateConnection = (input: CalcInput, lang: Language): CalcResul
         isPass: weldSizePass,
         suggestion: weldSizePass ? undefined : (lang === 'fa' ? `بعد جوش را بین ${a_min} تا ${Math.max(a_min, a_max + 1.0).toFixed(1)} میلی‌متر انتخاب کنید.` : `Select weld size between ${a_min} and ${Math.max(a_min, a_max + 1.0).toFixed(1)} mm.`),
         codeReference: 'AISC 360-16 Table J2.4',
-        ratio: weldSizePass ? (a_weld / a_max) : 1.15,
+        ratio: weldSizePass ? (a_weld / a_max) : (a_max > 0 ? Number((a_weld / a_max).toFixed(4)) : 1.05),
         demand: a_weld,
         capacity: a_max
       });

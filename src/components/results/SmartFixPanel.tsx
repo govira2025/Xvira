@@ -10,7 +10,7 @@ import {
   FixScenario
 } from '../../core/calculations/smartFixEngine';
 import { useAppStore } from '../../store';
-import { useProjectConnectionsStore, applyUpdatesAndRecalculate } from '../../core/store/projectConnectionsStore';
+import { useProjectConnectionsStore, applyUpdatesAndRecalculate, calculateLimitStates } from '../../core/store/projectConnectionsStore';
 import { angleProfiles } from '../../data';
 import { 
   Lightbulb, 
@@ -62,6 +62,18 @@ export const SmartFixPanel: React.FC<SmartFixPanelProps> = ({
 
   const resolvedResult: CalcResult = useMemo(() => {
     if (result) return result;
+    if (connection) {
+      const ls = calculateLimitStates(connection);
+      if (ls.length > 0) {
+        const maxDcr = Math.max(...ls.map(l => l.dcr));
+        return {
+          isPass: maxDcr <= 1.00,
+          utilization: maxDcr,
+          steps: [],
+          messages: []
+        } as unknown as CalcResult;
+      }
+    }
     if (connection?.results) return connection.results;
     if (connection?.dcrMax !== undefined) {
       return {
@@ -73,7 +85,7 @@ export const SmartFixPanel: React.FC<SmartFixPanelProps> = ({
     }
     return {
       isPass: false,
-      utilization: 1.15,
+      utilization: 1.05,
       steps: [],
       messages: []
     } as unknown as CalcResult;
@@ -255,7 +267,7 @@ export const SmartFixPanel: React.FC<SmartFixPanelProps> = ({
 
           <div className="flex items-center gap-2.5 ms-auto">
             <span className="px-3 py-1 rounded-xl text-xs font-mono font-black bg-rose-500/20 text-rose-400 border border-rose-500/40">
-              DCR = {(diagnosis.currentDCR || 1.15).toFixed(2)} [FAIL]
+              DCR = {(diagnosis.currentDCR || resolvedResult?.utilization || 1.05).toFixed(2)} [FAIL]
             </span>
             <button
               type="button"
