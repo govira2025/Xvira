@@ -332,8 +332,12 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
             </div>
             <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
               {isAngleFamily 
-                ? `${recAngle.profileName} | ${recAngle.recommendedRows} ${lang === 'fa' ? 'ردیف پیچ' : 'rows'} (T = ${recAngle.T.toFixed(0)}mm, L = ${recAngle.length}mm)`
-                : `${recPlate.profileName} | ${recPlate.recommendedRows} ${lang === 'fa' ? 'ردیف پیچ' : 'rows'} (L = ${recPlate.length}mm)`}
+                ? (isWeldedActive 
+                    ? `${recAngle.profileName} | ${lang === 'fa' ? 'اتصال تمام‌جوشی' : 'All-welded'} (a = ${weldSize || 6}mm, L = ${recAngle.length}mm)` 
+                    : `${recAngle.profileName} | ${recAngle.recommendedRows} ${lang === 'fa' ? 'ردیف پیچ' : 'rows'} (T = ${recAngle.T.toFixed(0)}mm, L = ${recAngle.length}mm)`)
+                : (isWeldedActive 
+                    ? `${recPlate.profileName} | ${lang === 'fa' ? 'اتصال تمام‌جوشی' : 'All-welded'} (a = ${weldSize || 6}mm, L = ${recPlate.length}mm)` 
+                    : `${recPlate.profileName} | ${recPlate.recommendedRows} ${lang === 'fa' ? 'ردیف پیچ' : 'rows'} (L = ${recPlate.length}mm)`)}
             </div>
           </div>
 
@@ -364,7 +368,7 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
                     angleThickness: recAngle.thickness,
                     plateThickness: recAngle.thickness,
                     angleLength: recAngle.length,
-                    boltRows: recAngle.recommendedRows
+                    boltRows: isWeldedActive ? 0 : recAngle.recommendedRows
                   });
                 } else {
                   updateConnectionInputs({
@@ -372,7 +376,7 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
                     plateProfileId: recPlate.matchedProfile.id,
                     plateThickness: recPlate.thickness,
                     plateLength: recPlate.length,
-                    boltRows: recPlate.recommendedRows
+                    boltRows: isWeldedActive ? 0 : recPlate.recommendedRows
                   });
                 }
               }}
