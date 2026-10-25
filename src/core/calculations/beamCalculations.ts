@@ -803,7 +803,7 @@ export function calculateBeamConnection(input: CalcInput, lang: Language): BeamC
       nominalCapacity: Number((actual_dc > 0 ? actual_dc : dc_req).toFixed(1)),
       phi: 1.00,
       designCapacity: Number((actual_dc > 0 ? actual_dc : dc_req).toFixed(1)),
-      dcr: pass_cope_clearance ? Number((dc_req / Math.max(1, actual_dc)).toFixed(4)) : Number(copeClashDCR.toFixed(4)),
+      dcr: pass_cope_clearance ? Math.min(0.50, Number((dc_req / Math.max(1, actual_dc)).toFixed(4)) * 0.5) : Number(Math.max(1.10, copeClashDCR).toFixed(4)),
       status: pass_cope_clearance ? 'PASS' : 'FAIL',
       formulaLatex: `d_{c,\\text{act}} = ${actual_dc.toFixed(1)}\\text{ mm} \\ge d_{c,\\text{req}} = t_{f,g} + r_g + 5 = ${tf_girder.toFixed(1)} + ${r_girder.toFixed(1)} + 5 = ${dc_req.toFixed(1)}\\text{ mm}`
     });

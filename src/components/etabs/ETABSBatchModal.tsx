@@ -116,6 +116,31 @@ export const ETABSBatchModal: React.FC<ETABSBatchModalProps> = ({
     }
   };
 
+  // Load Realistic 8-Connection ETABS Sample Project (تست فوری تیپ‌بندی هوشمند)
+  const handleLoadSampleProject = () => {
+    setIsParsing(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setDesignCompleted(false);
+
+    setTimeout(() => {
+      const demoModel = generateDemoEtabsProject();
+      setBuildingModel(demoModel);
+      setIsParsing(false);
+      setSuccessMsg(
+        isFa
+          ? `مدل نمونه سازه ۵ طبقه ETABS بارگذاری شد: ${demoModel.totalConnectionsCount} اتصال در ${demoModel.detectedTypes.length} تیپ استاندارد (شامل تیر به ستون گیردار و برشی، تیر به تیر، مهاربند و کف‌ستون) با نیروهای پوش واقعی گروه‌بندی شدند.`
+          : `Sample 5-story ETABS building model loaded: ${demoModel.totalConnectionsCount} connections grouped into ${demoModel.detectedTypes.length} typical joints with real envelope loads.`
+      );
+      showToast(
+        isFa
+          ? 'مدل نمونه ETABS با ۸ تیپ اتصال بارگذاری شد. جهت اعمال و طراحی کامل، روی «ورود و طراحی خودکار کل پروژه» کلیک فرمایید.'
+          : 'Sample ETABS project loaded with 8 connection types. Click "Batch Auto-Design All" to import and solve.',
+        'success'
+      );
+    }, 200);
+  };
+
   // Run 1-Click Batch Auto-Design
   const handleBatchDesignAll = () => {
     if (!buildingModel) return;
@@ -360,38 +385,73 @@ export const ETABSBatchModal: React.FC<ETABSBatchModalProps> = ({
           {/* ========================================================================= */}
           {activeTab === 'import' && (
             <div className="space-y-5">
-              {/* Drop Zone */}
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500 dark:hover:border-amber-400 rounded-2xl p-4 sm:p-5 text-center cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-800/40 hover:bg-amber-500/5 group"
-              >
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  className="hidden" 
-                  accept=".json,.xlsx,.xls,.csv"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      handleFileUpload(e.target.files[0]);
-                    }
-                  }}
-                />
-                <div className="flex flex-col items-center justify-center gap-2">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Upload className="w-5 h-5 stroke-[2.2]" />
+              {/* Dual Action: Drag & Drop Upload Zone + Instant Sample Loader Card */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {/* 1. Drag & Drop Upload Zone (2 Cols) */}
+                <div 
+                  onClick={() => fileInputRef.current?.click()}
+                  className="md:col-span-2 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500 dark:hover:border-amber-400 rounded-2xl p-4 sm:p-5 text-center cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-800/40 hover:bg-amber-500/5 group flex flex-col items-center justify-center min-h-[140px]"
+                >
+                  <input 
+                    type="file" 
+                    ref={fileInputRef} 
+                    className="hidden" 
+                    accept=".json,.xlsx,.xls,.csv"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        handleFileUpload(e.target.files[0]);
+                      }
+                    }}
+                  />
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <Upload className="w-5 h-5 stroke-[2.2]" />
+                    </div>
+                    <div>
+                      <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                        {isFa 
+                          ? 'برای بارگذاری فایل اتصالات استخراج‌شده (etabs_joints.json یا اکسل چندکاربرگی) کلیک کنید' 
+                          : 'Upload etabs_joints.json (from Python) or Multi-Sheet ETABS Excel (.xlsx)'}
+                      </span>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                        {isFa 
+                          ? 'خوشه‌بندی هوشمند بر اساس هندسه مقاطع تیر، ستون و براکت‌های پوش لنگر و برش' 
+                          : 'Smart clustering by section geometry and critical load envelopes'}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                </div>
+
+                {/* 2. Instant Sample Model Loader Card (1 Col) */}
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-slate-50 dark:from-amber-950/30 dark:via-slate-850 dark:to-slate-900 border-2 border-amber-500/30 hover:border-amber-500/60 transition-all shadow-xs flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-bold text-xs">
+                        <Building2 className="w-4 h-4" />
+                        <span>{isFa ? 'پروژه نمونه اسکلت فلزی' : 'Sample Steel Building'}</span>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded">
+                        {isFa ? '۸ تیپ اتصال' : '8 Joint Types'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                       {isFa 
-                        ? 'برای بارگذاری فایل اتصالات استخراج‌شده (etabs_joints.json یا اکسل چندکاربرگی) کلیک کنید' 
-                        : 'Upload etabs_joints.json (from Python) or Multi-Sheet ETABS Excel (.xlsx)'}
-                    </span>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                      {isFa 
-                        ? 'خوشه‌بندی هوشمند بر اساس هندسه مقاطع تیر، ستون و براکت‌های پوش لنگر و برش' 
-                        : 'Smart clustering by section geometry and critical load envelopes'}
+                        ? 'ساختمان ۵ طبقه شامل ۸ اتصال تیر به ستون گیردار و برشی، تیر به تیر، مهاربند همگرا و کف‌ستون با پوش بارهای واقعی'
+                        : '5-story building with 8 realistic joints: moment, shear, beam-to-beam, brace gusset & base plate.'}
                     </p>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={handleLoadSampleProject}
+                    disabled={isParsing}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:brightness-105 active:scale-[0.98] text-slate-950 shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <Zap className="w-4 h-4 fill-slate-950 text-slate-950 shrink-0" />
+                    <span className="text-center font-bold">
+                      {isFa ? 'بارگذاری مدل نمونه ETABS (تست فوری تیپ‌بندی)' : 'Load Sample ETABS Model (Instant Grouping Test)'}
+                    </span>
+                  </button>
                 </div>
               </div>
 
