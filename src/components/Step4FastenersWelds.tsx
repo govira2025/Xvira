@@ -223,17 +223,25 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
           ...loadOptions,
           connectionMethod: isWeldedFastening ? 'WELDED' : 'BOLTED'
         });
+        const d_b = Number(currentBeam?.depth || currentBeam?.h || 200);
+        const tf_b = Number(currentBeam?.flangeThickness || currentBeam?.tf || 8.5);
+        const r_b = Number(currentBeam?.rootRadius || currentBeam?.r || 12);
+        const T_b = Math.max(80, d_b - 2 * (tf_b + r_b));
+        const L_min_b = Math.round(Math.max(0.65 * T_b, 100) / 5) * 5;
+        const finalAngleLen = isWeldedFastening ? Math.max(L_min_b, recommended.weldLength || recommended.length) : recommended.length;
+        const finalWeldLen = isWeldedFastening ? finalAngleLen : (recommended.weldLength || 0);
+
         // به‌روزرسانی آنی استیت با مقادیر متناسب با تیر و ستون جدید و بارهای طراحی
         updateConnectionInputs({
           angleProfile: recommended.profileName,
           angleProfileId: recommended.matchedProfile.id,
           angleThickness: recommended.thickness,
           plateThickness: recommended.thickness,
-          angleLength: recommended.length,
+          angleLength: finalAngleLen,
           boltRows: isWeldedFastening ? 0 : recommended.recommendedRows,
           boltCols: isWeldedFastening ? 0 : 1,
-          weldSize: recommended.weldSize,
-          weldLength: recommended.weldLength
+          weldSize: recommended.weldSize || 6,
+          weldLength: finalWeldLen
         });
       } else if (connectionFamily === 'single_plate' || connectionFamily === 'end_plate') {
         const recPlate = getRecommendedPlate(currentBeam, effectiveBoltDia, loads, {
@@ -279,6 +287,13 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
   const boltDiameters = Array.from(new Set(bolts.filter(b => b.standard === activeStandard && b.grade === activeGrade).map(b => b.diameter)));
 
   const isWeldedActive = (inputs.fasteningMethod || fasteningMethod) === 'welded';
+
+  const d_beam_val = Number(currentBeam?.depth || currentBeam?.h || 200);
+  const tf_beam_val = Number(currentBeam?.flangeThickness || currentBeam?.tf || 8.5);
+  const r_beam_val = Number(currentBeam?.rootRadius || currentBeam?.r || 12);
+  const T_beam_val = Math.max(80, d_beam_val - 2 * (tf_beam_val + r_beam_val));
+  const L_min_val = Math.round(Math.max(0.65 * T_beam_val, 100) / 5) * 5;
+  const L_max_val = Math.max(L_min_val, T_beam_val - 10);
 
   const recAngle = getRecommendedAngle(
     currentBeam, 
@@ -999,14 +1014,25 @@ export const Step4FastenersWelds: React.FC<Step4FastenersWeldsProps> = ({
             </div>
 
             <div>
-              <label className={labelClass}>{t('weldLength', lang)} (mm)</label>
+              <label className={labelClass}>
+                {isAngleFamily && isWeldedActive
+                  ? (lang === 'fa' ? 'ارتفاع نبشی / طول خط جوش قائم (L - mm)' : 'Angle Height / Vertical Weld Length (L - mm)')
+                  : `${t('weldLength', lang)} (mm)`}
+              </label>
               <input
                 type="number"
-                min={30}
+                min={isAngleFamily && isWeldedActive ? L_min_val : 30}
                 value={weldLength}
                 onChange={e => setWeldLength(Number(e.target.value))}
                 className={inputClass}
               />
+              {isAngleFamily && isWeldedActive && (
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  {lang === 'fa' 
+                    ? `حدود استاندارد آیین‌نامه AISC Part 10: حداقل ارتفاع مجاز نبشی L_min = ${L_min_val} mm و حداکثر L_max = ${L_max_val} mm می‌باشد.` 
+                    : `AISC Part 10 limits: Min standard angle height L_min = ${L_min_val} mm, Max L_max = ${L_max_val} mm.`}
+                </p>
+              )}
             </div>
 
             {/* Connecting Profile Section */}

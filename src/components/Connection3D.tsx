@@ -493,12 +493,30 @@ function buildCleats(
     return root;
   }
 
-  const diam = input.bolt?.diameter || 20;
-  const spacingY = input.spacingMode === 'manual' && input.boltSpacing ? input.boltSpacing : Math.max(3 * diam, 40);
-  const edgeDist = input.spacingMode === 'manual' && input.edgeDistance ? input.edgeDistance : Math.max(1.5 * diam, 25);
-  const calculatedLength = (Math.max(1, input.boltRows || 2) - 1) * spacingY + 2 * edgeDist;
-  const clearWebDepth = Math.max((input.beamProfile?.h || 300) - 2 * (input.beamProfile?.tf || 10) - 20, 80);
-  const length = Math.min(calculatedLength, clearWebDepth);
+  const isWelded = input.fastenerType === 'welded' || 
+    input.fasteningMethod === 'welded' || 
+    (input as any).connectionMethod === 'welded' ||
+    input.detailing === 'WUF-W' ||
+    input.detailing === 'WFP';
+
+  const d_beam = Math.max(50, input.beamProfile?.h || 300);
+  const tf_beam = Math.max(2, input.beamProfile?.tf || 10);
+  const r_beam = Number(input.beamProfile?.r || 12);
+  const T_beam = Math.max(80, d_beam - 2 * (tf_beam + r_beam));
+  const L_min = Math.round(Math.max(0.65 * T_beam, 100) / 5) * 5;
+  const L_max = Math.max(L_min, T_beam - 10);
+
+  let length: number;
+  if (isWelded) {
+    const userL = Number(input.weldLength || (input as any).angleLength || 0);
+    length = userL >= 60 ? Math.min(L_max, Math.max(L_min, userL)) : L_min;
+  } else {
+    const diam = input.bolt?.diameter || 20;
+    const spacingY = input.spacingMode === 'manual' && input.boltSpacing ? input.boltSpacing : Math.max(3 * diam, 40);
+    const edgeDist = input.spacingMode === 'manual' && input.edgeDistance ? input.edgeDistance : Math.max(1.5 * diam, 25);
+    const calculatedLength = (Math.max(1, input.boltRows || 2) - 1) * spacingY + 2 * edgeDist;
+    length = Math.min(calculatedLength, L_max);
+  }
 
   if (!isDoubleAngle) {
     if (isEndPlate) {
@@ -516,7 +534,10 @@ function buildCleats(
     return root;
   }
 
-  // Double Angle: Left angle (+Z) and Right angle (-Z)
+  // True L-Shape Double Angle: Left angle (+Z) and Right angle (-Z)
+  // Each angle consists of two orthogonal legs:
+  // 1. Web Leg (ab x length x at) flat against the beam web
+  // 2. Column Leg (at x length x ah) flat against the column face
   const leftAngle = new THREE.Group();
   leftAngle.add(createSteelBox(ab, length, at, color, [startX + ab / 2, 0, (beamTw / 2 + at / 2)]));
   leftAngle.add(createSteelBox(at, length, ah, color, [startX + at / 2, 0, (beamTw / 2 + ah / 2)]));
@@ -594,20 +615,65 @@ function buildFasteners(
     }
   }
 
+  const isWelded = input.fastenerType === 'welded' || 
+    input.fasteningMethod === 'welded' || 
+    (input as any).connectionMethod === 'welded' ||
+    input.detailing === 'WUF-W' ||
+    input.detailing === 'WFP';
+
+  const d_beam = Math.max(50, input.beamProfile?.h || 300);
+  const tf_beam = Math.max(2, input.beamProfile?.tf || 10);
+  const r_beam = Number(input.beamProfile?.r || 12);
+  const T_beam = Math.max(80, d_beam - 2 * (tf_beam + r_beam));
+  const L_min = Math.round(Math.max(0.65 * T_beam, 100) / 5) * 5;
+  const L_max = Math.max(L_min, T_beam - 10);
+
   const spacingY = input.spacingMode === 'manual' && input.boltSpacing ? input.boltSpacing : Math.max(3 * diam, 40);
   const edgeDist = input.spacingMode === 'manual' && input.edgeDistance ? input.edgeDistance : Math.max(1.5 * diam, 25);
   const calculatedLength = (Math.max(1, input.boltRows || 2) - 1) * spacingY + 2 * edgeDist;
-  const clearWebDepth = Math.max((input.beamProfile?.h || 300) - 2 * (input.beamProfile?.tf || 10) - 20, 80);
-  const length = Math.min(calculatedLength, clearWebDepth);
 
-  if (input.fasteningMethod === 'welded') {
+  let length: number;
+  if (isWelded) {
+    const userL = Number(input.weldLength || (input as any).angleLength || 0);
+    length = userL >= 60 ? Math.min(L_max, Math.max(L_min, userL)) : L_min;
+  } else {
+    length = Math.min(calculatedLength, L_max);
+  }
+
+  if (isWelded) {
     const wSize = Math.max(3, input.weldSize || 6);
     const weldGroup = new THREE.Group();
-    weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX, 0, beamTw / 2 + ah + wSize / 2]));
-    if (isDoubleAngle || isEndPlate) {
-      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX, 0, -(beamTw / 2 + (isEndPlate ? ab / 2 : ah) + wSize / 2)]));
+
+    if (isDoubleAngle) {
+      // Right Angle (+Z):
+      // 1. Column leg vertical weld along the heel/toe at startX
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + wSize / 2, 0, beamTw / 2 + ah - wSize / 2]));
+      // 2. Web leg vertical weld along toe at startX + ab
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + ab - wSize / 2, 0, beamTw / 2 + at + wSize / 2]));
+      // 3. Web leg top horizontal weld at +length/2
+      weldGroup.add(createSteelBox(Math.max(10, ab - at), wSize, wSize, colors.weld, [startX + at + (ab - at) / 2, length / 2 - wSize / 2, beamTw / 2 + at + wSize / 2]));
+      // 4. Web leg bottom horizontal weld at -length/2
+      weldGroup.add(createSteelBox(Math.max(10, ab - at), wSize, wSize, colors.weld, [startX + at + (ab - at) / 2, -length / 2 + wSize / 2, beamTw / 2 + at + wSize / 2]));
+
+      // Left Angle (-Z):
+      // 1. Column leg vertical weld
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + wSize / 2, 0, -(beamTw / 2 + ah - wSize / 2)]));
+      // 2. Web leg vertical weld
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + ab - wSize / 2, 0, -(beamTw / 2 + at + wSize / 2)]));
+      // 3. Web leg top horizontal weld
+      weldGroup.add(createSteelBox(Math.max(10, ab - at), wSize, wSize, colors.weld, [startX + at + (ab - at) / 2, length / 2 - wSize / 2, -(beamTw / 2 + at + wSize / 2)]));
+      // 4. Web leg bottom horizontal weld
+      weldGroup.add(createSteelBox(Math.max(10, ab - at), wSize, wSize, colors.weld, [startX + at + (ab - at) / 2, -length / 2 + wSize / 2, -(beamTw / 2 + at + wSize / 2)]));
+    } else if (isEndPlate) {
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + at + wSize / 2, 0, beamTw / 2 + wSize / 2]));
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + at + wSize / 2, 0, -(beamTw / 2 + wSize / 2)]));
+    } else {
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + wSize / 2, 0, beamTw / 2 + at + wSize / 2]));
+      weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + ah - wSize / 2, 0, beamTw / 2 + at + wSize / 2]));
+      weldGroup.add(createSteelBox(ah, wSize, wSize, colors.weld, [startX + ah / 2, length / 2 - wSize / 2, beamTw / 2 + at + wSize / 2]));
+      weldGroup.add(createSteelBox(ah, wSize, wSize, colors.weld, [startX + ah / 2, -length / 2 + wSize / 2, beamTw / 2 + at + wSize / 2]));
     }
-    weldGroup.add(createSteelBox(wSize, length, wSize, colors.weld, [startX + ab + wSize / 2, 0, beamTw / 2 + at]));
+
     root.add(weldGroup);
     registerPart(weldGroup, new THREE.Vector3(0.5, 0, 0.5), 50);
     return root;

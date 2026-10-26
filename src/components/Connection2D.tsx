@@ -2113,13 +2113,23 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
   const beamHeight = beamProfile.h * drawScale;
   const beamLength = 400 * drawScale;
   
+  const isWelded = fasteningMethod === 'welded' || input.fastenerType === 'welded' || (input as any).connectionMethod === 'welded';
+  const d_beam = beamProfile.h || 200;
+  const tf_beam = beamProfile.tf || 8.5;
+  const r_beam = beamProfile.r || 12;
+  const T_beam = Math.max(80, d_beam - 2 * (tf_beam + r_beam));
+  const L_min = Math.round(Math.max(0.65 * T_beam, 100) / 5) * 5;
+  const L_max = Math.max(L_min, T_beam - 10);
+
+  const userL = Number(input.weldLength || (input as any).angleLength || weldLength || 0);
   const calculatedLength = (Math.max(1, boltRows) - 1) * s + 2 * Le;
-  const clearWebDepth = beamProfile.h - 2 * beamProfile.tf - 20;
-  const actualLength = Math.min(calculatedLength, clearWebDepth);
+  const actualLength = isWelded 
+    ? (userL >= 60 ? Math.min(L_max, Math.max(L_min, userL)) : L_min)
+    : Math.min(calculatedLength, L_max);
   const angleHeight = actualLength * drawScale;
   
   let actualS = s;
-  if (calculatedLength > actualLength && boltRows > 1) {
+  if (!isWelded && calculatedLength > actualLength && boltRows > 1) {
     actualS = (actualLength - 2 * Math.max(Le, 20)) / (boltRows - 1);
   }
   
@@ -2175,9 +2185,10 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
   const beamFaceX = isBeamToBeam ? (girderWebRightFaceX + 12 * drawScale) : (colX + colWidth);
   const beamY = isBeamToBeam ? tosY : (cy - beamHeight / 2);
   
+  const netBeamWebHeight = isBeamToBeam ? (beamHeight - copeDepthTop - copeDepthBottom) : (beamHeight - 2 * tfDraw);
   const angleY = isBeamToBeam 
-    ? (beamY + copeDepthTop + Math.max(10, (beamHeight - copeDepthTop - angleHeight) / 2))
-    : (cy - angleHeight / 2);
+    ? (beamY + copeDepthTop + Math.max(5, (netBeamWebHeight - angleHeight) / 2))
+    : (beamY + tfDraw + Math.max(5, (netBeamWebHeight - angleHeight) / 2));
 
   const connFaceX = isBeamToBeam ? girderWebRightFaceX : beamFaceX;
   const connPlateWidth = isBeamToBeam ? (angleWidth + (beamFaceX - girderWebRightFaceX)) : angleWidth;
@@ -2711,7 +2722,7 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                 </g>
               ) : (
                 <g id="web-connection-2d">
-                  {/* Angle (Side View on beam web) */}
+                  {/* Angle / Plate (Side View on beam web) */}
                   <rect 
                     x={connFaceX} 
                     y={angleY} 
@@ -2720,6 +2731,18 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                     fill={colors.angle} opacity={0.9} stroke="#1e293b" strokeWidth="2.5" 
                   />
                   <text x={connFaceX + connPlateWidth/2} y={angleY - 10} fill="#1e293b" fontSize="14" textAnchor="middle" fontWeight="bold">{connProfile.name}</text>
+
+                  {/* L-Shape Column Leg Thickness Line (Distinguishes L-Angle from Flat Plate) */}
+                  {isDoubleAngle && (
+                    <line
+                      x1={connFaceX + (connProfile.tw || 10) * drawScale}
+                      y1={angleY}
+                      x2={connFaceX + (connProfile.tw || 10) * drawScale}
+                      y2={angleY + angleHeight}
+                      stroke="#0f172a"
+                      strokeWidth="2.5"
+                    />
+                  )}
 
                   {/* Girder Web Weld when Beam-to-Beam */}
                   {isBeamToBeam && (
@@ -2775,22 +2798,35 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
                     );
                   })}
                   
-                  {/* Welds (if welded) */}
+                  {/* Standard Welds in Welded Mode */}
                   {fasteningMethod === 'welded' && (
-                    <path 
-                      d={`
-                        M ${beamFaceX + angleWidth} ${angleY} 
-                        L ${beamFaceX + angleWidth} ${angleY + angleHeight}
-                        M ${beamFaceX} ${angleY}
-                        L ${beamFaceX + angleWidth} ${angleY}
-                        M ${beamFaceX} ${angleY + angleHeight}
-                        L ${beamFaceX + angleWidth} ${angleY + angleHeight}
-                      `} 
-                      stroke="#ef4444" 
-                      strokeWidth="5" 
-                      strokeLinecap="round"
-                      strokeDasharray="10 6"
-                    />
+                    <g id="standard-angle-welds">
+                      {/* 1. Column Leg Vertical Fillet Weld */}
+                      <line 
+                        x1={connFaceX} 
+                        y1={angleY} 
+                        x2={connFaceX} 
+                        y2={angleY + angleHeight} 
+                        stroke="#ef4444" 
+                        strokeWidth="5" 
+                        strokeLinecap="round"
+                        strokeDasharray="8 4"
+                      />
+                      {/* 2. Beam Web Leg C-Shaped Fillet Weld (Top + Vertical Toe + Bottom) */}
+                      <path 
+                        d={`
+                          M ${connFaceX + (connProfile.tw || 10) * drawScale} ${angleY}
+                          L ${connFaceX + connPlateWidth} ${angleY}
+                          L ${connFaceX + connPlateWidth} ${angleY + angleHeight}
+                          L ${connFaceX + (connProfile.tw || 10) * drawScale} ${angleY + angleHeight}
+                        `} 
+                        stroke="#ef4444" 
+                        strokeWidth="5" 
+                        strokeLinecap="round"
+                        strokeDasharray="8 4"
+                        fill="none"
+                      />
+                    </g>
                   )}
                 </g>
               )}
@@ -2806,7 +2842,7 @@ export default function Connection2D({ input, colors, lang, result }: Props) {
               <line x1={beamFaceX - 30} y1={angleY} x2={beamFaceX - 30} y2={angleY + angleHeight} stroke="#475569" strokeWidth="1.5" />
               <line x1={beamFaceX - 40} y1={angleY} x2={beamFaceX - 20} y2={angleY} stroke="#475569" strokeWidth="1.5" />
               <line x1={beamFaceX - 40} y1={angleY + angleHeight} x2={beamFaceX - 20} y2={angleY + angleHeight} stroke="#475569" strokeWidth="1.5" />
-              <text x={beamFaceX - 45} y={angleY + angleHeight/2} fill="#475569" fontSize="14" textAnchor="end" dominantBaseline="middle">L = {connProfile.h} mm</text>
+              <text x={beamFaceX - 45} y={angleY + angleHeight/2} fill="#475569" fontSize="14" textAnchor="end" dominantBaseline="middle">L = {actualLength} mm</text>
 
               {/* Bolt dimensions if bolted */}
               {fasteningMethod === 'bolted' && bolt && (

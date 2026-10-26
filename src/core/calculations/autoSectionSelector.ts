@@ -351,8 +351,15 @@ export function getPreEngineeredConnection(
     }
   } else {
     // اتصال تمام‌جوشی (WELDED) - فاقد پیچ!
+    // طبق AISC Manual Part 10:
+    // T_beam = d_beam - 2 * (tf_beam + r_beam)
+    // L_min = roundTo5(max(0.65 * T_beam, 100))
+    // L_max = T_beam - 10
     const a_min = getAiscMinWeldLegSize(Math.min(tw_beam, 10));
-    const targetWeldLen = Math.min(L_max, Math.max(80, Math.round(d_beam * 0.65 / 10) * 10));
+    const T_beam = Math.max(80, d_beam - 2 * (tf_beam + r_beam));
+    const L_min_welded = Math.round(Math.max(0.65 * T_beam, 100) / 5) * 5;
+    const L_max_welded = Math.max(L_min_welded, T_beam - 10);
+    const targetWeldLen = Math.min(L_max_welded, L_min_welded);
 
     for (const p of candidateProfiles) {
       const a_max = Math.min(16, Math.max(a_min, Math.floor(p.tw - 1.5)));
@@ -412,9 +419,12 @@ export function getPreEngineeredConnection(
       return p.tw >= 6 && p.h >= 65;
     });
     const fallbackProfile = suitableAngles[0] || candidateProfiles[0] || angleProfiles[2];
-    const fallbackRows = Math.min(maxRowsInT, Math.max(2, Math.ceil(Ru / (method === 'WELDED' ? 120 : 90))));
+    const T_beam_fb = Math.max(80, d_beam - 2 * (tf_beam + r_beam));
+    const L_min_welded_fb = Math.round(Math.max(0.65 * T_beam_fb, 100) / 5) * 5;
+    const L_max_welded_fb = Math.max(L_min_welded_fb, T_beam_fb - 10);
+    const fallbackRows = Math.max(2, Math.min(6, Math.floor(L_max / pitch)));
     const finalLength = method === 'WELDED' 
-      ? Math.min(L_max, Math.max(80, Math.round(d_beam * 0.65)))
+      ? Math.min(L_max_welded_fb, L_min_welded_fb)
       : (fallbackRows - 1) * pitch + 2 * edge;
     const fallbackWeldSize = Math.max(4, Math.min(10, Math.floor(fallbackProfile.tw - 1.5)));
 

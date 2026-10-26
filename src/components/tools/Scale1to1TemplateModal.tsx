@@ -34,6 +34,9 @@ export interface PrintablePart {
   boltDiameter: number; // mm
   holeDiameter: number; // mm (bolt dia + clearance)
   holes: Array<{ x: number; y: number; dia: number; label?: string }>;
+  isWelded?: boolean;
+  weldSize?: number;
+  bendLineX?: number;
   polygonPoints?: Array<{ x: number; y: number }>;
   centerlines?: Array<{ x1: number; y1: number; x2: number; y2: number; type: 'x' | 'y' }>;
   dimensions: Array<{
@@ -331,6 +334,13 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
         });
       } else {
         // Flange Plates (Top/Bottom)
+        const isMomentWelded = inp.fastenerType === 'welded' ||
+          inp.fasteningMethod === 'welded' ||
+          (inp as any).connectionMethod === 'welded' ||
+          inp.detailing === 'WUF-W' ||
+          inp.detailing === 'WFP' ||
+          (inp as any).spliceType === 'CJP';
+
         const fpW = Math.max(100, Number(inp.flangePlateWidth) || 180);
         const fpL = Math.max(200, Number(inp.flangePlateLength) || 380);
         const fpT = Math.max(8, Number(inp.flangePlateThickness) || 16);
@@ -341,26 +351,35 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
         const pitch = 75;
         const edge = 45;
         const numRows = 4;
+        const awFlange = Number((inp as any).flangeWeldSize || inp.weldSize || 8);
 
         const holes: PrintablePart['holes'] = [];
-        for (let r = 0; r < numRows; r++) {
-          const y = edge + r * pitch;
-          holes.push({ x: cx - gage / 2, y, dia: holeDia, label: `B${r * 2 + 1}` });
-          holes.push({ x: cx + gage / 2, y, dia: holeDia, label: `B${r * 2 + 2}` });
+        if (!isMomentWelded) {
+          for (let r = 0; r < numRows; r++) {
+            const y = edge + r * pitch;
+            holes.push({ x: cx - gage / 2, y, dia: holeDia, label: `B${r * 2 + 1}` });
+            holes.push({ x: cx + gage / 2, y, dia: holeDia, label: `B${r * 2 + 2}` });
+          }
         }
 
         parts.push({
           id: 'flange-plate-top',
-          name: `Top Flange Moment Plate (${fpW}×${fpL}×${fpT} mm)`,
-          nameFa: `ورق روسری بال تیر (${fpW}×${fpL}×${fpT} میلیمتر)`,
+          name: isMomentWelded 
+            ? `Welded Flange Moment Plate (${fpW}×${fpL}×${fpT} mm)` 
+            : `Top Flange Moment Plate (${fpW}×${fpL}×${fpT} mm)`,
+          nameFa: isMomentWelded 
+            ? `ورق روسری بال تمام‌جوشی (${fpW}×${fpL}×${fpT} میلیمتر)` 
+            : `ورق روسری بال تیر (${fpW}×${fpL}×${fpT} میلیمتر)`,
           category: 'flange_plate',
           width: fpW,
           height: fpL,
           thickness: fpT,
           material: mat,
-          boltDiameter: da,
-          holeDiameter: holeDia,
+          boltDiameter: isMomentWelded ? 0 : da,
+          holeDiameter: isMomentWelded ? 0 : holeDia,
           holes,
+          isWelded: isMomentWelded,
+          weldSize: awFlange,
           centerlines: [{ x1: cx, y1: 0, x2: cx, y2: fpL, type: 'y' }],
           dimensions: [
             { x1: 0, y1: fpL, x2: fpW, y2: fpL, value: fpW, label: `${fpW} mm`, offset: 25, orient: 'h' },
@@ -371,11 +390,29 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
       }
     } else {
       // 4. SHEAR CONNECTIONS (Double Angle, Shear Tab, Flexible End Plate)
+      const isWeldedShear = inp.fastenerType === 'welded' ||
+        inp.fasteningMethod === 'welded' ||
+        (inp as any).connectionMethod === 'welded' ||
+        inp.detailing === 'WUF-W' ||
+        inp.detailing === 'WFP' ||
+        (inp as any).spliceType === 'CJP';
+
       const rows = Math.max(1, Number(inp.boltRows) || 3);
       const cols = Math.max(1, Number(inp.boltCols) || 1);
       const pitch = Number(inp.boltSpacing) || 70;
       const edge = Number(inp.edgeDistance) || 40;
-      const H = 2 * edge + (rows - 1) * pitch;
+
+      // Smart AISC calculation for angle length in welded mode (never 60 mm)
+      const d_beam = Number(inp.beamProfile?.h || 200);
+      const tf_beam = Number(inp.beamProfile?.tf || 8.5);
+      const r_beam = Number(inp.beamProfile?.r || 12);
+      const T_beam = Math.max(80, d_beam - 2 * (tf_beam + r_beam));
+      const L_min = Math.round(Math.max(0.65 * T_beam, 100) / 5) * 5;
+      const L_max = Math.max(L_min, T_beam - 10);
+      const userL = Number(inp.weldLength || (inp as any).angleLength || 0);
+      const H_welded = userL >= 60 ? Math.min(L_max, Math.max(L_min, userL)) : L_min;
+      const H = isWeldedShear ? H_welded : (2 * edge + (rows - 1) * pitch);
+
       const da = Number(inp.bolt?.diameter) || 20;
       const holeDia = da + 2;
 
@@ -383,68 +420,110 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
         const leg1 = Number(inp.angleProfile?.b) || 100;
         const leg2 = Number(inp.angleProfile?.h) || 100;
         const t = Number(inp.angleProfile?.tw || inp.angleProfile?.tf) || 10;
-        const holeEdge = 45;
+        const aw = Number(inp.weldSize || (inp as any).weldLegSize || (inp as any).weldSizeWeb || 6);
 
-        const holes: PrintablePart['holes'] = [];
-        for (let r = 0; r < rows; r++) {
-          holes.push({
-            x: holeEdge,
-            y: edge + r * pitch,
-            dia: holeDia,
-            label: `H${r + 1}`
+        if (isWeldedShear) {
+          parts.push({
+            id: 'shear-angle-web-leg',
+            name: `Welded Clip Angle Web Leg (L ${leg1}×${leg2}×${t} × L=${H} mm)`,
+            nameFa: `شابلون نبشی برشگیر جوشی (L ${leg1}×${leg2}×${t} طول ${H} میلیمتر)`,
+            category: 'angle',
+            width: leg1,
+            height: H,
+            thickness: t,
+            material: mat,
+            boltDiameter: 0,
+            holeDiameter: 0,
+            holes: [],
+            isWelded: true,
+            weldSize: aw,
+            bendLineX: t,
+            centerlines: [
+              { x1: t, y1: 0, x2: t, y2: H, type: 'y' }
+            ],
+            dimensions: [
+              { x1: 0, y1: H, x2: leg1, y2: H, value: leg1, label: `Leg = ${leg1} mm`, offset: 20, orient: 'h' },
+              { x1: leg1, y1: 0, x2: leg1, y2: H, value: H, label: `L = ${H} mm`, offset: 20, orient: 'v' },
+              { x1: 0, y1: 0, x2: t, y2: 0, value: t, label: `t = ${t} mm`, offset: -15, orient: 'h' }
+            ],
+            parentConnectionMark: mark
+          });
+        } else {
+          const holeEdge = 45;
+          const holes: PrintablePart['holes'] = [];
+          for (let r = 0; r < rows; r++) {
+            holes.push({
+              x: holeEdge,
+              y: edge + r * pitch,
+              dia: holeDia,
+              label: `H${r + 1}`
+            });
+          }
+
+          parts.push({
+            id: 'shear-angle-web-leg',
+            name: `Clip Angle Web Leg (L ${leg1}×${leg2}×${t} × L=${H} mm)`,
+            nameFa: `ساق متصل به جان نبشی برشگیر (L ${leg1}×${leg2}×${t} طول ${H} میلیمتر)`,
+            category: 'angle',
+            width: leg1,
+            height: H,
+            thickness: t,
+            material: mat,
+            boltDiameter: da,
+            holeDiameter: holeDia,
+            holes,
+            isWelded: false,
+            bendLineX: t,
+            centerlines: [
+              { x1: t, y1: 0, x2: t, y2: H, type: 'y' }
+            ],
+            dimensions: [
+              { x1: 0, y1: H, x2: leg1, y2: H, value: leg1, label: `Leg = ${leg1} mm`, offset: 20, orient: 'h' },
+              { x1: leg1, y1: 0, x2: leg1, y2: H, value: H, label: `L = ${H} mm`, offset: 20, orient: 'v' },
+              { x1: holeEdge, y1: edge, x2: holeEdge, y2: edge + (rows - 1) * pitch, value: (rows - 1) * pitch, label: `Pitch = ${(rows - 1) * pitch}`, offset: -15, orient: 'v' }
+            ],
+            parentConnectionMark: mark
           });
         }
-
-        parts.push({
-          id: 'shear-angle-web-leg',
-          name: `Clip Angle Web Leg (L ${leg1}×${leg2}×${t} × L=${H} mm)`,
-          nameFa: `ساق متصل به جان نبشی برشگیر (L ${leg1}×${leg2}×${t} طول ${H} میلیمتر)`,
-          category: 'angle',
-          width: leg1,
-          height: H,
-          thickness: t,
-          material: mat,
-          boltDiameter: da,
-          holeDiameter: holeDia,
-          holes,
-          dimensions: [
-            { x1: 0, y1: H, x2: leg1, y2: H, value: leg1, label: `Leg = ${leg1} mm`, offset: 20, orient: 'h' },
-            { x1: leg1, y1: 0, x2: leg1, y2: H, value: H, label: `L = ${H} mm`, offset: 20, orient: 'v' },
-            { x1: holeEdge, y1: edge, x2: holeEdge, y2: edge + (rows - 1) * pitch, value: (rows - 1) * pitch, label: `Pitch = ${(rows - 1) * pitch}`, offset: -15, orient: 'v' }
-          ],
-          parentConnectionMark: mark
-        });
       } else {
         // Single Shear Tab / Fin Plate
         const B = Math.max(90, Number(inp.plateProfile?.b) || 110);
         const tp = Math.max(6, Number(inp.plateProfile?.tw || inp.plateProfile?.tf) || 10);
         const holeEdge = 50;
+        const awPlate = Number(inp.weldSize || 6);
 
         const holes: PrintablePart['holes'] = [];
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            holes.push({
-              x: holeEdge + c * 60,
-              y: edge + r * pitch,
-              dia: holeDia,
-              label: `H${r * cols + c + 1}`
-            });
+        if (!isWeldedShear) {
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              holes.push({
+                x: holeEdge + c * 60,
+                y: edge + r * pitch,
+                dia: holeDia,
+                label: `H${r * cols + c + 1}`
+              });
+            }
           }
         }
 
         parts.push({
           id: 'shear-fin-plate',
-          name: `Single Shear Fin Plate (${B}×${H}×${tp} mm)`,
-          nameFa: `ورق تک‌گیردار برشی جان (${B}×${H}×${tp} میلیمتر)`,
+          name: isWeldedShear ? `Welded Shear Fin Plate (${B}×${H}×${tp} mm)` : `Single Shear Fin Plate (${B}×${H}×${tp} mm)`,
+          nameFa: isWeldedShear ? `ورق برشی جان تمام‌جوشی (${B}×${H}×${tp} میلیمتر)` : `ورق تک‌گیردار برشی جان (${B}×${H}×${tp} میلیمتر)`,
           category: 'web_plate',
           width: B,
           height: H,
           thickness: tp,
           material: mat,
-          boltDiameter: da,
-          holeDiameter: holeDia,
+          boltDiameter: isWeldedShear ? 0 : da,
+          holeDiameter: isWeldedShear ? 0 : holeDia,
           holes,
-          dimensions: [
+          isWelded: isWeldedShear,
+          weldSize: awPlate,
+          dimensions: isWeldedShear ? [
+            { x1: 0, y1: H, x2: B, y2: H, value: B, label: `W = ${B} mm`, offset: 20, orient: 'h' },
+            { x1: B, y1: 0, x2: B, y2: H, value: H, label: `H = ${H} mm`, offset: 20, orient: 'v' }
+          ] : [
             { x1: 0, y1: H, x2: B, y2: H, value: B, label: `W = ${B} mm`, offset: 20, orient: 'h' },
             { x1: B, y1: 0, x2: B, y2: H, value: H, label: `H = ${H} mm`, offset: 20, orient: 'v' },
             { x1: holeEdge, y1: edge, x2: holeEdge, y2: edge + (rows - 1) * pitch, value: (rows - 1) * pitch, label: `Pitch = ${(rows - 1) * pitch}`, offset: -15, orient: 'v' }
@@ -568,16 +647,22 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  {lang === 'fa' ? 'شابلون سوراخ‌کاری و برش در مقیاس واقعی ۱:۱' : 'Scale 1:1 Drilling & Cutting Template'}
+                  {currentPart?.isWelded
+                    ? (lang === 'fa' ? 'شابلون ۱:۱ برش کارگاهی و خط‌کشی جوش (Welded Cutting Template)' : 'Scale 1:1 Welded Cutting & Layout Template')
+                    : (lang === 'fa' ? 'شابلون سوراخ‌کاری و برش در مقیاس واقعی ۱:۱' : 'Scale 1:1 Drilling & Cutting Template')}
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800">
                   TRUE SCALE 1:1
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {lang === 'fa' 
-                  ? 'شابلون کاغذی دقیق کارگاهی با سنبه‌زنی متقاطع سوراخ‌ها و خط‌کش کالیبراسیون ۵۰ میلی‌متر' 
-                  : 'Vector fabrication template with hole center crosshairs and 50mm physical verification scale bar'}
+                {currentPart?.isWelded
+                  ? (lang === 'fa'
+                      ? 'شابلون کاغذی دقیق کارگاهی با ابعاد واقعی، خط ضخامت بال، نوار خط‌کشی جوش گوشه و خط‌کش ۵۰ میلی‌متر'
+                      : 'Vector fabrication template with true cut dimensions, flange thickness line, weld layout strip and 50mm physical verification scale bar')
+                  : (lang === 'fa' 
+                      ? 'شابلون کاغذی دقیق کارگاهی با سنبه‌زنی متقاطع سوراخ‌ها و خط‌کش کالیبراسیون ۵۰ میلی‌متر' 
+                      : 'Vector fabrication template with hole center crosshairs and 50mm physical verification scale bar')}
               </p>
             </div>
           </div>
@@ -910,6 +995,9 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
                     <pattern id="grid-pattern-50mm" width="50" height="50" patternUnits="userSpaceOnUse">
                       <rect width="50" height="50" fill="none" stroke="#f1f5f9" strokeWidth="0.5" />
                     </pattern>
+                    <pattern id="weld-hatch-pattern" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                      <line x1="0" y1="0" x2="0" y2="6" stroke="#f59e0b" strokeWidth="1.2" />
+                    </pattern>
                   </defs>
 
                   {/* Faint 50mm engineering background grid for workshop visual alignment */}
@@ -988,8 +1076,83 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
                         />
                       ))}
 
-                      {/* 3. Bolt Holes & Punching Crosshairs (+) */}
-                      {currentPart.holes.map((hole, i) => {
+                      {/* 2b. Bend Line / Column leg thickness for angle */}
+                      {currentPart.bendLineX && (
+                        <g id="angle-bend-line">
+                          <line
+                            x1={currentPart.bendLineX}
+                            y1={0}
+                            x2={currentPart.bendLineX}
+                            y2={currentPart.height}
+                            stroke="#64748b"
+                            strokeWidth="0.8"
+                            strokeDasharray="4 2"
+                          />
+                          <text
+                            x={currentPart.bendLineX / 2}
+                            y={currentPart.height / 2}
+                            fill="#64748b"
+                            fontSize="3"
+                            fontFamily="monospace"
+                            fontWeight="bold"
+                            textAnchor="middle"
+                            transform={`rotate(-90, ${currentPart.bendLineX / 2}, ${currentPart.height / 2})`}
+                          >
+                            {`t = ${currentPart.thickness} mm`}
+                          </text>
+                        </g>
+                      )}
+
+                      {/* 2c. Welded Zone Hatching & Annotation (When isWelded) */}
+                      {currentPart.isWelded && currentPart.weldSize && currentPart.weldSize > 0 && (
+                        <g id="weld-zone-strip">
+                          {/* Longitudinal weld strip along outer edge */}
+                          <rect
+                            x={Math.max(0, currentPart.width - currentPart.weldSize)}
+                            y={0}
+                            width={currentPart.weldSize}
+                            height={currentPart.height}
+                            fill="url(#weld-hatch-pattern)"
+                            stroke="#d97706"
+                            strokeWidth="0.5"
+                          />
+                          {/* Transverse top & bottom returns (C-weld) */}
+                          <rect
+                            x={currentPart.bendLineX || 0}
+                            y={0}
+                            width={Math.max(0, currentPart.width - (currentPart.bendLineX || 0))}
+                            height={currentPart.weldSize}
+                            fill="url(#weld-hatch-pattern)"
+                            stroke="#d97706"
+                            strokeWidth="0.5"
+                          />
+                          <rect
+                            x={currentPart.bendLineX || 0}
+                            y={Math.max(0, currentPart.height - currentPart.weldSize)}
+                            width={Math.max(0, currentPart.width - (currentPart.bendLineX || 0))}
+                            height={currentPart.weldSize}
+                            fill="url(#weld-hatch-pattern)"
+                            stroke="#d97706"
+                            strokeWidth="0.5"
+                          />
+                          {/* Weld Callout Annotation */}
+                          <text
+                            x={currentPart.width - currentPart.weldSize - 3}
+                            y={currentPart.height / 2}
+                            fill="#b45309"
+                            fontSize="3.4"
+                            fontFamily="sans-serif"
+                            fontWeight="bold"
+                            textAnchor="end"
+                            dominantBaseline="middle"
+                          >
+                            {`جوش گوشه a = ${currentPart.weldSize} mm`}
+                          </text>
+                        </g>
+                      )}
+
+                      {/* 3. Bolt Holes & Punching Crosshairs (+) - ONLY for bolted parts */}
+                      {!currentPart.isWelded && currentPart.holes.map((hole, i) => {
                         const r = hole.dia / 2;
                         const crossArm = Math.max(8, r + 4);
 
@@ -1179,7 +1342,9 @@ export const Scale1to1TemplateModal: React.FC<Scale1to1TemplateModalProps> = ({
                       </text>
 
                       <text x="3" y="15.5" fontSize="2.4" fontFamily="sans-serif" fill="#475569">
-                        JOINT: {currentPart?.parentConnectionMark} | HOLES: {currentPart?.holes.length || 0}× Ø{currentPart?.holeDiameter || 0}mm
+                        {currentPart?.isWelded
+                          ? `JOINT: ${currentPart?.parentConnectionMark} | WELDED (No Holes) • Fillet a = ${currentPart?.weldSize || 6}mm`
+                          : `JOINT: ${currentPart?.parentConnectionMark} | HOLES: ${currentPart?.holes.length || 0}× Ø${currentPart?.holeDiameter || 0}mm`}
                       </text>
                       <text x="61" y="15.5" fontSize="2.2" fontFamily="monospace" fill="#64748b">
                         {new Date().toLocaleDateString('en-GB')}
