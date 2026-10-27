@@ -2121,12 +2121,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                   }`}>
                     <UnitSelectorField
                       label={t('shearDemandVu', lang)}
-                      value={Number(fromCanonicalForce(shearForce, forceUnit).toFixed(2))}
-                      selectedUnit={forceUnit}
-                      onValueChange={(val) => {
-                        const canonical = toCanonicalForce(val, forceUnit);
+                      canonicalValue={shearForce}
+                      onCanonicalChange={(canonical) => {
                         setShearForce(Number(canonical.toFixed(2)));
                       }}
+                      selectedUnit={forceUnit}
                       onUnitChange={(unit) => setForceUnit(unit as ForceUnit)}
                       type="force"
                       lang={lang}
@@ -2136,13 +2135,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                         {lang === 'fa' ? 'نیروی برشی نباید منفی باشد (مقدار ≥ 0)' : 'Shear force cannot be negative'}
                       </span>
                     ) : (
-                      <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
                         <span>{t('verticalShearSub', lang)}</span>
-                        {forceUnit !== 'kN' && (
-                          <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                            ≈ {shearForce} kN
-                          </span>
-                        )}
+                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                          {forceUnit === 'kN' ? `${Number(shearForce.toFixed(2))} kN` : `≈ ${Number(shearForce.toFixed(2))} kN`}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -2152,12 +2149,12 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                     !isShear && momentForce < 0 ? 'border-rose-400 dark:border-rose-600 bg-rose-50/20' : 'border-slate-200 dark:border-slate-700'
                   }`}>
                     {isShear ? (
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
                             {t('momentDemandMu', lang)}
                           </label>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-300 dark:border-slate-700">
                             {lang === 'fa' ? 'غیرفعال (Mu = 0)' : 'Locked (Mu = 0)'}
                           </span>
                         </div>
@@ -2165,11 +2162,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                           type="text"
                           disabled
                           value="0 kN·m"
-                          className="w-full text-base font-bold p-2.5 bg-slate-150 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-400 cursor-not-allowed"
+                          className="w-full h-11 px-3 text-lg font-mono font-bold text-left dir-ltr bg-slate-100 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-400 cursor-not-allowed shadow-2xs"
                         />
-                        <span className="text-[10px] text-slate-500 mt-1 block">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                           {lang === 'fa' ? 'در اتصال مفصلی/برشی، لنگر خمشی صفر است.' : 'In shear/simple connections, moment is 0.'}
-                        </span>
+                        </div>
                       </div>
                     ) : (
                       <>
@@ -2177,12 +2174,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                           label={connectionCategory === 'base_plate' 
                             ? (lang === 'fa' ? 'لنگر خمشی محور قوی Mux' : 'Major Moment Mux') 
                             : t('momentDemandMu', lang)}
-                          value={Number(fromCanonicalMoment(momentForce, momentUnit).toFixed(2))}
-                          selectedUnit={momentUnit}
-                          onValueChange={(val) => {
-                            const canonical = toCanonicalMoment(val, momentUnit);
+                          canonicalValue={momentForce}
+                          onCanonicalChange={(canonical) => {
                             setMomentForce(Number(canonical.toFixed(2)));
                           }}
+                          selectedUnit={momentUnit}
                           onUnitChange={(unit) => setMomentUnit(unit as MomentUnit)}
                           type="moment"
                           lang={lang}
@@ -2192,13 +2188,11 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                             {lang === 'fa' ? 'لنگر خمشی نباید منفی باشد' : 'Moment cannot be negative'}
                           </span>
                         ) : (
-                          <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
                             <span>{t('momentAtColFace', lang)}</span>
-                            {momentUnit !== 'kNm' && (
-                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                                ≈ {momentForce} kN·m
-                              </span>
-                            )}
+                            <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                              {momentUnit === 'kNm' ? `${Number(momentForce.toFixed(2))} kN·m` : `≈ ${Number(momentForce.toFixed(2))} kN·m`}
+                            </span>
                           </div>
                         )}
                       </>
@@ -2211,17 +2205,17 @@ export const ModernInputStudio: React.FC<ModernInputStudioProps> = ({ onRunActio
                       label={connectionCategory === 'base_plate'
                         ? (lang === 'fa' ? 'نیروی محوری طراحی Pu (+ فشار / - کشش)' : 'Axial Demand Pu (+Comp / -Tension)')
                         : t('axialDemandPu', lang)}
-                      value={Number(fromCanonicalForce(axialForce, axialUnit).toFixed(2))}
-                      selectedUnit={axialUnit}
-                      onValueChange={(val) => {
-                        const canonical = toCanonicalForce(val, axialUnit);
+                      canonicalValue={axialForce}
+                      onCanonicalChange={(canonical) => {
                         setAxialForce(Number(canonical.toFixed(2)));
                       }}
+                      selectedUnit={axialUnit}
                       onUnitChange={(unit) => setAxialUnit(unit as ForceUnit)}
                       type="force"
                       lang={lang}
+                      allowNegative={true}
                     />
-                    <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
                       <span>
                         {connectionCategory === 'base_plate'
                           ? (lang === 'fa' ? 'بار فشاری یا آپلیفت وارده از ستون' : 'Axial column load or uplift')

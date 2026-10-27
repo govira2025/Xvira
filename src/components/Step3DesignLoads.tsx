@@ -144,25 +144,22 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
               <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
                 <UnitSelectorField
                   label={isFa ? 'نیروی کششی مهاربند Tu' : 'Brace Tension Demand Tu'}
-                  value={Number(fromCanonicalForce(braceAxialTension, forceUnit).toFixed(2))}
-                  selectedUnit={forceUnit}
-                  onValueChange={(val) => {
+                  canonicalValue={braceAxialTension}
+                  onCanonicalChange={(val) => {
                     if (setBraceAxialTension) {
-                      const canonical = toCanonicalForce(val, forceUnit);
-                      setBraceAxialTension(Number(canonical.toFixed(2)));
+                      setBraceAxialTension(Number(val.toFixed(2)));
                     }
                   }}
+                  selectedUnit={forceUnit}
                   onUnitChange={(unit) => setForceUnit(unit as ForceUnit)}
                   type="force"
                   lang={lang}
                 />
-                <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
-                  <span>{isFa ? 'بار کششی حدی مهاربند (کنترل سطح مقطع خالص و گسیختگی قالبی)' : 'Ultimate tension demand (net area & block shear)'}</span>
-                  {forceUnit !== 'kN' && (
-                    <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                      ≈ {braceAxialTension} kN
-                    </span>
-                  )}
+                <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <span>{isFa ? 'بار کششی حدی مهاربند' : 'Ultimate tension demand'}</span>
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                    {forceUnit === 'kN' ? `${Number(braceAxialTension.toFixed(2))} kN` : `≈ ${Number(braceAxialTension.toFixed(2))} kN`}
+                  </span>
                 </div>
               </div>
 
@@ -170,39 +167,40 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
               <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
                 <UnitSelectorField
                   label={isFa ? 'نیروی فشاری مهاربند Cu' : 'Brace Compression Demand Cu'}
-                  value={Number(fromCanonicalForce(braceAxialCompression, forceUnit).toFixed(2))}
-                  selectedUnit={forceUnit}
-                  onValueChange={(val) => {
+                  canonicalValue={braceAxialCompression}
+                  onCanonicalChange={(val) => {
                     if (setBraceAxialCompression) {
-                      const canonical = toCanonicalForce(val, forceUnit);
-                      setBraceAxialCompression(Number(canonical.toFixed(2)));
+                      setBraceAxialCompression(Number(val.toFixed(2)));
                     }
                   }}
+                  selectedUnit={forceUnit}
                   onUnitChange={(unit) => setForceUnit(unit as ForceUnit)}
                   type="force"
                   lang={lang}
                 />
-                <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
-                  <span>{isFa ? 'بار فشاری حدی مهاربند (کنترل کمانش صفحه گاست‌پلیت به روش تورنتون)' : 'Ultimate compression demand (Thornton buckling check)'}</span>
-                  {forceUnit !== 'kN' && (
-                    <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                      ≈ {braceAxialCompression} kN
-                    </span>
-                  )}
+                <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <span>{isFa ? 'بار فشاری حدی مهاربند' : 'Ultimate compression demand'}</span>
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                    {forceUnit === 'kN' ? `${Number(braceAxialCompression.toFixed(2))} kN` : `≈ ${Number(braceAxialCompression.toFixed(2))} kN`}
+                  </span>
                 </div>
               </div>
 
               {/* Brace Inclination Angle */}
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
                   {isFa ? 'زاویه شیب نسبت به افق θ' : 'Brace Inclination Angle θ'}
                 </label>
-                <div className="relative mt-2">
+                <div className="relative w-full">
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={braceAngle}
-                    onChange={(e) => setBraceAngle && setBraceAngle(Number(e.target.value))}
-                    className="w-full text-base font-bold p-2.5 pe-10 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      if (setBraceAngle) setBraceAngle(isNaN(v) ? 0 : v);
+                    }}
+                    className="w-full h-11 px-3 pe-12 text-lg font-mono font-bold text-left dir-ltr bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs"
                   />
                   <span className="absolute end-3 top-3 text-xs font-bold text-slate-400">deg</span>
                 </div>
@@ -235,12 +233,11 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
             }`}>
               <UnitSelectorField
                 label={t('shearDemandVu', lang)}
-                value={Number(fromCanonicalForce(shearForce, forceUnit).toFixed(2))}
-                selectedUnit={forceUnit}
-                onValueChange={(val) => {
-                  const canonical = toCanonicalForce(val, forceUnit);
+                canonicalValue={shearForce}
+                onCanonicalChange={(canonical) => {
                   setShearForce(Number(canonical.toFixed(2)));
                 }}
+                selectedUnit={forceUnit}
                 onUnitChange={(unit) => setForceUnit(unit as ForceUnit)}
                 type="force"
                 lang={lang}
@@ -250,13 +247,11 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
                   {isFa ? 'نیروی برشی نباید منفی باشد (مقدار ≥ 0)' : 'Shear force cannot be negative'}
                 </span>
               ) : (
-                <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
                   <span>{t('verticalShearSub', lang)}</span>
-                  {forceUnit !== 'kN' && (
-                    <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                      ≈ {shearForce} kN
-                    </span>
-                  )}
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                    {forceUnit === 'kN' ? `${Number(shearForce.toFixed(2))} kN` : `≈ ${Number(shearForce.toFixed(2))} kN`}
+                  </span>
                 </div>
               )}
             </div>
@@ -266,24 +261,26 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
               !isShear && momentForce < 0 ? 'border-rose-400 dark:border-rose-600 bg-rose-50/20' : 'border-slate-200 dark:border-slate-700'
             }`}>
               {isShear ? (
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
                       {t('momentDemandMu', lang)}
                     </label>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-300 dark:border-slate-700">
                       {isFa ? 'غیرفعال (Mu = 0)' : 'Locked (Mu = 0)'}
                     </span>
                   </div>
+                  {/* Row 1: Full-Width Disabled Input */}
                   <input
                     type="text"
                     disabled
                     value="0 kN·m"
-                    className="w-full text-base font-bold p-2.5 bg-slate-150 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-400 cursor-not-allowed"
+                    className="w-full h-11 px-3 text-lg font-mono font-bold text-left dir-ltr bg-slate-100 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-400 cursor-not-allowed shadow-2xs"
                   />
-                  <span className="text-[10px] text-slate-500 mt-1 block">
+                  {/* Row 2: Disabled Description / Unit Indicator */}
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                     {isFa ? 'در اتصال مفصلی/برشی، لنگر خمشی صفر (غیرفعال) است.' : 'In shear/simple connections, bending moment is 0 (disabled).'}
-                  </span>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -291,12 +288,11 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
                     label={connectionCategory === 'base_plate' 
                       ? (isFa ? 'لنگر خمشی محور قوی Mux' : 'Major Moment Mux') 
                       : t('momentDemandMu', lang)}
-                    value={Number(fromCanonicalMoment(momentForce, momentUnit).toFixed(2))}
-                    selectedUnit={momentUnit}
-                    onValueChange={(val) => {
-                      const canonical = toCanonicalMoment(val, momentUnit);
+                    canonicalValue={momentForce}
+                    onCanonicalChange={(canonical) => {
                       setMomentForce(Number(canonical.toFixed(2)));
                     }}
+                    selectedUnit={momentUnit}
                     onUnitChange={(unit) => setMomentUnit(unit as MomentUnit)}
                     type="moment"
                     lang={lang}
@@ -306,13 +302,11 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
                       {isFa ? 'لنگر خمشی نباید منفی باشد' : 'Moment cannot be negative'}
                     </span>
                   ) : (
-                    <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
                       <span>{t('momentAtColFace', lang)}</span>
-                      {momentUnit !== 'kNm' && (
-                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                          ≈ {momentForce} kN·m
-                        </span>
-                      )}
+                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                        {momentUnit === 'kNm' ? `${Number(momentForce.toFixed(2))} kN·m` : `≈ ${Number(momentForce.toFixed(2))} kN·m`}
+                      </span>
                     </div>
                   )}
                 </>
@@ -325,44 +319,46 @@ export const Step3DesignLoads: React.FC<Step3DesignLoadsProps> = ({
                 label={connectionCategory === 'base_plate'
                   ? (isFa ? 'نیروی محوری طراحی Pu (+ فشار / - کشش)' : 'Axial Demand Pu (+Comp / -Tension)')
                   : t('axialDemandPu', lang)}
-                value={Number(fromCanonicalForce(axialForce, forceUnit).toFixed(2))}
-                selectedUnit={forceUnit}
-                onValueChange={(val) => {
-                  const canonical = toCanonicalForce(val, forceUnit);
+                canonicalValue={axialForce}
+                onCanonicalChange={(canonical) => {
                   setAxialForce(Number(canonical.toFixed(2)));
                 }}
+                selectedUnit={forceUnit}
                 onUnitChange={(unit) => setForceUnit(unit as ForceUnit)}
                 type="force"
                 lang={lang}
+                allowNegative={true}
               />
-              <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
                 <span>
                   {connectionCategory === 'base_plate'
                     ? (isFa ? 'بار فشاری یا آپلیفت وارده از ستون' : 'Axial column load or uplift')
                     : t('axialSub', lang)}
                 </span>
-                {forceUnit !== 'kN' && (
-                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                    ≈ {axialForce} kN
-                  </span>
-                )}
+                <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                  {forceUnit === 'kN' ? `${Number(axialForce.toFixed(2))} kN` : `≈ ${Number(axialForce.toFixed(2))} kN`}
+                </span>
               </div>
             </div>
 
             {/* Minor Axis Moment for Base Plate */}
             {connectionCategory === 'base_plate' && basePlateLoadingType === 'axial_moment' && (
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
                   {isFa ? 'لنگر خمشی محور ضعیف Muy' : 'Minor Moment Muy'}
                 </label>
-                <div className="relative mt-2">
+                <div className="relative w-full">
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={basePlateMomentY}
-                    onChange={(e) => setBasePlateMomentY && setBasePlateMomentY(Number(e.target.value))}
-                    className="w-full text-base font-bold p-2.5 pe-14 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      if (setBasePlateMomentY) setBasePlateMomentY(isNaN(v) ? 0 : v);
+                    }}
+                    className="w-full h-11 px-3 pe-16 text-lg font-mono font-bold text-left dir-ltr bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs"
                   />
-                  <span className="absolute end-3 top-3 text-xs font-bold text-slate-400">kN.m</span>
+                  <span className="absolute end-3 top-3 text-xs font-bold text-slate-400">kN·m</span>
                 </div>
                 <span className="text-[10px] text-slate-600 dark:text-slate-400 mt-1 block">
                   {isFa ? 'خمش دو محوره صفحه ستون' : 'Biaxial bending around minor axis'}
