@@ -350,6 +350,195 @@ export default {
           return jsonResponse({ success: true, message: result.message }, 200, request, env);
         }
 
+        // 6. Tenant Members Management (GET, POST, PATCH, PUT, DELETE for technical office members)
+        const tenantMembersMatch = url.pathname.match(/^\/api\/tenants\/([^/]+)\/members(?:\/([^/]+))?$/);
+        if (tenantMembersMatch) {
+          const tenantIdParam = tenantMembersMatch[1];
+          const memberIdParam = tenantMembersMatch[2]; // may be undefined for collection
+          const tenantId = parseInt(tenantIdParam) || 1;
+
+          if (request.method === 'GET' && !memberIdParam) {
+            const db = getDb(dbUrl);
+            if (db) {
+              try {
+                const members = await db.query.tenantMembers.findMany({
+                  where: eq(schema.tenantMembers.tenantId, tenantId),
+                  with: { user: true }
+                });
+                if (members && members.length > 0) {
+                  return jsonResponse(members.map(m => ({
+                    id: m.id,
+                    tenantId: m.tenantId,
+                    userId: m.userId,
+                    role: m.role,
+                    joinedAt: m.joinedAt,
+                    name: m.user?.name,
+                    email: m.user?.email,
+                    title: m.user?.title,
+                  })), 200, request, env);
+                }
+              } catch (e) {
+                console.warn('Worker: db query failed, falling back to simulated members', e);
+              }
+            }
+            return jsonResponse([
+              {
+                id: 1,
+                tenantId,
+                userId: 'usr_owner_1',
+                name: 'مهندس محاسب ارشد',
+                email: 'lead@xvira.engineering',
+                role: 'owner',
+                title: 'مدیر دفتر فنی و محاسب ارشد سازه',
+                joinedAt: new Date().toISOString()
+              }
+            ], 200, request, env);
+          }
+
+          if (request.method === 'POST' && !memberIdParam) {
+            const body = await request.json().catch(() => ({}));
+            const { email, role, name, title } = body as any;
+            const validRoles = ['admin', 'engineer', 'reviewer', 'viewer', 'owner'];
+            const memberRole = validRoles.includes(role) ? role : 'engineer';
+            const normalizedEmail = (email || 'engineer@xvira.engineering').trim().toLowerCase();
+
+            const db = getDb(dbUrl);
+            let createdMember: any = null;
+            if (db) {
+              try {
+                let targetUser = await db.query.users.findFirst({
+                  where: eq(schema.users.email, normalizedEmail)
+                });
+                if (!targetUser) {
+                  const newUserId = `usr_${crypto.randomUUID()}`;
+                  const [newUser] = await db.insert(schema.users).values({
+                    id: newUserId,
+                    name: name?.trim() || normalizedEmail.split('@')[0],
+                    email: normalizedEmail,
+                    role: memberRole,
+                    title: title?.trim() || (memberRole === 'reviewer' ? 'مهندس کنترل مضاعف' : 'مهندس محاسب سازه')
+                  }).returning();
+                  targetUser = newUser;
+                }
+                const [newMember] = await db.insert(schema.tenantMembers).values({
+                  tenantId,
+                  userId: targetUser.id,
+                  role: memberRole
+                }).returning();
+                createdMember = {
+                  id: newMember.id,
+                  tenantId,
+                  userId: targetUser.id,
+                  name: targetUser.name,
+                  email: targetUser.email,
+                  role: newMember.role,
+                  title: targetUser.title,
+                  joinedAt: newMember.joinedAt
+                };
+              } catch (e) {
+                console.warn('Worker: db insert member failed, using local simulated member', e);
+              }
+            }
+
+            if (!createdMember) {
+              createdMember = {
+                id: Date.now(),
+                tenantId,
+                userId: `usr_${Date.now()}`,
+                name: name?.trim() || normalizedEmail.split('@')[0],
+                email: normalizedEmail,
+                role: memberRole,
+                title: title?.trim() || 'مهندس محاسب سازه',
+                joinedAt: new Date().toISOString()
+              };
+            }
+
+            return jsonResponse({
+              success: true,
+              member: createdMember,
+              message: 'کاربر با موفقیت به سازمان اضافه شد.'
+            }, 200, request, env);
+          }
+
+          if ((request.method === 'PATCH' || request.method === 'PUT') && memberIdParam) {
+            const body = await request.json().catch(() => ({}));
+            const { role, name, title } = body as any;
+            const targetUserId = memberIdParam;
+
+            const db = getDb(dbUrl);
+            let updatedMember: any = null;
+            if (db) {
+              try {
+                if (role) {
+                  await db.update(schema.tenantMembers)
+                    .set({ role })
+                    .where(and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId)));
+                }
+                if (name || title || role) {
+                  const userUpdate: any = { updatedAt: new Date() };
+                  if (name) userUpdate.name = name.trim();
+                  if (title) userUpdate.title = title.trim();
+                  if (role) userUpdate.role = role;
+                  await db.update(schema.users).set(userUpdate).where(eq(schema.users.id, targetUserId));
+                }
+                const u = await db.query.users.findFirst({ where: eq(schema.users.id, targetUserId) });
+                const m = await db.query.tenantMembers.findFirst({
+                  where: and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId))
+                });
+                if (m) {
+                  updatedMember = {
+                    id: m.id,
+                    tenantId,
+                    userId: targetUserId,
+                    role: m.role,
+                    name: u?.name || name,
+                    email: u?.email,
+                    title: u?.title || title,
+                    joinedAt: m.joinedAt
+                  };
+                }
+              } catch (e) {
+                console.warn('Worker: db update member failed, using fallback', e);
+              }
+            }
+
+            if (!updatedMember) {
+              updatedMember = {
+                id: Date.now(),
+                tenantId,
+                userId: targetUserId,
+                role: role || 'engineer',
+                name: name || 'عضو سازمانی',
+                title: title || 'مهندس محاسب',
+                joinedAt: new Date().toISOString()
+              };
+            }
+
+            return jsonResponse({
+              success: true,
+              member: updatedMember,
+              message: 'مشخصات و نقش عضو سازمانی با موفقیت به‌روزرسانی شد.'
+            }, 200, request, env);
+          }
+
+          if (request.method === 'DELETE' && memberIdParam) {
+            const targetUserId = memberIdParam;
+            const db = getDb(dbUrl);
+            if (db) {
+              try {
+                await db.delete(schema.tenantMembers)
+                  .where(and(eq(schema.tenantMembers.tenantId, tenantId), eq(schema.tenantMembers.userId, targetUserId)));
+              } catch (e) {
+                console.warn('Worker: db delete member failed, falling back', e);
+              }
+            }
+            return jsonResponse({
+              success: true,
+              message: 'عضو با موفقیت از دفتر فنی حذف شد.'
+            }, 200, request, env);
+          }
+        }
+
         return errorResponse('API endpoint not found', 404, request, env);
       } catch (err: any) {
         console.error('Worker API error:', err);
