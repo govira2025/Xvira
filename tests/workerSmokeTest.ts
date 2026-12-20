@@ -14,7 +14,7 @@ export async function runWorkerSmokeTest(): Promise<{ passed: boolean; message: 
   console.log('================================================================');
 
   const testEnv: Env = {
-    DATABASE_URL: process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_kJcYlwp14ICK@ep-lively-lab-b2ybvljk-pooler.c-6.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require',
+    DATABASE_URL: process.env.DATABASE_URL,
     ENVIRONMENT: 'test',
     ALLOWED_ORIGINS: 'https://xvira.pro,http://localhost:3000',
     ASSETS: {
