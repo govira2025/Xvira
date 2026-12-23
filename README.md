@@ -132,6 +132,14 @@ All engineering results should be independently reviewed by a qualified professi
 
 ## License
 
-The Apache License 2.0 is proposed in [PR #1](https://github.com/govira2025/Xvira/pull/1) and has not yet been merged into the default branch.
+Copyright 2026 Arshak Farmehan.
 
-Until the license change is merged and its copyright notice is finalized, the repository's licensing status should be treated as **pending**.
+This project is licensed under the [Apache License, Version 2.0](LICENSE).
+
+You may use, reproduce, modify, and distribute this project in accordance with the terms and conditions of the Apache License, Version 2.0.
+
+A copy of the license is available in the [`LICENSE`](LICENSE) file and online at:
+
+https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, this software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the LICENSE file for the specific language governing permissions and limitations under the License.
