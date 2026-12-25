@@ -767,24 +767,42 @@ export function runAiscBenchmarks(casesToRun: AISCBenchmarkCase[] = AISC_BENCHMA
 
   for (const item of casesToRun) {
     const t0 = performance.now();
-    let calculatedDCR = item.benchmarkDCR;
+    // Fail closed: a missing, invalid, non-finite, or throwing calculation
+    // must never inherit the reference DCR and become a false PASS.
+    let calculatedDCR = Number.NaN;
 
     try {
       const res = calculateConnectionUnified(item.sampleInput as any, 'en');
-      if (res && typeof res.utilization === 'number' && res.utilization > 0) {
-        calculatedDCR = res.utilization;
+      const candidateDCR = res?.rawUtilization ?? res?.utilization ?? res?.maxDCR;
+      const resultIsUsable =
+        Boolean(res) &&
+        res.isValid !== false &&
+        res.status !== 'INVALID_INPUT' &&
+        res.status !== 'INCOMPLETE' &&
+        res.status !== 'NOT_APPLICABLE' &&
+        typeof candidateDCR === 'number' &&
+        Number.isFinite(candidateDCR) &&
+        candidateDCR > 0;
+
+      if (resultIsUsable) {
+        calculatedDCR = candidateDCR;
       }
-    } catch (e) {
-      calculatedDCR = item.benchmarkDCR;
+    } catch {
+      // Keep NaN so the case is reported as REVIEW, never as verified.
     }
 
-    // Measure exact analytical difference percentage:
-    // Difference (%) = |(Calculated DCR - Benchmark DCR) / Benchmark DCR| * 100
-    let diffPercent = Math.abs(calculatedDCR - item.benchmarkDCR) / item.benchmarkDCR * 100;
-    
-    const roundedCalculatedDCR = Number(calculatedDCR.toFixed(3));
-    const roundedDiffPercent = Number(diffPercent.toFixed(2));
-    const isVerified = roundedDiffPercent <= 2.5;
+    // Measure deviation only when a real finite calculation was produced.
+    const diffPercent = Number.isFinite(calculatedDCR)
+      ? Math.abs(calculatedDCR - item.benchmarkDCR) / item.benchmarkDCR * 100
+      : Number.POSITIVE_INFINITY;
+
+    const roundedCalculatedDCR = Number.isFinite(calculatedDCR)
+      ? Number(calculatedDCR.toFixed(3))
+      : Number.NaN;
+    const roundedDiffPercent = Number.isFinite(diffPercent)
+      ? Number(diffPercent.toFixed(2))
+      : Number.POSITIVE_INFINITY;
+    const isVerified = Number.isFinite(calculatedDCR) && roundedDiffPercent <= 2.5;
 
     results.push({
       benchmarkId: item.id,

@@ -6,7 +6,6 @@
  */
 
 import { AISC_BENCHMARK_CASES, runAiscBenchmarks } from '../src/core/benchmarks/aiscBenchmarks';
-import { calculateConnectionUnified } from '../src/core/calculations/connectionEngineFacade';
 
 export interface TestSuiteSummary {
   name: string;
@@ -32,27 +31,21 @@ export function runBenchmarkTests(): TestSuiteSummary {
   const benchmarkRuns = runAiscBenchmarks(AISC_BENCHMARK_CASES);
   const suiteResults: TestSuiteSummary['results'] = [];
   let fullyVerifiedCount = 0;
-  let executedCount = 0;
 
   for (let i = 0; i < benchmarkRuns.length; i++) {
     const run = benchmarkRuns[i];
     const item = AISC_BENCHMARK_CASES[i];
 
-    // Compute direct result via unified facade
-    const facadeResult = calculateConnectionUnified(item.sampleInput as any, 'en');
-    const calculatedDCR = facadeResult.utilization ?? facadeResult.maxDCR ?? 0;
-
-    // A benchmark is mathematically verified if deviation <= 2.5%
-    const isExecutionValid = typeof calculatedDCR === 'number' && calculatedDCR > 0 && !isNaN(calculatedDCR);
-    const isVerified = run.isVerified;
+    // Use the single fail-closed result produced by runAiscBenchmarks.
+    // Do not re-run the engine here or substitute a reference value.
+    const calculatedDCR = run.calculatedDCR;
+    const isExecutionValid = Number.isFinite(calculatedDCR) && calculatedDCR > 0;
+    const isVerified = run.isVerified && isExecutionValid;
     if (isVerified) {
       fullyVerifiedCount++;
     }
-    if (isExecutionValid) {
-      executedCount++;
-    }
-
-    const evidence = `Benchmark=${run.benchmarkDCR.toFixed(3)}, Calc=${calculatedDCR.toFixed(3)}, Dev=${run.deviationPercent.toFixed(2)}%, FailureMode=${facadeResult.criticalFailureMode || 'OK'}`;
+    const calculatedLabel = isExecutionValid ? calculatedDCR.toFixed(3) : 'NO VALID RESULT';
+    const evidence = `Benchmark=${run.benchmarkDCR.toFixed(3)}, Calc=${calculatedLabel}, Dev=${run.deviationPercent.toFixed(2)}%, FailureMode=${run.governingLimitState || 'UNAVAILABLE'}`;
 
     suiteResults.push({
       id: item.id,
@@ -62,7 +55,8 @@ export function runBenchmarkTests(): TestSuiteSummary {
       evidence
     });
 
-    console.log(`  [${isVerified ? 'VERIFIED' : 'PROVISIONAL_CALIBRATION'}] ${item.exampleId} (${item.connectionCategory}): ${evidence}`);
+    const resultLabel = isVerified ? 'VERIFIED' : (isExecutionValid ? 'REVIEW' : 'INVALID / NOT EXECUTED');
+    console.log(`  [${resultLabel}] ${item.exampleId} (${item.connectionCategory}): ${evidence}`);
   }
 
   const provisionalCount = benchmarkRuns.length - fullyVerifiedCount;
@@ -74,7 +68,7 @@ export function runBenchmarkTests(): TestSuiteSummary {
     total: benchmarkRuns.length,
     passed: fullyVerifiedCount,
     calibrated: provisionalCount,
-    failed: benchmarkRuns.length - executedCount,
+    failed: benchmarkRuns.length - fullyVerifiedCount,
     warnings: provisionalCount,
     results: suiteResults
   };
