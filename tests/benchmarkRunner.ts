@@ -31,7 +31,6 @@ export function runBenchmarkTests(): TestSuiteSummary {
   const benchmarkRuns = runAiscBenchmarks(AISC_BENCHMARK_CASES);
   const suiteResults: TestSuiteSummary['results'] = [];
   let fullyVerifiedCount = 0;
-  let executedCount = 0;
 
   for (let i = 0; i < benchmarkRuns.length; i++) {
     const run = benchmarkRuns[i];
@@ -45,10 +44,6 @@ export function runBenchmarkTests(): TestSuiteSummary {
     if (isVerified) {
       fullyVerifiedCount++;
     }
-    if (isExecutionValid) {
-      executedCount++;
-    }
-
     const calculatedLabel = isExecutionValid ? calculatedDCR.toFixed(3) : 'NO VALID RESULT';
     const evidence = `Benchmark=${run.benchmarkDCR.toFixed(3)}, Calc=${calculatedLabel}, Dev=${run.deviationPercent.toFixed(2)}%, FailureMode=${run.governingLimitState || 'UNAVAILABLE'}`;
 
@@ -60,7 +55,8 @@ export function runBenchmarkTests(): TestSuiteSummary {
       evidence
     });
 
-    console.log(`  [${isVerified ? 'VERIFIED' : 'PROVISIONAL_CALIBRATION'}] ${item.exampleId} (${item.connectionCategory}): ${evidence}`);
+    const resultLabel = isVerified ? 'VERIFIED' : (isExecutionValid ? 'REVIEW' : 'INVALID / NOT EXECUTED');
+    console.log(`  [${resultLabel}] ${item.exampleId} (${item.connectionCategory}): ${evidence}`);
   }
 
   const provisionalCount = benchmarkRuns.length - fullyVerifiedCount;
